@@ -1,0 +1,382 @@
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const app = $('#app'), bar = $('#bar'), sheet = $('#sheet');
+const I = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const IC = {
+  back: I('<path d="M15 5l-7 7 7 7"/>'), close: I('<path d="M6 6l12 12M18 6L6 18"/>'),
+  play: I('<path d="M8 5l11 7-11 7z" fill="currentColor"/>'), pause: I('<path d="M8 5v14M16 5v14" stroke-width="4"/>'),
+  prev: I('<path d="M18 6l-8 6 8 6zM6 6v12" fill="currentColor"/>'), next: I('<path d="M6 6l8 6-8 6zM18 6v12" fill="currentColor"/>')
+};
+const plural = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? b : c;
+const ayat = n => `${n} ${plural(n, 'аят', 'аята', 'аятов')}`;
+const mem = { get(k, d) { try { return localStorage.getItem('q.' + k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('q.' + k, v); } catch {} } };
+
+let S = {}, IDX = [], text = {}, filter = 'all', find = '';
+
+const api = (a, body, q = '') => BACK.api(a, body, q);
+let tt;
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3500); }
+const editor = () => S.role === 'editor';
+const has = (s, a) => !!S.audio[`${s}-${a}`];
+const hasBism = s => s !== 1 && s !== 9;
+function voiced(s) { let n = 0; for (let a = 1; a <= IDX[s - 1][2]; a++) if (has(s, a)) n++; return n; }
+
+/* ---------- вход и первая настройка ---------- */
+const ROSE = (() => {
+  let p = '';
+  for (let r = 0; r < 4; r++) for (let i = 0; i < 12; i++) p += `<circle cx="100" cy="${100 - 14 - r * 11}" r="${14 + r * 11}" transform="rotate(${i * 30 + r * 15} 100 100)"/>`;
+  return `<svg class="rose" viewBox="0 0 200 200" fill="none" stroke="#fff" stroke-width=".6" aria-hidden="true">${p}</svg>`;
+})();
+const BISM = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
+function gate() {
+  stop();
+  app.innerHTML = `<div class="gate">${ROSE}<form><p class="ar" lang="ar">${BISM}</p><h1>${esc(S.title)}</h1>
+    <label for="code">Введите ваш код</label><input id="code" name="code" autocomplete="current-password" autocapitalize="none" spellcheck="false" maxlength="40" required>
+    <button class="btn">Войти</button><p class="err" role="alert"></p>${BACK.known() ? '' : '<button type="button" class="t2" id="dev">Я учитель</button>'}</form></div>`;
+  submit($('form'), async f => { S = await api('login', { code: f.code.value.trim() }); route(); });
+  const d = $('#dev'); if (d) d.onclick = () => keyForm(false);
+}
+// Первая настройка сайта или подключение ещё одного телефона учителя.
+function keyForm(isNew) {
+  app.innerHTML = `<div class="gate setup">${ROSE}<form><h1>${isNew ? 'Первая настройка' : 'Телефон учителя'}</h1><p>${isNew ? 'Это окно откроется один раз. Запишите оба кода.' : 'Подключите телефон один раз, дальше только пин-код.'}</p>
+    ${isNew ? '<label for="st">Название сайта</label><input id="st" name="title" maxlength="60" value="Коран по аятам" required>' : ''}
+    <label for="sc">Код учеников<small>${isNew ? 'От 8 знаков, лучше слово и цифры.' : 'Тот, по которому входят ученики.'}</small></label><input id="sc" name="code" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+    <label for="sp">Ваш пин-код<small>Придумайте, от 6 цифр.</small></label><input id="sp" name="pin" inputmode="numeric" maxlength="12" autocomplete="off" required>
+    <label for="sk">Ключ GitHub<small>Длинная строка, начинается с github_pat_</small></label><input id="sk" name="token" type="password" autocomplete="off" required>
+    <button class="btn">Готово</button><p class="err" role="alert"></p>${isNew ? '' : '<button type="button" class="t2" id="bk">Назад</button>'}</form></div>`;
+  submit($('form'), async f => { S = await api(isNew ? 'setup' : 'device', { title: f.title ? f.title.value : '', pin: f.pin.value.trim(), code: f.code.value.trim(), token: f.token.value }); route(); });
+  const b = $('#bk'); if (b) b.onclick = gate;
+}
+function submit(f, fn) {
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const b = f.querySelector('.btn'), er = f.querySelector('.err');
+    er.textContent = ''; b.disabled = true;
+    try { await fn(f.elements); } catch (x) { er.textContent = x.message; }
+    b.disabled = false;
+  };
+}
+
+/* ---------- список сур ---------- */
+function home() {
+  document.title = S.title;
+  const all = Object.keys(S.audio).filter(k => !k.endsWith('-0')).length, ed = editor();
+  // Свежие аяты: последние записи, собранные по сурам.
+  const fresh = [], seen = {};
+  Object.entries(S.audio).sort((a, b) => b[1][0] - a[1][0]).slice(0, 40).forEach(([k]) => {
+    const [s, a] = k.split('-').map(Number);
+    if (!a) return;
+    if (!seen[s]) { if (fresh.length === 3) return; fresh.push(seen[s] = { s, a: [] }); }
+    seen[s].a.push(a);
+  });
+  const last = mem.get('last', '').split('-').map(Number);
+  app.innerHTML = `<header class="top"><div class="in"><div class="row"><h1>${esc(S.title)}</h1><button class="link" id="menu">${ed ? 'Настройки' : 'Выйти'}</button></div>
+    <p class="sum">${ed ? `Озвучено ${all} из 6236 аятов` : all ? `Можно слушать: ${ayat(all)}` : ''}</p>
+    ${ed ? `<div class="meter"><i style="width:${all ? Math.max(1, all / 62.36) : 0}%"></i></div>` : ''}</div></header>
+  <main>${last[1] && has(last[0], last[1]) ? `<h2>Продолжить</h2><div class="fresh"><button data-s="${last[0]}" data-a="${last[1]}"><b>${IDX[last[0] - 1][0]}</b><span>аят ${last[1]}</span></button></div>` : ''}
+    ${fresh.length ? `<h2>Новые аяты</h2><div class="fresh">${fresh.map(f => { f.a.sort((x, y) => x - y); return `<button data-s="${f.s}" data-a="${f.a[0]}"><b>${IDX[f.s - 1][0]}</b><span>${f.a.length > 1 ? `${ayat(f.a.length)}, с ${f.a[0]}-го` : `аят ${f.a[0]}`}</span></button>`; }).join('')}</div>` : ''}
+    <h2>Суры</h2><input id="find" type="search" placeholder="Название или номер" aria-label="Найти суру" value="${esc(find)}">
+    ${ed ? `<div class="chips">${[['all', 'Все'], ['part', 'Начатые'], ['full', 'Готовые']].map(([k, n]) => `<button data-f="${k}" aria-pressed="${filter === k}">${n}</button>`).join('')}</div>` : ''}
+    <ul class="suras"></ul></main>`;
+  const list = () => {
+    const q = find.trim().toLowerCase().replace(/ё/g, 'е');
+    const rows = IDX.map((x, i) => ({ s: i + 1, x, n: voiced(i + 1) })).filter(r =>
+      (ed ? filter === 'all' || filter === 'part' && r.n && r.n < r.x[2] || filter === 'full' && r.n === r.x[2] : r.n) &&
+      (!q || String(r.s) === q || r.x[0].toLowerCase().replace(/[- ]/g, '').includes(q.replace(/[- ]/g, ''))));
+    $('.suras').innerHTML = rows.map(({ s, x, n }) => `<li><button data-s="${s}"><span class="num ${n === x[2] ? 'full' : ''}">${s}</span><span><b>${x[0]}</b><small>${n === x[2] ? `${ayat(n)}, вся сура` : n || !ed ? `${n} из ${x[2]} ${plural(x[2], 'аята', 'аятов', 'аятов')}` : ayat(x[2])}</small></span><span class="ar" lang="ar">${x[1]}</span></button></li>`).join('')
+      || `<li class="empty">${q ? 'Такой суры в списке нет.' : ed ? 'Здесь пока пусто.' : 'Первые аяты скоро появятся. Загляните позже, ин ша Аллах.'}</li>`;
+  };
+  list();
+  $('#find').oninput = e => { find = e.target.value; list(); };
+  $('#menu').onclick = () => ed ? settings() : logout();
+  $('main').onclick = e => {
+    const f = e.target.closest('[data-f]'), b = e.target.closest('[data-s]');
+    if (f) { filter = f.dataset.f; document.querySelectorAll('.chips button').forEach(x => x.setAttribute('aria-pressed', x === f)); list(); }
+    if (b) { jump = b.dataset.a ? +b.dataset.a : 0; location.hash = 's-' + b.dataset.s; }
+  };
+}
+async function logout() { try { await api('logout', {}); } catch {} S.role = ''; mem.set('last', ''); location.hash = ''; route(); }
+
+/* ---------- сура ---------- */
+let jump = 0, cur = 0;
+async function sura(s) {
+  if (!text[s]) {
+    app.innerHTML = '<p class="wait">Открываю суру…</p>';
+    try { const r = await fetch(`quran/${s}.json`); if (!r.ok) throw 0; text[s] = await r.json(); }
+    catch { app.innerHTML = '<p class="wait">Сура не загрузилась. Проверьте интернет и обновите страницу.</p>'; return; }
+    if (location.hash !== '#s-' + s) return;
+  }
+  cur = s;
+  document.title = `${IDX[s - 1][0]} · ${S.title}`;
+  app.innerHTML = `<div class="sura"><header class="top"><div class="in row"><button class="ic" id="back" aria-label="К списку сур">${IC.back}</button><div><h1>${IDX[s - 1][0]}</h1><p class="sum" id="cnt"></p></div><span class="ic"></span></div></header>
+    <main><div class="tools">${editor() ? '<button class="btn" id="many">Загрузить файлы</button>' : '<p class="hint">Нажмите на аят</p>'}<div class="size"><button id="less" aria-label="Мельче текст">А−</button><button id="more" aria-label="Крупнее текст">А+</button></div></div>
+    <div id="list"></div><div class="nav"></div></main></div>`;
+  drawList();
+  $('#back').onclick = () => { location.hash = ''; };
+  const size = d => { const v = Math.max(24, Math.min(56, parseInt(getComputedStyle(document.documentElement).getPropertyValue('--ar')) + d)); document.documentElement.style.setProperty('--ar', v + 'px'); mem.set('size', v); };
+  $('#less').onclick = () => size(-4); $('#more').onclick = () => size(4);
+  if (editor()) $('#many').onclick = () => many(s);
+  $('#list').onclick = e => {
+    const el = e.target.closest('.a'); if (!el) return;
+    const a = +el.dataset.a;
+    if (e.target.closest('.set')) return one(s, a);
+    if (has(s, a)) play(s, a, true);
+  };
+  if (jump) { const el = $(`.a[data-a="${jump}"]`); jump = 0; if (el) el.scrollIntoView({ block: 'center' }); } else scrollTo(0, 0);
+}
+function drawList() {
+  const s = cur, ed = editor(), t = text[s], n = voiced(s);
+  $('#cnt').textContent = n === t.length ? ayat(n) : `озвучено ${n} из ${t.length}`;
+  const row = (a, x) => {
+    const h = has(s, a), on = P.s === s && P.a === a;
+    return `<div class="a ${h ? 'has' : ''} ${a ? '' : 'b'} ${on ? 'on' : ''}" data-a="${a}">${a ? (h ? `<button class="num" aria-label="Слушать аят ${a}">${a}</button>` : `<span class="num">${a}</span>`) : ''}
+      <div class="t ar" lang="ar">${x}</div>${ed ? `<div class="ed"><span>${h ? `Звук есть${S.audio[`${s}-${a}`][1] ? ', ' + time(S.audio[`${s}-${a}`][1]) : ''}` : 'Без звука'}</span><button class="btn line set">${h ? 'Изменить' : 'Поставить звук'}</button></div>` : ''}</div>`;
+  };
+  let h = hasBism(s) ? row(0, BISM) : '', g = 0;
+  const gap = to => { if (!g) return; h += `<p class="gap">${g === to ? `Аят ${g} скоро появится` : `Аяты ${g}–${to} скоро появятся`}</p>`; g = 0; };
+  t.forEach((x, i) => {
+    const a = i + 1;
+    if (!ed && !has(s, a)) { g = g || a; return; }
+    gap(a - 1); h += row(a, x);
+  });
+  gap(t.length);
+  $('#list').innerHTML = h;
+  const ok = i => i >= 1 && i <= 114 && (ed || voiced(i));
+  let p = s - 1, q = s + 1; while (p > 0 && !ok(p)) p--; while (q < 115 && !ok(q)) q++;
+  $('.nav').innerHTML = `${p > 0 ? `<button class="btn line" data-n="${p}">${IDX[p - 1][0]}</button>` : '<span></span>'}${q < 115 ? `<button class="btn line" data-n="${q}">${IDX[q - 1][0]}</button>` : ''}`;
+  $('.nav').onclick = e => { const b = e.target.closest('[data-n]'); if (b) location.hash = 's-' + b.dataset.n; };
+}
+const time = d => { d = Math.round(d); return `${Math.floor(d / 60)}:${String(d % 60).padStart(2, '0')}`; };
+
+/* ---------- плеер ---------- */
+const au = new Audio(); au.preload = 'auto';
+const P = { s: 0, a: -1, left: 0, rep: +mem.get('rep', 1), speed: +mem.get('speed', 1) };
+const REPS = [1, 3, 5, 10, 0], SPEEDS = [1, .85, .7];
+function play(s, a, toggle) {
+  if (toggle && P.s === s && P.a === a && au.src.startsWith('blob:')) return au.paused ? au.play().catch(noPlay) : au.pause();
+  P.s = s; P.a = a; P.left = P.rep;
+  start(`${s}-${a}`);
+  if (a) mem.set('last', `${s}-${a}`);
+  mark(true); drawBar();
+}
+// Звук сначала скачивается и расшифровывается. Айфон разрешает играть только по нажатию,
+// поэтому в момент нажатия плеер «открывается» тишиной, а потом получает настоящий звук.
+let turn = 0, opened = false;
+async function start(k) {
+  const my = ++turn, got = BACK.ready(k), run = u => { au.src = u; au.defaultPlaybackRate = au.playbackRate = P.speed; au.play().then(() => { opened = true; }, noPlay); };
+  if (got) run(got);
+  else {
+    if (!opened) { au.src = 'silent.mp3'; au.play().then(() => { opened = true; }, () => {}); } else au.pause();
+    try { const u = await BACK.url(k); if (my !== turn) return; run(u); }
+    catch (e) { if (my === turn) { au.pause(); toast(e.message); drawBar(); } return; }
+  }
+  // Следующий аят готовится заранее, чтобы не было паузы.
+  const [s, a] = k.split('-').map(Number);
+  for (let n = a + 1; n <= IDX[s - 1][2]; n++) if (has(s, n)) { BACK.url(`${s}-${n}`).catch(() => {}); break; }
+}
+function noPlay(e) { if (e && e.name === 'AbortError') return; toast('Звук не запустился. Нажмите ещё раз или проверьте интернет.'); drawBar(); }
+function stop() { turn++; au.pause(); au.removeAttribute('src'); P.s = 0; P.a = -1; bar.hidden = true; }
+function mark(scroll) {
+  document.querySelectorAll('.a.on').forEach(x => x.classList.remove('on'));
+  const el = cur === P.s && $(`.a[data-a="${P.a}"]`);
+  if (!el) return;
+  el.classList.add('on');
+  const r = el.getBoundingClientRect();
+  if (scroll && (r.top < 80 || r.bottom > innerHeight - 110)) el.scrollIntoView({ block: r.height > innerHeight * .6 ? 'start' : 'center', behavior: 'smooth' });
+}
+function step(d) { for (let a = P.a + d; a >= 0 && a <= IDX[P.s - 1][2]; a += d) if (has(P.s, a)) { play(P.s, a); return true; } return false; }
+function drawBar() {
+  if (!P.s) return;
+  bar.hidden = false;
+  bar.innerHTML = `<div class="in"><div class="line"><i></i></div><button class="opt" id="rep">Повтор<b>${P.rep ? P.rep + ' ' + plural(P.rep, 'раз', 'раза', 'раз') : '∞'}</b></button>
+    <div class="mid"><button class="ic" id="pv" aria-label="Предыдущий аят">${IC.prev}</button><button class="play" id="pp" aria-label="${au.paused ? 'Слушать' : 'Пауза'}">${au.paused ? IC.play : IC.pause}</button><button class="ic" id="nx" aria-label="Следующий аят">${IC.next}</button></div>
+    <button class="opt" id="sp">Скорость<b>${String(P.speed).replace('.', ',')}</b></button></div>`;
+  $('#pp').onclick = () => play(P.s, P.a, true);
+  $('#pv').onclick = () => step(-1); $('#nx').onclick = () => step(1);
+  $('#rep').onclick = () => { P.rep = P.left = REPS[(REPS.indexOf(P.rep) + 1) % REPS.length]; mem.set('rep', P.rep); drawBar(); };
+  $('#sp').onclick = () => { P.speed = SPEEDS[(SPEEDS.indexOf(P.speed) + 1) % SPEEDS.length]; au.playbackRate = P.speed; mem.set('speed', P.speed); drawBar(); };
+}
+au.onplay = au.onpause = drawBar;
+au.ontimeupdate = () => { const i = $('#bar .line i'); if (i && au.duration && !au.src.endsWith('silent.mp3')) i.style.width = au.currentTime / au.duration * 100 + '%'; };
+au.onended = () => {
+  if (au.src.endsWith('silent.mp3')) return;
+  if (P.rep === 0 || --P.left > 0) { au.currentTime = 0; au.play().catch(noPlay); return; }
+  if (!step(1)) drawBar();
+};
+
+/* ---------- подготовка звука ---------- */
+let worker;
+function encode(pcm) {
+  return new Promise((ok, no) => {
+    worker = worker || new Worker('enc.js');
+    worker.onmessage = e => ok(e.data);
+    worker.onerror = () => { worker = null; no(Error('Не получилось обработать звук. Обновите страницу и попробуйте ещё раз.')); };
+    worker.postMessage(pcm, [pcm.buffer]);
+  });
+}
+// Любой звук превращается в MP3: громкость выравнивается, пустота по краям убирается с запасом.
+async function prepare(file) {
+  if (file.size > 60e6) throw Error('Файл слишком большой для одного аята.');
+  const buf = await file.arrayBuffer(), h = new Uint8Array(buf, 0, Math.min(3, buf.byteLength));
+  const mp3 = h[0] === 73 && h[1] === 68 && h[2] === 51 || h[0] === 255 && (h[1] & 0xE6) === 0xE2;
+  const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  let d;
+  try { d = await new Promise((ok, no) => { const p = new Off(1, 1, 44100).decodeAudioData(buf.slice(0), ok, no); if (p) p.then(ok, no); }); }
+  catch {
+    if (mp3) return { blob: new Blob([buf], { type: 'audio/mpeg' }), d: 0 };
+    throw Error('Телефон не смог открыть этот файл. Пришлите его как MP3 или M4A.');
+  }
+  if (mp3 && file.size / d.duration < 9000) return { blob: new Blob([buf], { type: 'audio/mpeg' }), d: d.duration };
+  const n = d.length, x = new Float32Array(n), C = d.numberOfChannels;
+  for (let c = 0; c < C; c++) { const y = d.getChannelData(c); for (let i = 0; i < n; i++) x[i] += y[i] / C; }
+  let pk = 0; for (let i = 0; i < n; i++) { const v = Math.abs(x[i]); if (v > pk) pk = v; }
+  if (pk < .003) throw Error('В записи тишина. Проверьте файл или микрофон.');
+  const lim = pk * .02, pad = 44100 * .35;
+  let a = 0, b = n - 1; while (Math.abs(x[a]) < lim) a++; while (Math.abs(x[b]) < lim) b--;
+  a = Math.max(0, a - pad | 0); b = Math.min(n, b + pad | 0);
+  const g = Math.min(4, .9 / pk), y = x.slice(a, b); for (let i = 0; i < y.length; i++) y[i] *= g;
+  const dur = y.length / 44100;
+  return { blob: await encode(y), d: dur };
+}
+async function put(s, list) {
+  const n = await BACK.put(list);
+  if (P.s === s && list.some(x => x.k === `${s}-${P.a}`)) stop();
+  S.audio = n;
+}
+async function save(s, a, r) { await put(s, [await BACK.stage(`${s}-${a}`, r)]); }
+
+/* ---------- окна учителя ---------- */
+let rec = null, tmpUrl = '', busy = false;
+function openSheet(h) { au.pause(); sheet.innerHTML = `<div role="dialog" aria-modal="true">${h}</div>`; sheet.hidden = false; document.body.style.overflow = 'hidden'; const c = $('#x'); if (c) { c.onclick = closeSheet; } }
+function closeSheet() {
+  if (busy) return toast('Подождите, звук ещё сохраняется.');
+  if (rec) { rec.cancel(); rec = null; }
+  if (tmpUrl) { URL.revokeObjectURL(tmpUrl); tmpUrl = ''; }
+  sheet.hidden = true; sheet.innerHTML = ''; document.body.style.overflow = '';
+}
+sheet.onclick = e => { if (e.target === sheet && !rec && !tmpUrl && !busy) closeSheet(); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && !sheet.hidden) closeSheet(); });
+const headHtml = t => `<div class="hd"><h2>${t}</h2><button class="ic" id="x" aria-label="Закрыть">${IC.close}</button></div>`;
+const ACC = 'audio/*,video/mp4,.mp3,.m4a,.ogg,.oga,.opus,.wav,.aac';
+
+function one(s, a) {
+  const k = `${s}-${a}`;
+  openSheet(`${headHtml(`${IDX[s - 1][0]}, ${a ? 'аят ' + a : 'Бисмиллях'}`)}<div class="t ar" lang="ar">${a ? text[s][a - 1] : BISM}</div><div id="w"></div><input type="file" id="file" accept="${ACC}" hidden>`);
+  const w = $('#w');
+  const start = msg => {
+    w.innerHTML = `${msg ? `<p class="err">${esc(msg)}</p>` : ''}${has(s, a) ? `<audio controls id="old"></audio>` : ''}<div class="stack"><button class="btn" id="pick">${has(s, a) ? 'Заменить файлом' : 'Выбрать файл'}</button><button class="btn line" id="mic">Записать голос сейчас</button>${has(s, a) ? '<button class="btn lineRed" id="del">Удалить звук</button>' : ''}</div>`;
+    const o = $('#old'); if (o) BACK.url(k).then(u => { o.src = u; }, () => {});
+    $('#pick').onclick = () => $('#file').click();
+    $('#mic').onclick = record;
+    const d = $('#del'); if (d) d.onclick = async () => {
+      if (!d.dataset.sure) { d.dataset.sure = 1; d.textContent = 'Точно удалить? Нажмите ещё раз'; d.className = 'btn red'; return; }
+      d.disabled = true;
+      try { await api('delete', {}, `&k=${k}`); if (P.s === s && P.a === a) stop(); delete S.audio[k]; closeSheet(); refresh(s, a); toast('Звук удалён'); } catch (x) { start(x.message); }
+    };
+  };
+  const use = async file => {
+    w.innerHTML = '<p class="hint">Готовлю звук…</p>';
+    let r; try { r = await prepare(file); } catch (x) { return w.isConnected && start(x.message); }
+    if (!w.isConnected) return;
+    if (tmpUrl) URL.revokeObjectURL(tmpUrl);
+    tmpUrl = URL.createObjectURL(r.blob);
+    w.innerHTML = `<p class="hint">Послушайте перед сохранением</p><audio controls src="${tmpUrl}"></audio><p class="err" role="alert"></p><div class="stack"><button class="btn" id="ok">Сохранить</button><button class="btn line" id="no">Другой звук</button></div>`;
+    $('#no').onclick = () => { URL.revokeObjectURL(tmpUrl); tmpUrl = ''; start(); };
+    $('#ok').onclick = async () => {
+      const b = $('#ok'); b.disabled = $('#no').disabled = true; b.textContent = 'Сохраняю…'; busy = true;
+      try { await save(s, a, r); } catch (x) { busy = false; b.disabled = $('#no').disabled = false; b.textContent = 'Сохранить'; w.querySelector('.err').textContent = x.message; return; }
+      busy = false; closeSheet(); refresh(s, a);
+      let nx = a + 1; while (nx <= text[s].length && has(s, nx)) nx++;
+      if (nx <= text[s].length) { toast(`Сохранено. Дальше аят ${nx}`); one(s, nx); } else toast('Сохранено. У учеников через 1–2 минуты');
+    };
+  };
+  const record = async () => {
+    if (!navigator.mediaDevices || !window.MediaRecorder) return start(isSecureContext ? 'Этот браузер не умеет записывать. Выберите готовый файл.' : 'Запись работает только по адресу с https. Включите SSL на хостинге.');
+    let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); } catch { return start('Нет доступа к микрофону. Разрешите его в настройках браузера или выберите файл.'); }
+    if (!w.isConnected) return st.getTracks().forEach(t => t.stop());
+    const m = new MediaRecorder(st), parts = [], t0 = Date.now(); let drop = false;
+    w.innerHTML = '<p class="rec" id="tm">0:00</p><div class="stack"><button class="btn red" id="end">Закончить запись</button></div>';
+    const iv = setInterval(() => { const e = $('#tm'); if (e) e.textContent = time((Date.now() - t0) / 1000); }, 250);
+    m.ondataavailable = e => e.data.size && parts.push(e.data);
+    m.onstop = () => { clearInterval(iv); st.getTracks().forEach(t => t.stop()); rec = null; if (!drop) use(new Blob(parts, { type: m.mimeType })); };
+    rec = { cancel() { drop = true; m.stop(); } };
+    $('#end').onclick = () => m.state !== 'inactive' && m.stop();
+    m.start();
+  };
+  $('#file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) use(f); };
+  start();
+}
+function refresh(s, a) { if (cur === s && $('#list')) { const y = scrollY; drawList(); scrollTo(0, y); } }
+
+// Несколько файлов сразу. Номер аята берётся из имени (5.mp3, 002005.mp3), иначе по порядку на пустые места.
+function many(s) {
+  openSheet(`${headHtml(`${IDX[s - 1][0]}: загрузить файлы`)}<p class="hint">Выберите один или несколько файлов. Если назвать их номером аята (1, 2, 3), они сами встанут на место.</p><div id="w"><div class="stack"><button class="btn" id="pick">Выбрать файлы</button></div></div><input type="file" id="file" accept="${ACC}" multiple hidden>`);
+  const w = $('#w'), max = text[s].length, lo = hasBism(s) ? 0 : 1;
+  $('#pick').onclick = () => $('#file').click();
+  $('#file').onchange = e => {
+    const fs = [...e.target.files].sort((a, b) => a.name.localeCompare(b.name, 'ru', { numeric: true })); if (!fs.length) return;
+    const used = new Set, at = fs.map(f => {
+      const b = f.name.replace(/\.\w+$/, '').trim(); let a = -1, m;
+      if (m = b.match(/^(\d{3})(\d{3})$/)) a = +m[1] === s ? +m[2] : -2; // чужая сура не ставится сама
+      else if (m = b.match(/^(?:аят|ayah|ayat)?[ _-]*(\d{1,3})$/i)) a = +m[1];
+      if (a >= 0 && (a < lo || a > max || used.has(a))) a = -2;
+      if (a >= 0) used.add(a);
+      return a;
+    });
+    let nx = 1; at.forEach((a, i) => { if (a !== -1) return; while (nx <= max && (used.has(nx) || has(s, nx))) nx++; at[i] = nx <= max ? nx : -2; used.add(nx); });
+    const opts = v => `<option value="-2">Не ставить</option>` + Array.from({ length: max - lo + 1 }, (_, i) => i + lo).map(a => `<option value="${a}" ${a === v ? 'selected' : ''}>${a ? 'Аят ' + a : 'Бисмиллях'}${has(s, a) ? ' (заменить)' : ''}</option>`).join('');
+    w.innerHTML = `<div class="files">${fs.map((f, i) => `<div><span>${esc(f.name)}</span><select aria-label="Аят для ${esc(f.name)}">${opts(at[i])}</select></div>`).join('')}</div><p class="err" role="alert"></p><div class="stack"><button class="btn" id="go">Поставить на сайт</button></div>`;
+    $('#go').onclick = async () => {
+      const rows = [...w.querySelectorAll('.files>div')], er = w.querySelector('.err'), jobs = rows.map((r, i) => ({ r, f: fs[i], a: r.querySelector('select') ? +r.querySelector('select').value : -2 })).filter(j => j.a >= 0);
+      if (!jobs.length) return er.textContent = 'Выберите аят хотя бы для одного файла.';
+      if (new Set(jobs.map(j => j.a)).size < jobs.length) return er.textContent = 'Один аят выбран дважды. Поправьте номера.';
+      er.textContent = ''; const b = $('#go'); b.disabled = true; busy = true; let bad = 0, n = 0;
+      w.querySelectorAll('select').forEach(x => x.disabled = true);
+      const done = [];
+      for (const j of jobs) {
+        b.textContent = `Загружаю ${++n} из ${jobs.length}…`;
+        try { j.x = await BACK.stage(`${s}-${j.a}`, await prepare(j.f)); done.push(j); }
+        catch (x) { bad++; j.r.children[0].innerHTML = `${esc(j.f.name)}<br><span class="err">${esc(x.message)}</span>`; }
+      }
+      if (done.length) {
+        b.textContent = 'Сохраняю…';
+        try { await put(s, done.map(j => j.x)); done.forEach(j => { j.r.children[1].outerHTML = `<span class="ok">${j.a ? 'Аят ' + j.a : 'Бисмиллях'}: готово</span>`; }); }
+        catch (x) { busy = false; w.querySelectorAll('select').forEach(y => y.disabled = false); b.disabled = false; b.textContent = 'Попробовать ещё раз'; er.textContent = x.message; return; }
+      }
+      busy = false; refresh(s);
+      if (!bad) { closeSheet(); toast('Готово. У учеников через 1–2 минуты'); }
+      else { w.querySelectorAll('select').forEach(x => x.disabled = false); b.disabled = false; b.textContent = 'Попробовать ещё раз'; er.textContent = `Не поставлено файлов: ${bad}. Остальные сохранены.`; }
+    };
+  };
+}
+
+function settings() {
+  openSheet(`${headHtml('Настройки')}<form><label for="t1">Название сайта</label><input id="t1" name="title" maxlength="60" value="${esc(S.title)}" required>
+    <label for="t2">Код учеников<small>От 8 знаков. Если поменять, всем ученикам нужно будет войти заново.</small></label><input id="t2" name="code" maxlength="40" autocomplete="off" autocapitalize="none" value="${esc(S.code)}" required>
+    <label for="t3">Новый пин-код для этого телефона<small>Оставьте пустым, если менять не нужно.</small></label><input id="t3" name="pin" inputmode="numeric" maxlength="12" autocomplete="off">
+    <p class="err" role="alert"></p><div class="stack"><button class="btn">Сохранить</button><button type="button" class="btn line" id="lo">Выйти</button></div></form>`);
+  submit($('#sheet form'), async f => { S = await api('settings', { title: f.title.value, code: f.code.value.trim(), pin: f.pin.value.trim() }); closeSheet(); home(); toast('Сохранено'); });
+  $('#lo').onclick = () => { closeSheet(); logout(); };
+}
+
+/* ---------- запуск ---------- */
+function route() {
+  if (!S.ready) return keyForm(true);
+  if (!S.role) return gate();
+  const m = location.hash.match(/^#s-(\d+)$/);
+  cur = 0;
+  if (m && +m[1] >= 1 && +m[1] <= 114) return sura(+m[1]);
+  home(); scrollTo(0, 0);
+}
+addEventListener('hashchange', () => { if (!sheet.hidden) { if (busy) return; closeSheet(); } route(); });
+// Новые аяты подтягиваются, когда ученик возвращается на страницу.
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || !S.role || !sheet.hidden) return;
+  try { const n = await api('state'); if (JSON.stringify(n) === JSON.stringify(S) || !sheet.hidden) return; S = n; if (!S.role) route(); else if (cur) refresh(cur); else if (document.activeElement !== $('#find')) home(); } catch {}
+});
+(async () => {
+  const z = mem.get('size'); if (z) document.documentElement.style.setProperty('--ar', z + 'px');
+  try { const [i, s] = await Promise.all([fetch('quran/index.json').then(r => r.json()), api('state')]); IDX = i; S = s; route(); }
+  catch (x) { app.innerHTML = '<p class="wait"></p>'; $('.wait').textContent = 'Сайт не открылся: ' + x.message; }
+})();
