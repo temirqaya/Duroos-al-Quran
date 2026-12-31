@@ -96,7 +96,7 @@ function gate() {
   stop();
   app.innerHTML = `<div class="gate"><div class="page">${orn(TITLE)}<form><h1>${esc(S.title)}</h1><p class="under">${SUB}</p>
     <label for="code">Введите ваш код</label><input id="code" name="code" autocomplete="current-password" autocapitalize="none" spellcheck="false" maxlength="40" required>
-    <button class="btn">Войти</button><p class="err" role="alert"></p>${BACK.known() ? '' : '<button type="button" class="t2" id="dev">Я учитель</button>'}${BACK.note || ''}</form></div></div>`;
+    <button class="btn">Войти</button><p class="err" role="alert"></p>${BACK.known() ? '' : '<button type="button" class="t2" id="dev">Я учитель</button>'}${BACK.hint || ''}</form></div></div>`;
   submit($('form'), async f => { S = await api('login', { code: f.code.value.trim() }); route(); });
   const d = $('#dev'); if (d) d.onclick = () => keyForm(false);
 }
@@ -107,7 +107,7 @@ function keyForm(isNew) {
     <label for="sc">Код учеников<small>${isNew ? 'От 8 знаков, лучше слово и цифры.' : 'Тот, по которому входят ученики.'}</small></label><input id="sc" name="code" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" required>
     <label for="sp">Ваш пин-код<small>Придумайте, от 6 цифр.</small></label><input id="sp" name="pin" inputmode="numeric" maxlength="12" autocomplete="off" required>
     <label for="sk">Ключ GitHub<small>Длинная строка, начинается с github_pat_</small></label><input id="sk" name="token" type="password" autocomplete="off" required>
-    <button class="btn">Готово</button><p class="err" role="alert"></p>${isNew ? '' : '<button type="button" class="t2" id="bk">Назад</button>'}${BACK.note || ''}</form></div></div>`;
+    <button class="btn">Готово</button><p class="err" role="alert"></p>${isNew ? '' : '<button type="button" class="t2" id="bk">Назад</button>'}${BACK.hint || ''}</form></div></div>`;
   submit($('form'), async f => { S = await api(isNew ? 'setup' : 'device', { title: f.title ? f.title.value : '', pin: f.pin.value.trim(), code: f.code.value.trim(), token: f.token.value }); route(); });
   const b = $('#bk'); if (b) b.onclick = gate;
 }
