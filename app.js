@@ -218,7 +218,7 @@ async function sura(s) {
     if (e.target.closest('.set')) return a < 0 && !k ? one(1, 0) : one(s, a, k);
     if (e.target.closest('.wr')) return write(s, a, k);
     if (e.target.closest('.see')) { open.has(a) ? open.delete(a) : open.add(a); return refresh(s); }
-    if (e.target.closest('.know')) { const id = `${s}-${a}`; EZ.has(id) ? EZ.delete(id) : EZ.add(id); mem.set('ez', JSON.stringify([...EZ])); return refresh(s); }
+    if (e.target.closest('.know')) { const id = `${s}-${a}`; if (EZ.has(id)) EZ.delete(id); else { EZ.add(id); snd(soft); } mem.set('ez', JSON.stringify([...EZ])); return refresh(s); }
     if (k) { if (e.target.closest('.ls')) play(s, a, true, k); else if (a && has(s, a) && !e.target.closest('.tx,.ed')) play(s, a, true); return; }
     if (tab === 'ez' && !e.target.closest('.ls,.num')) return;
     if (has(s, a)) play(s, a, true);
@@ -583,10 +583,11 @@ async function book(n) {
   bkGo = go; new ResizeObserver(() => L.isConnected && repaintBook()).observe(L);
   go(n); L.querySelectorAll('section').forEach(x => bkEye.observe(x));
   const wide = () => L.clientWidth > L.children[0].clientWidth * 1.5;
-  let onTr = false, raf = 0;
+  let onTr = false, raf = 0, was = -1;
   const upd = () => {
     raf = 0; if (!L.isConnected) return;
     const i = Math.round(-L.scrollLeft / L.children[0].getBoundingClientRect().width); bk = Math.min(PGS.p.length - 1, i >> 1); onTr = !!(i & 1);
+    if (was >= 0 && i !== was) snd(rustle); was = i;
     const ss = pageSuras(bk);
     $('#bs').textContent = isKh(bk) ? 'Дуа хатма' : IDX[ss[0] - 1][0]; $('#bp').textContent = isKh(bk) ? `после чтения Корана, ${bk - PGS.n} из 3` : `${pageName(bk)} · джуз ${juzOf(bk)}`;
     $('#flip').textContent = wide() ? '' : onTr ? 'Арабский' : 'Перевод';
@@ -669,6 +670,22 @@ function drawPage(c) {
   }
 }
 
+/* ---------- тихие звуки: шелест страницы и мягкий тон ---------- */
+let SC = null, sndOn = mem.get('snd', '1') !== '0';
+const wake = () => { if (!sndOn) return; try { const A = window.AudioContext || window.webkitAudioContext; SC = SC || new A(); if (SC.state !== 'running') SC.resume().catch(() => {}); } catch {} };
+['touchend', 'click', 'keydown'].forEach(e => document.addEventListener(e, wake, { capture: true, passive: true }));
+function rustle(c, t) { // бумага: мягкий шум, две волны
+  const n = c.sampleRate * .42 | 0, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); let p = 0;
+  for (let i = 0; i < n; i++) { const x = i / n, env = Math.exp(-(((x - .28) / .13) ** 2)) * .75 + Math.exp(-(((x - .62) / .15) ** 2)); p = p * .55 + (Math.random() * 2 - 1) * .45; d[i] = p * env * (.75 + .25 * Math.sin(i / 190 + Math.sin(i / 730) * 3)) * Math.min(1, x * 12, (1 - x) * 12); }
+  const s = c.createBufferSource(), f = c.createBiquadFilter(), h = c.createBiquadFilter(), g = c.createGain(); s.buffer = b; f.type = 'lowpass'; f.frequency.setValueAtTime(2300, t); f.frequency.linearRampToValueAtTime(4200, t + .4); h.type = 'highpass'; h.frequency.value = 500; g.gain.value = .13;
+  s.connect(f).connect(h).connect(g).connect(c.destination); s.start(t);
+}
+function soft(c, t) { // один короткий тон, не мелодия
+  for (const [hz, v, len] of [[440, .055, .8], [880, .012, .45]]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = hz; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .03); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(c.destination); o.start(t); o.stop(t + len + .02); }
+}
+// Пока звучит Коран, никаких других звуков.
+const snd = fn => { if (!sndOn || !au.paused || !SC || SC.state !== 'running') return; try { fn(SC, SC.currentTime + .01); } catch {} };
+
 /* ---------- авторы и значок на экране ---------- */
 const CRED = '<p class="cred"><span>Идея и задумка</span><b>Умерова Лиля Руштиевна</b><b>Умеров Эмир-Асан Сабриевич</b><span>Дизайн и составление сайта</span><b>Эльмаза Темиркалиева</b></p>';
 // Слова учителей на странице «О приложении». Учитель может заменить их своими: NOTES[0].o[1]
@@ -678,7 +695,8 @@ const srcs = () => `<p class="src">${S.src ? esc(S.src) + '<br>' : ''}${MSRC}<br
 async function about() {
   if (!S.role) { openSheet(`${headHtml('О нашей работе')}${CRED}<div class="stack"><button class="btn" onclick="closeSheet()">Закрыть</button></div>`); return; }
   await lessHand(); const o = NOTES[0] && NOTES[0].o[1], x = o && o.x || ABOUT;
-  openSheet(`${headHtml('О нашей работе')}<div class="abx">${less(x)}</div>${CRED}${srcs()}<div class="stack">${editor() ? '<button class="btn line" id="abe">Изменить текст</button>' : ''}<button class="btn" id="abo">Амин</button></div>`);
+  openSheet(`${headHtml('О нашей работе')}<div class="abx">${less(x)}</div>${CRED}${srcs()}<div class="stack"><button class="btn line" id="sno" aria-pressed="${sndOn}">Тихие звуки: ${sndOn ? 'да' : 'нет'}</button>${editor() ? '<button class="btn line" id="abe">Изменить текст</button>' : ''}<button class="btn" id="abo">Амин</button></div>`);
+  $('#sno').onclick = e => { sndOn = !sndOn; mem.set('snd', sndOn ? '1' : '0'); e.target.textContent = `Тихие звуки: ${sndOn ? 'да' : 'нет'}`; e.target.setAttribute('aria-pressed', sndOn); if (sndOn) { wake(); setTimeout(() => snd(soft), 120); } };
   paint(sheet); $('#abo').onclick = closeSheet; const b = $('#abe'); if (b) b.onclick = () => aboutEdit(x);
 }
 function aboutEdit(x) {
@@ -721,7 +739,7 @@ async function today() {
     const t = e.target.closest('.tk'), a = t && +t.dataset.a;
     if (e.target.closest('.go')) return goTask(Z[a]);
     if (e.target.closest('.mr')) { unf.add('z' + a); location.hash = 'f-z'; return; }
-    if (e.target.closest('.dn')) { setDone(a, true); today(); return tell(a); }
+    if (e.target.closest('.dn')) { setDone(a, true); snd(soft); today(); return tell(a); }
     if (e.target.closest('.say')) return tell(L[0]);
     if (e.target.closest('.wab')) return tell(L.find(x => DONE.has(x)));
     if (e.target.closest('.fst')) { jump = 0; location.hash = 's-1'; }
