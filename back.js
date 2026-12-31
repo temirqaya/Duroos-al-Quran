@@ -106,7 +106,7 @@ window.BACK = (() => {
 
   // Пояснения к суре: один зашифрованный файл на суру.
   async function readNotes(s, v, fresh) { const key = keys.c;
-    const o = { t: {}, p: {}, j: {}, z: {}, d: {}, f: {}, v: {} }; if (!v) return o;
+    const o = { t: {}, p: {}, j: {}, z: {}, d: {}, f: {}, v: {}, o: {} }; if (!v) return o;
     const p = `data/notes/${s}_${v}.bin`; let buf, r = null;
     if (!fresh) try { r = await fetch(p); } catch {}
     if (r && r.ok) buf = await r.arrayBuffer();
