@@ -7,4 +7,4 @@
 - `quran/*.json`: запасной текст, Мединский Мусхаф, риваят Хафс (Комплекс имени короля Фахда, через Quranpedia.net).
 - `data/`: список аятов и зашифрованный звук. Эту папку вручную не менять и при обновлении сайта не перезаписывать.
 
-Шрифты Amiri Quran и Golos Text: SIL OFL. Сжатие звука: lamejs / LAME (https://lame.sourceforge.net), LGPL.
+Шрифты Amiri Quran и El Messiri: SIL OFL. Сжатие звука: lamejs / LAME (https://lame.sourceforge.net), LGPL.
