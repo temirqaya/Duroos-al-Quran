@@ -24,10 +24,13 @@ const akey = (s, a, k = '') => k || a > 0 ? `${s}-${a}${k}` : a < 0 ? '1-0' : s 
 // Сейчас читает Мухаммад Айюб: Комплекс короля Фахда в Медине открыл записи своих чтецов для сайтов.
 // Мишари Рашид: name 'Мишари Рашид аль-Афаси', short 'Мишари Рашид', site 'https://www.alafasy.co', папка Alafasy_64kbps. Ставить только с разрешения Alafasy Berhad.
 const QARI = { on: true, name: 'шейх Мухаммад Айюб, записи Комплекса короля Фахда', short: 'Мухаммад Айюб', site: 'https://qurancomplex.gov.sa', base: 'https://everyayah.com/data/Muhammad_Ayyoub_64kbps/' };
+// Пока учительница записывает, женщинам даём ссылку на чтицу. Когда озвучен весь Коран, ссылка исчезает.
+const QARIA = { on: true, name: 'Мария Ульфа', url: 'https://www.youtube.com/playlist?list=PL2exkY-s4ICHAzSvs7ocbCKzc_lNhlnZc' };
 const qari = q => { const m = QARI.on && S.g === 'm' && !S.audio[q] && /^(\d+)-([1-9]\d*)$/.exec(q); return m ? `${QARI.base}${m[1].padStart(3, 0)}${m[2].padStart(3, 0)}.mp3` : ''; };
 const has = (s, a, k = '') => { const q = akey(s, a, k); return !!S.audio[q] || !!qari(q); }; // k: '' чтение, t тафсир, p перевод, j z d v папки
 const hasBism = s => s !== 1 && s !== 9;
 const kinds = (s, k) => ((S.kinds || {})[s] || '').includes(k) || Object.keys(S.audio).some(x => x.startsWith(s + '-') && x.endsWith(k));
+// Ученики видят весь текст Корана, даже если голоса ещё нет: читать и учить можно сразу.
 function voiced(s) { let n = 0; for (let a = 1; a <= IDX[s - 1][2]; a++) if (has(s, a)) n++; return n; }
 
 /* ---------- почерк ---------- */
@@ -144,24 +147,25 @@ function home() {
     seen[s].a.push(a);
   });
   const last = mem.get('last', '').split('-').map(Number);
-  const few = IDX.filter((x, i) => voiced(i + 1)).length, seek = ed || tab === 't' || tab === 'p' || few > 7;
+  const few = IDX.filter((x, i) => voiced(i + 1)).length, seek = true;
   app.innerHTML = `<div class="crown">${orn(TITLE)}</div><header class="top"><div class="in"><div class="row"><h1>${esc(S.title)}</h1><button class="link" id="menu">${ed ? 'Настройки' : 'Выйти'}</button></div>
-    <p class="sum">${ed ? `Озвучено ${all} из 6236 аятов` : all ? `Можно слушать: ${ayat(all)}` : ''}</p>
+    <p class="sum">${ed ? `Озвучено ${all} из 6236 аятов` : all ? `Можно слушать: ${ayat(all)}` : 'Весь Коран: читать и учить'}</p>
     ${ed ? `<div class="meter"><i style="width:${all ? Math.max(1, all / 62.36) : 0}%"></i></div>` : ''}</div></header>
   <main>${tab === 'read' ? '<div id="today"></div>' : ''}${tabs(tab)}${ed && tab === 'read' ? '<button class="bookc" id="kab"><svg viewBox="0 0 60 46" aria-hidden="true"><rect x="8" y="4" width="44" height="38" rx="6" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5"/><path d="M8 15h44M8 24h44M8 33h44M24 4v38M34 15v27M43 15v27" stroke="#816c4c" stroke-width="1.8"/></svg><span><b>Ученики и табель</b><small>Видите только вы</small></span></button>' : ''}${tab === 'read' && last[1] && has(last[0], last[1]) ? `<h2>Продолжить</h2><div class="fresh"><button data-s="${last[0]}" data-a="${last[1]}"><b>${IDX[last[0] - 1][0]}</b><span>аят ${last[1]}</span></button></div>` : ''}
     ${tab === 'read' && fresh.length && few > 2 ? `<h2>Новые аяты</h2><div class="fresh">${fresh.map(f => { f.a.sort((x, y) => x - y); return `<button data-s="${f.s}" data-a="${f.a[0]}"><b>${IDX[f.s - 1][0]}</b><span>${f.a.length > 1 ? `${ayat(f.a.length)}, с ${f.a[0]}-го` : `аят ${f.a[0]}`}</span></button>`; }).join('')}</div>` : ''}
     ${tab === 'read' ? `<button class="bookc" id="obook"><svg viewBox="0 0 60 46" aria-hidden="true"><path d="M30 8C22 2 11 2 3 5v33c8-3 19-3 27 3 8-6 19-6 27-3V5C49 2 38 2 30 8z" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5"/><path d="M30 8v33" stroke="#816c4c" stroke-width="2"/><path d="M36 13c5-2 10-2 15-1M36 20c5-2 10-2 15-1M36 27c5-2 10-2 15-1M9 12c5-1 10-1 15 1M9 19c5-1 10-1 15 1M9 26c5-1 10-1 15 1" stroke="#b59c6c" stroke-width="2" fill="none"/></svg><span><b>Коран книгой</b><small>${+mem.get('page', 0) ? `Продолжить: ${pageName(+mem.get('page', 0))}` : 'Весь Коран и перевод'}</small></span></button>` : ''}
+    ${tab === 'read' && QARIA.on && !ed && S.g === 'w' && all < 6236 ? `<a class="bookc" href="${QARIA.url}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 60 46" aria-hidden="true"><rect x="4" y="4" width="52" height="38" rx="10" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5"/><path d="M25 14v18l16-9z" fill="#4fb3bd" stroke="#816c4c" stroke-width="2" stroke-linejoin="round"/></svg><span><b>Читает женщина</b><small>${QARIA.name}, YouTube</small></span></a>` : ''}
     <h2>${tab === 't' ? 'Тафсир всех сур' : tab === 'p' ? 'Перевод всех сур' : tab === 'ez' ? 'Заучивание сур' : 'Суры'}</h2><input id="find" type="search" ${seek ? '' : 'hidden'} placeholder="Название или номер" aria-label="Найти суру" value="${esc(find)}">
     ${ed && tab === 'read' ? `<div class="chips">${[['all', 'Все'], ['part', 'Начатые'], ['full', 'Готовые']].map(([k, n]) => `<button data-f="${k}" aria-pressed="${filter === k}">${n}</button>`).join('')}</div>` : ''}
     <ul class="suras"></ul>${foot()}</main>`;
   const nt = tab === 't' || tab === 'p', okT = () => true;
-  const sub = (s, x, n) => nt ? ayat(x[2]) : tab === 'ez' ? `выучено ${x[2] && [...EZ].filter(k => k.startsWith(s + '-')).length} из ${ed ? x[2] : n}` : '';
+  const sub = (s, x, n) => nt ? ayat(x[2]) : tab === 'ez' ? `выучено ${x[2] && [...EZ].filter(k => k.startsWith(s + '-')).length} из ${x[2]}` : '';
   const list = () => {
     const q = find.trim().toLowerCase().replace(/ё/g, 'е');
     const rows = IDX.map((x, i) => ({ s: i + 1, x, n: voiced(i + 1) })).filter(r =>
-      (nt ? ed || okT(r.s) : tab === 'ez' ? r.n || ed : ed ? filter === 'all' || filter === 'part' && r.n && r.n < r.x[2] || filter === 'full' && r.n === r.x[2] : r.n) &&
+      (nt ? ed || okT(r.s) : tab === 'ez' || !ed ? true : filter === 'all' || filter === 'part' && r.n && r.n < r.x[2] || filter === 'full' && r.n === r.x[2]) &&
       (!q || String(r.s) === q || r.x[0].toLowerCase().replace(/[- ]/g, '').includes(q.replace(/[- ]/g, ''))));
-    $('.suras').innerHTML = rows.map(({ s, x, n }) => `<li><button data-s="${s}"><span class="num ${n === x[2] ? 'full' : ''}">${s}</span><span><b>${x[0]}</b><small>${sub(s, x, n) || (n === x[2] ? `${ayat(n)}, вся сура` : n || !ed ? `${n} из ${x[2]} ${plural(x[2], 'аята', 'аятов', 'аятов')}` : ayat(x[2]))}</small></span><span class="ar" lang="ar">${x[1]}</span></button></li>`).join('')
+    $('.suras').innerHTML = rows.map(({ s, x, n }) => `<li><button data-s="${s}"><span class="num ${n === x[2] ? 'full' : ''}">${s}</span><span><b>${x[0]}</b><small>${sub(s, x, n) || (n === x[2] ? `${ayat(n)}, вся сура` : n ? `с голосом ${n} из ${x[2]}` : ayat(x[2]))}</small></span><span class="ar" lang="ar">${x[1]}</span></button></li>`).join('')
       || `<li class="empty">${q ? 'Такой суры в списке нет.' : ed ? 'Здесь пока пусто.' : nt ? `${TABS[tab]} скоро появится, ин ша Аллах.` : 'Первые аяты скоро появятся. Загляните позже, ин ша Аллах.'}</li>`;
   };
   list();
@@ -491,7 +495,7 @@ function drawNotes(k) {
 }
 // Заучивание: аят спрятан, видно только первое слово. Выученное помнит телефон ученика.
 function drawEz() {
-  const s = cur, L = text[s].map((_, i) => i + 1).filter(a => editor() || has(s, a)), k = L.filter(a => EZ.has(`${s}-${a}`)).length;
+  const s = cur, L = text[s].map((_, i) => i + 1); const k = L.filter(a => EZ.has(`${s}-${a}`)).length;
   $('#cnt').textContent = `выучено ${k} из ${L.length}`;
   $('.tools').innerHTML = L.length ? `<button class="btn" id="hide">${open.size ? 'Спрятать всё' : 'Открыть всё'}</button>${SIZE}` : SIZE;
   const head = L.length ? `<div class="a b"><div class="t ar" lang="ar">${ayah(s, -1)}</div></div>${hasBism(s) ? `<div class="a b"><div class="t ar" lang="ar">${ayah(s, 0)}</div></div>` : ''}` : '';
@@ -505,26 +509,23 @@ function drawEz() {
 function drawRead() {
   const s = cur, ed = editor(), t = text[s], n = voiced(s);
   $('.tools').innerHTML = `${ed ? '<button class="btn" id="many">Загрузить файлы</button>' : `${n ? '<button class="btn" id="hear">Слушать</button>' : ''}<button class="btn line" id="asb">Книгой</button>`}${SIZE}`;
-  $('#cnt').textContent = n === t.length ? ayat(n) + (qari(`${s}-1`) ? ` · ${QARI.short}` : '') : `озвучено ${n} из ${t.length}`;
+  $('#cnt').textContent = n === t.length ? ayat(n) + (qari(`${s}-1`) ? ` · ${QARI.short}` : '') : n || ed ? `с голосом ${n} из ${t.length}` : ayat(t.length);
   const row = (a, x) => {
     const h = has(s, a), on = P.s === s && P.a === a && !P.k;
     return `<div class="a ${h ? 'has' : ''} ${a > 0 ? '' : 'b'} ${on ? 'on' : ''}" data-a="${a}">${a > 0 ? (h ? `<button class="num" aria-label="Слушать аят ${a}">${a}</button>` : `<span class="num">${a}</span>`) : ''}
       <div class="t ar" lang="ar">${ayah(s, a)}</div>${ed ? `<div class="ed"><span>${h ? (a < 0 || (!a && akey(s, a) === '1-1') ? 'Звук общий' : qari(akey(s, a)) ? QARI.short : `Звук есть${S.audio[akey(s, a)][1] ? ', ' + time(S.audio[akey(s, a)][1]) : ''}`) : a < 0 ? 'Запишите один раз' : a ? 'Без звука' : 'Возьмётся из Фатихи'}</span><button class="btn line set">${h ? 'Изменить' : 'Поставить звук'}</button></div>` : ''}</div>`;
   };
-  let h = row(-1) + (hasBism(s) ? row(0, BISM) : ''), g = 0;
-  const gap = to => { if (!g) return; h += `<p class="gap">${g === to ? `Аят ${g} скоро появится` : `Аяты ${g}–${to} скоро появятся`}</p>`; g = 0; };
+  let h = row(-1) + (hasBism(s) ? row(0, BISM) : '');
   t.forEach((x, i) => {
     const a = i + 1;
-    if (!ed && !has(s, a)) { g = g || a; return; }
-    gap(a - 1); h += row(a, x);
+    h += row(a, x);
   });
-  gap(t.length);
   $('#list').innerHTML = h;
   paint($('#list'));
   if (rev) reveal();
 }
 function drawNav() {
-  const s = cur, ed = editor(), ok = i => i >= 1 && i <= 114 && (ed || (tab === 't' ? true : tab === 'p' ? true : voiced(i)));
+  const s = cur, ed = editor(), ok = i => i >= 1 && i <= 114 && true;
   let p = s - 1, q = s + 1; while (p > 0 && !ok(p)) p--; while (q < 115 && !ok(q)) q++;
   $('.nav').innerHTML = `${p > 0 ? `<button class="btn line" data-n="${p}">${IDX[p - 1][0]}</button>` : '<span></span>'}${q < 115 ? `<button class="btn line" data-n="${q}">${IDX[q - 1][0]}</button>` : ''}`;
   $('.nav').onclick = e => { const b = e.target.closest('[data-n]'); if (b) location.hash = 's-' + b.dataset.n; };
