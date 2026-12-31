@@ -105,7 +105,7 @@ function gate() {
   stop();
   app.innerHTML = `<div class="gate"><div class="page">${orn(TITLE)}<form><h1>${esc(S.title)}</h1><p class="under">${SUB}</p>
     <label for="code">Введите ваш код</label><input id="code" name="code" autocomplete="current-password" autocapitalize="none" spellcheck="false" maxlength="40" required>
-    <button class="btn">Войти</button><p class="err" role="alert"></p>${BACK.known() ? '' : '<button type="button" class="t2" id="dev">Я учитель</button>'}${BACK.hint || ''}${instBtn()}</form>${CRED}</div></div>`;
+    <button class="btn">Войти</button><p class="err" role="alert"></p>${BACK.known() ? '' : '<button type="button" class="t2" id="dev">Я учитель</button>'}${BACK.hint || ''}</form>${foot()}</div></div>`;
   submit($('form'), async f => { S = await api('login', { code: f.code.value.trim() }); route(); });
   const d = $('#dev'); if (d) d.onclick = () => keyForm(false);
 }
@@ -144,15 +144,16 @@ function home() {
     seen[s].a.push(a);
   });
   const last = mem.get('last', '').split('-').map(Number);
+  const few = IDX.filter((x, i) => voiced(i + 1)).length, seek = ed || tab === 't' || tab === 'p' || few > 7;
   app.innerHTML = `<div class="crown">${orn(TITLE)}</div><header class="top"><div class="in"><div class="row"><h1>${esc(S.title)}</h1><button class="link" id="menu">${ed ? 'Настройки' : 'Выйти'}</button></div>
     <p class="sum">${ed ? `Озвучено ${all} из 6236 аятов` : all ? `Можно слушать: ${ayat(all)}` : ''}</p>
     ${ed ? `<div class="meter"><i style="width:${all ? Math.max(1, all / 62.36) : 0}%"></i></div>` : ''}</div></header>
   <main>${tab === 'read' ? '<div id="today"></div>' : ''}${tabs(tab)}${ed && tab === 'read' ? '<button class="bookc" id="kab"><svg viewBox="0 0 60 46" aria-hidden="true"><rect x="8" y="4" width="44" height="38" rx="6" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5"/><path d="M8 15h44M8 24h44M8 33h44M24 4v38M34 15v27M43 15v27" stroke="#816c4c" stroke-width="1.8"/></svg><span><b>Ученики и табель</b><small>Видите только вы</small></span></button>' : ''}${tab === 'read' && last[1] && has(last[0], last[1]) ? `<h2>Продолжить</h2><div class="fresh"><button data-s="${last[0]}" data-a="${last[1]}"><b>${IDX[last[0] - 1][0]}</b><span>аят ${last[1]}</span></button></div>` : ''}
-    ${tab === 'read' && fresh.length ? `<h2>Новые аяты</h2><div class="fresh">${fresh.map(f => { f.a.sort((x, y) => x - y); return `<button data-s="${f.s}" data-a="${f.a[0]}"><b>${IDX[f.s - 1][0]}</b><span>${f.a.length > 1 ? `${ayat(f.a.length)}, с ${f.a[0]}-го` : `аят ${f.a[0]}`}</span></button>`; }).join('')}</div>` : ''}
+    ${tab === 'read' && fresh.length && few > 2 ? `<h2>Новые аяты</h2><div class="fresh">${fresh.map(f => { f.a.sort((x, y) => x - y); return `<button data-s="${f.s}" data-a="${f.a[0]}"><b>${IDX[f.s - 1][0]}</b><span>${f.a.length > 1 ? `${ayat(f.a.length)}, с ${f.a[0]}-го` : `аят ${f.a[0]}`}</span></button>`; }).join('')}</div>` : ''}
     ${tab === 'read' ? `<button class="bookc" id="obook"><svg viewBox="0 0 60 46" aria-hidden="true"><path d="M30 8C22 2 11 2 3 5v33c8-3 19-3 27 3 8-6 19-6 27-3V5C49 2 38 2 30 8z" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5"/><path d="M30 8v33" stroke="#816c4c" stroke-width="2"/><path d="M36 13c5-2 10-2 15-1M36 20c5-2 10-2 15-1M36 27c5-2 10-2 15-1M9 12c5-1 10-1 15 1M9 19c5-1 10-1 15 1M9 26c5-1 10-1 15 1" stroke="#b59c6c" stroke-width="2" fill="none"/></svg><span><b>Коран книгой</b><small>${+mem.get('page', 0) ? `Продолжить: ${pageName(+mem.get('page', 0))}` : 'Весь Коран и перевод'}</small></span></button>` : ''}
-    <h2>${tab === 't' ? 'Тафсир всех сур' : tab === 'p' ? 'Перевод всех сур' : tab === 'ez' ? 'Заучивание сур' : 'Суры'}</h2><input id="find" type="search" placeholder="Название или номер" aria-label="Найти суру" value="${esc(find)}">
+    <h2>${tab === 't' ? 'Тафсир всех сур' : tab === 'p' ? 'Перевод всех сур' : tab === 'ez' ? 'Заучивание сур' : 'Суры'}</h2><input id="find" type="search" ${seek ? '' : 'hidden'} placeholder="Название или номер" aria-label="Найти суру" value="${esc(find)}">
     ${ed && tab === 'read' ? `<div class="chips">${[['all', 'Все'], ['part', 'Начатые'], ['full', 'Готовые']].map(([k, n]) => `<button data-f="${k}" aria-pressed="${filter === k}">${n}</button>`).join('')}</div>` : ''}
-    <ul class="suras"></ul><p class="src">${S.src ? esc(S.src) + '<br>' : ''}${MSRC}<br>${TSRC}${QARI.on && S.g === 'm' ? `<br>Чтение: ${QARI.name}, <a href="${QARI.site}" target="_blank" rel="noopener">${QARI.site.replace(/^https:..(www.)?/, '')}</a>` : ''}<br>Почерк Мусхафа: Süleyman Feyzullahoğlu</p>${aboutBtn()}${instBtn()}${CRED}</main>`;
+    <ul class="suras"></ul>${tab === 't' ? `<p class="src">${S.src ? esc(S.src) + '<br>' : ''}${MSRC}</p>` : tab === 'p' ? `<p class="src">${TSRC}</p>` : ''}${foot()}</main>`;
   const nt = tab === 't' || tab === 'p', okT = () => true;
   const sub = (s, x, n) => nt ? ayat(x[2]) : tab === 'ez' ? `выучено ${x[2] && [...EZ].filter(k => k.startsWith(s + '-')).length} из ${ed ? x[2] : n}` : '';
   const list = () => {
@@ -233,7 +234,7 @@ const DONE = (() => { try { return new Set(JSON.parse(mem.get('done', '[]'))); }
 // Черновики видит только учитель. Ученикам текст открывается после того, как учитель его проверил и сохранил.
 async function drafts() { if (DR || !(editor() || fk === 'v')) return; try { DR = await (await fetch('quran/drafts.json')).json(); } catch { DR = null; } }
 // Готовый тафсир «Аль-Мухтасар» на весь Коран. По условиям QuranEnc.com текст менять нельзя.
-const MUH = {}, MSRC = 'Тафсир «Аль-Мухтасар», Центр тафсира. Источник: QuranEnc.com';
+const MUH = {}, MSRC = 'Тафсир «Аль-Мухтасар», Центр тафсира<br>Источник: QuranEnc.com';
 async function muh(s) { if (MUH[s]) return; try { const r = await fetch(`quran/m${s}.json`); if (r.ok) MUH[s] = await r.json(); } catch {} }
 const draft = (k, s, a) => editor() && DR && DR[k] && DR[k][s] && DR[k][s][a] || '';
 async function folder(k) {
@@ -427,7 +428,7 @@ const time = d => { d = Math.round(d); return `${Math.floor(d / 60)}:${String(d 
 /* ---------- Коран книгой ---------- */
 // Страницы собраны строка в строку по Мусхафу учительницы. Справа арабская страница, слева её перевод.
 let PGS = null, bk = 0, bkSel = null, bkEye = null, bkGo = () => {};
-const TRS = {}, TSRC = 'Перевод: Центр переводов «Рувад». Источник: QuranEnc.com, версия 1.0.1';
+const TRS = {}, TSRC = 'Перевод: Центр переводов «Рувад»<br>Источник: QuranEnc.com, версия 1.0.1';
 // Дуа хатма из Мусхафа учительницы: три страницы в конце книги, перевод сделан для этого сайта.
 const KHT = [
   `С именем Аллаха, Милостивого, Милующего.
@@ -554,11 +555,13 @@ function drawPage(c) {
 /* ---------- авторы и значок на экране ---------- */
 const CRED = '<p class="cred"><span>Идея и задумка</span><b>Умерова Лиля Руштиевна</b><b>Умеров Эмир-Асан Сабриевич</b><span>Дизайн и составление сайта</span><b>Эльмаза Темиркалиева</b></p>';
 // Слова учителей на странице «О приложении». Учитель может заменить их своими: NOTES[0].o[1]
-const ABOUT = "Ассаляму алейкум ва рахматуллахи ва баракятух, дорогие ученики!\nЭто приложение задумано как садака джария: доброе дело, награда за которое, ин ша Аллах, продолжается и после смерти человека (хадис у Муслима, 1631).\nЗа каждую прочитанную букву Книги Аллаха даётся награда, и она умножается в десять раз (хадис у ат-Тирмизи, 2910).\nПусть каждая буква, которую вы здесь выучите, станет наградой и для вас, и для всех, кто трудился над этим приложением.\n# Наше дуа\nرَبَّنَا تَقَبَّلۡ مِنَّآ إِنَّكَ أَنتَ ٱلسَّمِيعُ ٱلۡعَلِيمُ | 2:127 | Господь наш! Прими от нас. Поистине, Ты Слышащий, Знающий.\nО Аллах! Прими этот труд и сделай его искренним, только ради Тебя.\nО Аллах! Сделай Коран светом наших сердец, утешением в печали и спутником на всю жизнь.\nО Аллах! Облегчи чтение тому, кому трудно, и дай терпения тому, кто только начинает.\nО Аллах! Сделай каждую выученную здесь букву садакой джария для наших родителей, наших учителей и всех, кто помогал.\nО Аллах! Сделай Коран нашим заступником в Судный день и собери нас вместе в Раю.\nرَبَّنَا ٱغۡفِرۡ لِي وَلِوَٰلِدَيَّ وَلِلۡمُؤۡمِنِينَ يَوۡمَ يَقُومُ ٱلۡحِسَابُ | 14:41 | Господь наш! Прости меня, моих родителей и верующих в День расчёта.\nАмин.\n# Просьба к вам\nНе забывайте нас в своих дуа. А то, что выучили, передайте дальше: лучший из вас тот, кто изучает Коран и обучает ему других (хадис у аль-Бухари, 5027).\nС любовью к вам, ваши учителя";
-const aboutBtn = () => '<button type="button" class="bookc abt" id="abt"><svg viewBox="0 0 60 46" aria-hidden="true"><path d="M30 41C14 30 6 22 6 14 6 7 11 3 17 3c6 0 10 3 13 8 3-5 7-8 13-8 6 0 11 4 11 11 0 8-8 16-24 27z" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5"/><path d="M30 33V18M30 24c-5 0-8-3-8-7 5 0 8 3 8 7zM30 21c5 0 8-3 8-7-5 0-8 3-8 7z" fill="#4fb3bd" stroke="#816c4c" stroke-width="1.6"/></svg><span><b>Садака джария</b><small>Обращение и дуа учителей</small></span></button>';
+const ABOUT = "Ассаляму алейкум ва рахматуллахи ва баракятух, дорогие ученики!\nЭтот хизмет, наш труд ради Корана, мы делаем как садака джария. Это доброе дело, награда за которое, ин ша Аллах, продолжается и после смерти человека (хадис у Муслима, 1631).\nЗа каждую прочитанную букву Книги Аллаха даётся награда, и она умножается в десять раз (хадис у ат-Тирмизи, 2910).\nПусть каждая буква, которую вы здесь выучите, станет наградой и для вас, и для всех, кто вложил сюда свой труд.\n# Наше дуа\nرَبَّنَا تَقَبَّلۡ مِنَّآ إِنَّكَ أَنتَ ٱلسَّمِيعُ ٱلۡعَلِيمُ | 2:127 | Господь наш! Прими от нас. Поистине, Ты Слышащий, Знающий.\nО Аллах! Прими этот труд и сделай его искренним, только ради Тебя.\nО Аллах! Сделай Коран светом наших сердец, утешением в печали и спутником на всю жизнь.\nО Аллах! Облегчи чтение тому, кому трудно, и дай терпения тому, кто только начинает.\nО Аллах! Сделай каждую выученную здесь букву садакой джария для наших родителей, наших учителей и всех, кто помогал.\nО Аллах! Сделай Коран нашим заступником в Судный день и собери нас вместе в Раю.\nرَبَّنَا ٱغۡفِرۡ لِي وَلِوَٰلِدَيَّ وَلِلۡمُؤۡمِنِينَ يَوۡمَ يَقُومُ ٱلۡحِسَابُ | 14:41 | Господь наш! Прости меня, моих родителей и верующих в День расчёта.\nАмин.\n# Просьба к вам\nНе забывайте нас в своих дуа. А то, что выучили, передайте дальше: лучший из вас тот, кто изучает Коран и обучает ему других (хадис у аль-Бухари, 5027).\nС любовью к вам, ваши учителя";
+const foot = () => `<p class="foot"><button type="button" id="abt">О нашей работе</button>${alone() ? '' : '<button type="button" class="inst">Установить на экран</button>'}</p>`;
+const srcs = () => `<p class="src">${S.src ? esc(S.src) + '<br>' : ''}${MSRC}<br>${TSRC}${QARI.on && S.g === 'm' ? `<br>Чтение: ${QARI.name}, <a href="${QARI.site}" target="_blank" rel="noopener">${QARI.site.replace(/^https:..(www.)?/, '')}</a>` : ''}<br>Почерк Мусхафа: Süleyman Feyzullahoğlu</p>`;
 async function about() {
+  if (!S.role) { openSheet(`${headHtml('О нашей работе')}${CRED}<div class="stack"><button class="btn" onclick="closeSheet()">Закрыть</button></div>`); return; }
   await lessHand(); const o = NOTES[0] && NOTES[0].o[1], x = o && o.x || ABOUT;
-  openSheet(`${headHtml('Садака джария')}<div class="abx">${less(x)}<p class="sig"><b>Умерова Лиля Руштиевна</b><b>Умеров Эмир-Асан Сабриевич</b></p></div><div class="stack">${editor() ? '<button class="btn line" id="abe">Изменить текст</button>' : ''}<button class="btn" id="abo">Амин</button></div>`);
+  openSheet(`${headHtml('О нашей работе')}<div class="abx">${less(x)}</div>${CRED}${srcs()}<div class="stack">${editor() ? '<button class="btn line" id="abe">Изменить текст</button>' : ''}<button class="btn" id="abo">Амин</button></div>`);
   paint(sheet); $('#abo').onclick = closeSheet; const b = $('#abe'); if (b) b.onclick = () => aboutEdit(x);
 }
 function aboutEdit(x) {
@@ -571,7 +574,6 @@ const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform =
 let ask1 = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask1 = e; });
 addEventListener('appinstalled', () => { document.querySelectorAll('.inst').forEach(x => x.remove()); toast('Готово! Ищите значок «Уроки Корана» на экране'); });
-const instBtn = () => alone() ? '' : '<button type="button" class="inst"><img src="icon-192.png" alt="" width="44" height="44"><span><b>Установить на экран</b><small>Откроется как приложение</small></span></button>';
 document.addEventListener('click', async e => {
   if (!e.target.closest('.inst')) return;
   if (ask1) { const q = ask1; ask1 = null; q.prompt(); return; }
@@ -597,7 +599,7 @@ async function today() {
   if (ed) { el.innerHTML = `${ann}<button class="btn line wide" id="nann">Написать объявление</button>`; el.onclick = e => { const o = e.target.closest('[data-o]'); if (o) announce(o.dataset.o); else if (e.target.closest('#nann')) announce(); }; return; }
   const Z = NOTES[0].z, L = Object.keys(Z).map(Number).sort((a, b) => b - a), T = L.filter(a => !DONE.has(a)).slice(0, 2), sent = L.length && !T.length;
   const task = a => { const m = Z[a]; return `<div class="tk" data-a="${a}"><b>${esc(m.h)}</b>${m.x ? `<p>${esc(m.x)}</p>` : ''}<div class="tb">${m.s ? '<button class="btn go">Начать</button>' : ''}<button class="btn line dn">Сделано</button></div></div>`; };
-  el.innerHTML = `${ann}<section class="td"><h2>Сегодня</h2>${T.length ? T.map(task).join('') : sent ? `<p>Все задания сделаны. Ма ша Аллах!</p><div class="tb"><button class="btn say">Сообщить учителю</button></div>` : has(1, 1) ? '<p>Послушайте Аль-Фатиху и повторите за голосом, аят за аятом.</p><div class="tb"><button class="btn fst">Начать</button></div>' : '<p>Первый урок скоро появится, ин ша Аллах.</p>'}</section>${teach().n ? `<section class="tch"><span>Ваш учитель</span><b>${esc(teach().n)}</b>${teach().tel ? '<button class="btn line wab">Написать учителю</button>' : ''}</section>` : ''}`;
+  el.innerHTML = `${ann}<section class="td"><h2>Сегодня</h2>${T.length ? T.map(task).join('') : sent ? `<p>Все задания сделаны. Ма ша Аллах!</p><div class="tb"><button class="btn say">Сообщить учителю</button></div>` : has(1, 1) ? '<p>Послушайте Аль-Фатиху и повторите за голосом, аят за аятом.</p><div class="tb"><button class="btn fst">Начать</button></div>' : '<p>Первый урок скоро появится, ин ша Аллах.</p>'}</section>${teach().n ? `<section class="tch"><div><span>Ваш учитель</span><b>${esc(teach().n)}</b></div>${teach().tel ? '<button class="btn line wab">Написать</button>' : ''}</section>` : ''}`;
   el.onclick = e => {
     const t = e.target.closest('.tk'), a = t && +t.dataset.a;
     if (e.target.closest('.go')) return goTask(Z[a]);
