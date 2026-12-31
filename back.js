@@ -56,7 +56,7 @@ window.BACK = (() => {
   async function view() {
     const v = { ready: !!site.box, title: site.title || '', src: site.src || '', role };
     if (role) { v.audio = {}; for (const k in site.audio) v.audio[k] = site.audio[k]; }
-    if (role) v.notes = { ...site.n };
+    if (role) { v.notes = { ...site.n }; v.kinds = { ...site.k }; }
     if (role === 'editor') v.code = td.decode(await open(key, un64(site.code)));
     return v;
   }
@@ -96,7 +96,7 @@ window.BACK = (() => {
 
   // Пояснения к суре: один зашифрованный файл на суру.
   async function readNotes(s, v, fresh) {
-    const o = { t: {}, j: {} }; if (!v) return o;
+    const o = { t: {}, p: {}, j: {}, z: {}, d: {}, v: {} }; if (!v) return o;
     const p = `data/notes/${s}_${v}.bin`; let buf, r = null;
     if (!fresh) try { r = await fetch(p); } catch {}
     if (r && r.ok) buf = await r.arrayBuffer();
@@ -130,13 +130,14 @@ window.BACK = (() => {
         const old = now.n[s], o = await readNotes(s, old, true);
         if (text) o[kind][a] = text; else delete o[kind][a];
         const f = old ? [{ path: `data/notes/${s}_${old}.bin`, sha: null }] : [];
-        if (Object.keys(o.t).length + Object.keys(o.j).length) {
+        now.k = now.k || {}; now.k[s] = Object.keys(o).filter(x => Object.keys(o[x]).length).join('');
+        if (now.k[s]) {
           const u = await seal(key, te.encode(JSON.stringify(o)));
           f.push({ path: `data/notes/${s}_${t}.bin`, sha: (await gh('/git/blobs', { content: b64(u), encoding: 'base64' })).sha }); now.n[s] = t;
-        } else delete now.n[s];
+        } else { delete now.n[s]; delete now.k[s]; }
         return f;
       });
-      return { ...site.n };
+      return { notes: { ...site.n }, kinds: { ...site.k } };
     },
     async api(a, b, q) {
       if (!crypto.subtle) throw Error('Откройте сайт по адресу, который начинается с https.');
@@ -181,7 +182,7 @@ window.BACK = (() => {
       }
       if (a === 'logout') { session(false); ls.set('st', null); clear(); }
       if (a === 'delete') {
-        const k = q.match(/k=([\d-]+[tj]?)/)[1];
+        const k = q.match(/k=([\d-]+[tpjzdv]?)/)[1];
         await commit('Удалён звук: ' + k, now => { const o = now.audio[k]; if (!o) return; delete now.audio[k]; return [{ path: `data/audio/${k}_${o[0]}.bin`, sha: null }]; });
       }
       if (a === 'settings') {

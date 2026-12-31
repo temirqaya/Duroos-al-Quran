@@ -190,3 +190,13 @@ textarea{width:100%;font:inherit;color:inherit;font-size:18px;line-height:1.45;b
 @media(max-width:350px){.tabs button{font-size:14px}}
 main .tabs+h2{margin-top:0}
 .le .ed{display:flex}
+
+/* восемь вкладок, папки, черновики */
+.tabs{grid-template-columns:repeat(4,auto);gap:4px 2px}.tabs button{min-height:44px}
+.dua{margin:0;font-size:30px;line-height:2;text-align:right}
+textarea.ar{font-size:25px;line-height:1.9;text-align:right}
+.drh{font-size:22px;margin:22px 0 0}
+.drb{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;border:1.5px dashed #a98d5a;border-radius:12px;padding:12px 14px;margin-top:10px}
+.drb b{font-size:19px;font-weight:600}.drb span{color:var(--gold);white-space:nowrap}
+.le .bd .done{width:100%}
+.dua,.a .tx,.le .tx{text-wrap:balance}
