@@ -14,7 +14,8 @@ export class Bot extends DurableObject {
   async link(origin, secret) {
     try {
       const url = origin + '/tg', i = await api.getWebhookInfo();
-      if (i.url !== url || await kv.get('hook') !== secret) { await api.setWebhook({ url, secret_token: secret, allowed_updates: ['message', 'callback_query'], max_connections: 5 }); await kv.set('hook', secret); }
+      if (i.url !== url || await kv.get('hook') !== secret) { await api.setWebhook({ url, secret_token: secret, allowed_updates: ['message', 'callback_query'], max_connections: 5 });
+        await api.setMyCommands({ commands: [{ command: 'start', description: 'Начать' }, { command: 'yarlyk', description: 'Ярлык на экран телефона' }, { command: 'stop', description: 'Отключить напоминания' }] }); await kv.set('hook', secret); }
       return 'ok';
     } catch (e) { return e.code === 401 || e.code === 404 ? 'key' : 'net'; }
   }

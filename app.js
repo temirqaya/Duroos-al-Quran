@@ -846,6 +846,10 @@ function tPass(isNew) {
   $('#km').innerHTML = `<form class="tp"><h2>${isNew ? 'Придумайте пароль табеля' : 'Пароль табеля'}</h2><p class="hint">${isNew ? 'Имена и оценки будут закрыты этим паролем. Ученики их не увидят. Запишите его: восстановить пароль нельзя.' : 'Введите его один раз на этом телефоне.'}</p><input name="pw" autocomplete="off" aria-label="Пароль табеля" placeholder="От 10 знаков" required><p class="err" role="alert"></p><div class="stack"><button class="btn">${isNew ? 'Создать табель' : 'Открыть'}</button></div></form>`;
   submit($('#km form'), async f => { await BACK.tabelOpen(f.pw.value); await cabinet(); });
 }
+function tNew() {
+  openSheet(`${headHtml('Новый пароль табеля')}<form><input name="pw" autocomplete="off" aria-label="Новый пароль табеля" placeholder="От 10 знаков" required><p class="hint">Запишите его: восстановить пароль нельзя. Ученики и оценки останутся на месте.</p><p class="err" role="alert"></p><div class="stack"><button class="btn">Сохранить</button></div></form>`);
+  submit($('#sheet form'), async f => { await BACK.tabelPass(f.pw.value); closeSheet(); toast('Пароль табеля изменён'); });
+}
 function drawKab() {
   const all = Object.entries(TB.p).map(([id, p]) => ({ id, ...p })).sort((a, b) => a.n.localeCompare(b.n, 'ru')), both = all.some(p => p.g === 'm') && all.some(p => p.g !== 'm');
   if (!both) kg = all.length && all[0].g === 'm' ? 'm' : 'w';
@@ -866,7 +870,8 @@ function drawKab() {
     h = `<div class="mn"><button class="ic" data-m="-1" aria-label="Прошлый месяц">${IC.back}</button><b>${MON[mo.getMonth()]} ${mo.getFullYear()}</b><button class="ic nxm" data-m="1" aria-label="Следующий месяц" ${km >= 0 ? 'disabled' : ''}>${IC.back}</button></div>` +
       (ds.length ? `<div class="tw"><table><thead><tr><th>Имя</th>${ds.map(q => `<th>${+q.slice(8)}</th>`).join('')}<th>Ср.</th></tr></thead><tbody>${L.map(p => `<tr data-p="${p.id}"><th scope="row">${esc(p.n)}</th>${ds.map(q => cell(p, q)).join('')}<td class="av2">${num1(avg(ofP(p.id, mon)))}</td></tr>`).join('')}</tbody></table></div><p class="hint lg">н: не было на уроке. Точка: урок без оценки.</p>` : '<p class="soon">В этом месяце уроков пока нет.</p>');
   }
-  $('#km').innerHTML = top + act + (window.DEMO ? '<p class="hint dm">Пробная версия: записи хранятся только на этом телефоне.</p>' : '') + `<div id="kl">${h}</div>`;
+  $('#km').innerHTML = top + act + (window.DEMO ? '<p class="hint dm">Пробная версия: записи хранятся только на этом телефоне.</p>' : '') + `<div id="kl">${h}</div>${window.DEMO ? '' : '<p class="foot"><button type="button" id="tpw">Сменить пароль табеля</button></p>'}`;
+  if ($('#tpw')) $('#tpw').onclick = tNew;
   const tw = $('.tw'); if (tw) tw.scrollLeft = 9999;
   $('#km').onclick = e => {
     const q = x => e.target.closest(x), v = q('[data-v]'), g = q('[data-g]'), m = q('[data-m]'), p = q('[data-p]');

@@ -116,12 +116,13 @@ window.BACK = (() => {
   }
   // Табель видит только учитель: у него свой случайный ключ, закрытый паролем табеля.
   // На телефоне учителя ключ хранится под ключом GitHub, который открывается только пин-кодом.
-  let tk = null;
+  let tk = null, tid = '';
   const tLock = async () => aes(await crypto.subtle.digest('SHA-256', te.encode('tabel' + token)));
   async function tKey() {
-    if (tk) return tk;
-    const x = ls.get('tk'); if (!x || !site.tb) return null;
-    try { return tk = await aes(new Uint8Array(await open(await tLock(), un64(x)))); } catch { return null; }
+    // Номер табеля: если его создали заново, старый ключ на этом телефоне больше не годится.
+    const id = site.tb && (site.tb.id || ''); if (tk && tid === id) return tk; tk = null;
+    const x = ls.get('tk'); if (!x || !site.tb || (x.id || '') !== id) return null;
+    try { tid = id; return tk = await aes(new Uint8Array(await open(await tLock(), un64(x.x || x)))); } catch { return null; }
   }
   async function readT(v) { return v ? { p: {}, m: {}, ...JSON.parse(td.decode(await open(tk, new Uint8Array(await gh(`/contents/data/tabel_${v}.bin?ref=${branch}`, null, 'GET', true))))) } : { p: {}, m: {} }; }
   let first = true;
@@ -130,9 +131,16 @@ window.BACK = (() => {
     async tabelOpen(pass) {
       if (norm(pass).length < 10) throw Error('Пароль табеля: от 10 знаков.');
       let raw;
-      if (!site.tb) { raw = rnd(32); const l = await lock(pass, raw); await commit('Создан табель', now => { if (now.tb) throw Error('Табель уже создан. Обновите страницу.'); now.tb = { ...l, t: 0 }; }); }
+      if (!site.tb) { raw = rnd(32); const l = await lock(pass, raw); await commit('Создан табель', now => { if (now.tb) throw Error('Табель уже создан. Обновите страницу.'); now.tb = { ...l, t: 0, id: b64(rnd(9)) }; }); }
       else { raw = await unlock(pass, site.tb); if (!raw) throw Error('Пароль табеля не подошёл.'); }
-      tk = await aes(raw); ls.set('tk', b64(await seal(await tLock(), raw)));
+      tid = site.tb.id || ''; tk = await aes(raw); ls.set('tk', { id: tid, x: b64(await seal(await tLock(), raw)) });
+    },
+    // Новый пароль закрывает тот же ключ: записи и уже открытые телефоны не меняются.
+    async tabelPass(pass) {
+      if (norm(pass).length < 10) throw Error('Пароль табеля: от 10 знаков.');
+      await load(); if (!await tKey()) throw Error('Сначала откройте табель.');
+      const x = ls.get('tk'), l = await lock(pass, new Uint8Array(await open(await tLock(), un64(x.x || x))));
+      await commit('Новый пароль табеля', now => { if ((now.tb.id || '') !== tid) throw Error('Табель создан заново. Обновите страницу.'); now.tb = { ...now.tb, ...l }; });
     },
     async tabel() { await load(); return readT(site.tb.t); },
     // ops: [вид 'p' или 'm', номер, запись или null]

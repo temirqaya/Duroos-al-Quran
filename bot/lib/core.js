@@ -6,6 +6,7 @@ const IMG = SITE + 'bot/img/', NAME = 'duroos_alquran_bot';
 const PICS = { koran: '📖 Читай Коран', urok: '🌸 Уроки Корана', znanie: '🤲 Прибавь мне знаний', legko: '🌿 Коран облегчён', isceleniye: '💛 Исцеление', juma: '🕌 Пятница', kahf: '🌙 Аль-Кахф' };
 const DAYS = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'], SHORT = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
 const WHO = { w: 'сёстрам', m: 'братьям', all: 'всем' };
+const homeBtn = { text: '📲 Ярлык на экран телефона', callback_data: 'home' };
 const esc = t => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const rnd = () => { let s = ''; for (let i = 0; i < 4; i++) s += Math.random().toString(36).slice(2, 7); return s; };
 // Москва и Крым: всегда UTC+3
@@ -71,7 +72,7 @@ const say = (chat, text, rows, edit) => {
   return edit ? api.editMessageText({ ...p, message_id: edit }).catch(e => { if (!/not modified/.test(String(e.description))) return api.sendMessage(p); }) : api.sendMessage(p);
 };
 const btn = (text, callback_data) => ({ text, callback_data }), back = [btn('‹ Меню', 'menu')];
-const menu = (chat, edit) => say(chat, '<b>Меню учителя</b>\n\nНапишите рассылку, и она придёт каждому ученику лично.', [[btn('✍️ Новая рассылка', 'new')], [btn('🗓 Напоминания', 'list')], [btn('🔗 Ссылки для учеников', 'links')], [btn('👥 Ученики', 'users'), btn('👩‍🏫 Учителя', 'staff')], [openBtn]], edit);
+const menu = (chat, edit) => say(chat, '<b>Меню учителя</b>\n\nНапишите рассылку, и она придёт каждому ученику лично.', [[btn('✍️ Новая рассылка', 'new')], [btn('🗓 Напоминания', 'list')], [btn('🔗 Ссылки для учеников', 'links')], [btn('👥 Ученики', 'users'), btn('👩‍🏫 Учителя', 'staff')], [homeBtn], [openBtn]], edit);
 const state = { get: id => kv.get(`s:${id}`, { consistent: true }), set: (id, v) => kv.set(`s:${id}`, v, { ttl: 86400 }), del: id => kv.delete(`s:${id}`) };
 const askWho = (chat, id, edit) => say(chat, 'Кому отправить?', [[btn('🌸 Сёстрам', `g:${id}:w`), btn('🌿 Братьям', `g:${id}:m`)], [btn('Всем', `g:${id}:all`)], back], edit);
 const askDay = (chat, id, edit) => say(chat, 'Когда отправлять?', [...(id === 'n' ? [[btn('🚀 Сейчас', 'now')]] : []), [btn('Каждый день', `d:${id}:x`)], [1, 2, 3, 4].map(d => btn(SHORT[d], `d:${id}:${d}`)), [5, 6, 0].map(d => btn(SHORT[d], `d:${id}:${d}`)), back], edit);
@@ -103,6 +104,14 @@ async function staff(chat, me, edit) {
 }
 async function seed() { let i = 0; for (const r of READY) await kv.set(`b:0${i++}`, { c: { k: 'card', h: r.h, x: r.x, img: r.img }, g: r.g, d: r.d, t: r.t, on: false, last: '' }); }
 
+/* ---------- ярлык на экран: видят все ---------- */
+const HOME = {
+  ios: ['🍏 iPhone', ['Откройте <b>Safari</b> и вставьте туда ссылку на уроки. Чтобы скопировать, нажмите на неё ниже.', 'Нажмите <b>Поделиться</b>: квадрат со стрелкой вверх.', 'Пролистайте вниз и выберите <b>На экран «Домой»</b>.', 'Нажмите <b>Добавить</b>.']],
+  and: ['🤖 Android', ['Откройте <b>Chrome</b> и вставьте туда ссылку на уроки. Чтобы скопировать, нажмите на неё ниже.', 'Нажмите <b>три точки</b> справа вверху.', 'Выберите <b>Добавить на главный экран</b> или <b>Установить приложение</b>.', 'Нажмите <b>Установить</b>.']]
+};
+const home = (chat, k) => k ? say(chat, `<b>Ярлык на ${k === 'ios' ? 'iPhone' : 'Android'}</b>\n\n${HOME[k][1].map((x, i) => `${i + 1}. ${x}`).join('\n\n')}\n\n🔗 <code>${SITE}</code>\n\nПотом откройте новый значок и один раз введите свой код. Дальше уроки открываются одним нажатием.`, [[btn(`У меня ${k === 'ios' ? 'Android' : 'iPhone'}`, `home:${k === 'ios' ? 'and' : 'ios'}`)]])
+  : say(chat, '<b>Уроки как приложение</b> 📲\n\nНа экране телефона появится значок «Уроки Корана», и открывать бота каждый раз не придётся.\n\nКакой у вас телефон?', [[btn(HOME.ios[0], 'home:ios'), btn(HOME.and[0], 'home:and')]]);
+
 /* ---------- сообщения ---------- */
 const nameOf = u => [u.first_name, u.last_name].filter(Boolean).join(' ') || 'Без имени';
 export async function onMessage(m) {
@@ -119,13 +128,14 @@ export async function onMessage(m) {
     return hello(chat, '', !!await kv.get(`u:${id}`));
   }
   if (text === '/stop') { await kv.delete(`u:${id}`); return say(chat, 'Напоминания больше не придут. Чтобы вернуть их, откройте ещё раз ссылку, которую дал учитель.', [[openBtn]]); }
+  if (text === '/yarlyk') return home(chat);
   if (text === '/uchitel') {
     if (adm) return menu(chat);
     if ((await admins()).length) return say(chat, 'Это меню только для учителя.');
     await kv.set('admins', [{ id, n: nameOf(m.from), own: true }]); await seed(); await links(chat);
     await say(chat, '<b>Вы хозяйка бота</b>\n\nГотовые напоминания уже внутри, но пока выключены: прочитайте их и включите. Учителя добавьте в разделе «Учителя».'); return menu(chat);
   }
-  if (!adm) return say(chat, 'Я присылаю напоминания и открываю уроки. Чтобы спросить учителя, откройте уроки и нажмите «Написать».', [[openBtn]]);
+  if (!adm) return say(chat, 'Я присылаю напоминания и открываю уроки. Чтобы спросить учителя, откройте уроки и нажмите «Написать».', [[openBtn], [homeBtn]]);
   const s = await state.get(id); if (!s) return menu(chat);
   if (s.w === 'time') {
     const r = /^([01]?\d|2[0-3])[:. ]([0-5]\d)$/.exec(text); if (!r) return say(chat, 'Напишите время так: <b>20:30</b>');
@@ -146,7 +156,7 @@ function content(m) {
   for (const k of ['voice', 'audio', 'video', 'document', 'video_note']) if (m[k]) return { k, f: m[k].file_id, ...(k === 'video_note' ? {} : cap) };
   return null;
 }
-const hello = (chat, extra, member) => api.sendPhoto({ chat_id: chat, photo: `${IMG}urok.jpg`, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[openBtn]] }, caption: `<b>Ассаляму алейкум ва рахматуллахи ва баракятух!</b> 🌿\n\n${extra ? esc(extra) + '\n\n' : ''}Здесь мы читаем Коран аят за аятом, вслед за голосом учителя.\n\n🌸 Умерова Лиля Руштиевна, для сестёр\n🌿 Умеров Эмир-Асан Сабриевич, для братьев\n\n${member ? 'Каждый день сюда будут приходить напоминания, а в пятницу сунны этого дня. Отключить: /stop\n\n' : ''}🔑 Код для входа даёт учитель.\n\n<i>Да облегчит Аллах ваш путь к Корану!</i>` });
+const hello = (chat, extra, member) => api.sendPhoto({ chat_id: chat, photo: `${IMG}urok.jpg`, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[openBtn], [homeBtn]] }, caption: `<b>Ассаляму алейкум ва рахматуллахи ва баракятух!</b> 🌿\n\n${extra ? esc(extra) + '\n\n' : ''}Здесь мы читаем Коран аят за аятом, вслед за голосом учителя.\n\n🌸 Умерова Лиля Руштиевна, для сестёр\n🌿 Умеров Эмир-Асан Сабриевич, для братьев\n\n${member ? 'Каждый день сюда будут приходить напоминания, а в пятницу сунны этого дня. Отключить: /stop\n\n' : ''}🔑 Код для входа даёт учитель.\n\n<i>Да облегчит Аллах ваш путь к Корану!</i>` });
 
 async function setTime(chat, me, id, t, edit) {
   const n = now();
@@ -162,6 +172,7 @@ async function setTime(chat, me, id, t, edit) {
 export async function onButton(q) {
   const id = q.from.id, chat = q.message && q.message.chat.id, mid = q.message && q.message.message_id, [a, x, ...rest] = (q.data || '').split(':'), y = rest.join(':');
   const done = t => api.answerCallbackQuery({ callback_query_id: q.id, ...(t ? { text: t } : {}) }).catch(() => {});
+  if (a === 'home' && chat) { await done(); return home(chat, HOME[x] ? x : ''); }
   if (!chat || !await isAdmin(id)) return done('Это меню только для учителя');
   const get = () => kv.get(`b:${x}`, { consistent: true });
   if (a === 'menu') { await state.del(id); await done(); return menu(chat, mid); }

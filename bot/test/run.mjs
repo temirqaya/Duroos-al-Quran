@@ -16,6 +16,7 @@ if (!hook) console.log('✗ отладка', JSON.stringify(OUT), pg.slice(-420)
 ok('чужой запрос отклонён', (await post({}, 'x')).status === 403);
 await msg(1, '/uchitel'); const T = OUT.map(o => o[1].text || '').join('\n'), l = g => new RegExp(`start=(${g}_\\w+)`).exec(T)[1]; ok('хозяйка и ссылки', !!l('w') && !!l('m'));
 await msg(9, '/uchitel'); ok('чужой не учитель', /только для учителя/.test(OUT.at(-1)[1].text));
+await press(9, 'home'); await press(9, 'home:ios'); ok('ярлык видят все', /Safari/.test(OUT.at(-1)[1].text) && OUT.at(-1)[1].chat_id === 9); await msg(9, '/yarlyk'); ok('команда /yarlyk', /Какой у вас телефон/.test(OUT.at(-1)[1].text)); ok('список команд', OUT.some(o => o[0] === 'setMyCommands'));
 for (let i = 100; i < 160; i++) await msg(i, '/start ' + l(i % 2 ? 'w' : 'm'));
 await press(1, 'new'); await msg(1, 'Урок завтра\nПриходите'); await press(1, 'i:n:urok'); await press(1, 'g:n:w'); let a = OUT.length; await press(1, 'now');
 for (let i = 0; i < 25 && !OUT.slice(a).some(o => /Отправлено/.test(o[1].text || '')); i++) await wait(1000);
