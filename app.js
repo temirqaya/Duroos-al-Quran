@@ -226,16 +226,17 @@ const draft = (k, s, a) => editor() && DR && DR[k] && DR[k][s] && DR[k][s][a] ||
 async function folder(k) {
   fk = k; const F = FOLD[k];
   app.innerHTML = '<p class="wait">Открываю…</p>';
-  await Promise.all([notes(0), drafts()]); if (location.hash !== '#f-' + k) return;
+  await Promise.all([notes(0), drafts(), k === 'j' && lessHand()]); if (location.hash !== '#f-' + k) return;
   document.title = `${TABS[k]} · ${S.title}`;
   app.innerHTML = `<div class="sura"><header class="top"><div class="in row"><button class="ic" id="back" aria-label="На главную">${IC.back}</button><div><h1>${TABS[k]}</h1><p class="sum" id="cnt"></p></div><span class="ic"></span></div></header>
     <main>${tabs(k)}${editor() ? `<div class="tools"><button class="btn" id="add">${F.add}</button></div>` : ''}<div class="page">${orn(`<span class="ar big" lang="ar">${F.ar}</span>`)}<div id="list" class="les"></div></div></main></div>`;
   $('#back').onclick = () => { location.hash = ''; };
   if (editor()) $('#add').onclick = () => lesson(0);
   $('#list').onclick = e => {
+    const dc = e.target.closest('.dct'); if (dc) { const c = dc.dataset.c; OPEN[k] = OPEN[k] === c ? '' : c; drawFolder(); const b = [...document.querySelectorAll('.dct')].find(x => x.dataset.c === c), y = b.getBoundingClientRect().top; if (y < 90) scrollBy(0, y - 90); return; }
     if (e.target.closest('#kh')) { fetch('quran/pages.json').then(r => r.json()).then(j => { PGS = j; location.hash = 'p-' + (j.n + 1); }, () => toast('Не открылось. Проверьте интернет.')); return; }
     const al = e.target.closest('#alld'); if (al) {
-      if (!al.dataset.sure) { al.dataset.sure = 1; al.className = 'btn red'; al.textContent = 'Я проверила все дуа, открыть'; return; }
+      if (!al.dataset.sure) { al.dataset.sure = 1; al.className = 'btn red'; al.textContent = 'Я проверила всё, открыть'; return; }
       const N = NOTES[0][k], have = new Set(Object.values(N).map(x => x.h)); let id = Math.max(0, ...Object.keys(N).map(Number)); const add = {}; DR[k].forEach(x => { if (!have.has(x.h)) add[++id] = x; });
       al.disabled = true; al.textContent = 'Сохраняю…'; busy = true;
       BACK.note(0, k, null, add).then(async r => { S.notes = r.notes; S.kinds = r.kinds; busy = false; await notes(0); drawFolder(); toast('Готово'); }, x => { busy = false; toast(x.message); drawFolder(); });
@@ -251,30 +252,57 @@ async function folder(k) {
   };
   drawFolder(); scrollTo(0, 0);
 }
+const OPEN = { d: 'Чтение Корана', j: 'Основы' }; // открытая тема в каждой папке
+const REST = { d: 'Другие дуа', j: 'Другие уроки', z: 'Другие задания', v: 'Другие вопросы' };
 function drawFolder() {
   const k = fk, F = FOLD[k], N = NOTES[0][k], L = Object.keys(N).map(Number).sort((a, b) => F.neu ? b - a : a - b), ed = editor();
   const left = k === 'z' && !ed ? L.filter(a => !DONE.has(a)).length : -1;
   $('#cnt').textContent = !L.length ? (k === 'v' ? 'и ответы' : 'пока пусто') : left >= 0 ? (left ? `осталось сделать: ${left}` : 'всё сделано') : `${L.length} ${plural(L.length, ...F.w)}`;
   const dr = ed && DR && Array.isArray(DR[k]) ? DR[k].map((x, i) => [x, i]).filter(([x]) => !L.some(a => N[a].h === x.h)) : [];
-  const CAT = ['Чтение Корана', 'Утро и вечер', 'Сон', 'Намаз и мечеть', 'Дом и еда', 'В трудную минуту', 'Семья и близкие', 'Дорога и погода', 'Рамадан', 'Прощение'];
-  if (k === 'd') { const o = x => { const i = CAT.indexOf(x || ''); return i < 0 ? 99 : i; }; L.sort((a, b) => o(N[a].c) - o(N[b].c) || a - b); }
+  const CAT = { d: ['Чтение Корана', 'Дуа из Корана', 'Салават и зикр', 'Утро и вечер', 'Сон', 'Намаз и мечеть', 'Дом и еда', 'В трудную минуту', 'Защита', 'Семья и близкие', 'За умерших', 'Прощение', 'Рамадан', 'Хадж и умра', 'Дорога и погода'],
+    j: ['Основы', 'Махраджи', 'Сифаты', 'Твёрдые и мягкие', 'Нун с сукуном и танвин', 'Мим и гунна', 'Лям', 'Мадды', 'Хамза и соединение слов', 'Остановка', 'Особые места', 'Практика'],
+    v: ['Омовение и чистота', 'Женские вопросы', 'Чтение и ошибки', 'Намаз', 'Аят саджда', 'Заучивание', 'Хатм', 'Дети', 'Занятия здесь'] }[k];
+  const gr = CAT && L.some(a => N[a].c), dcat = OPEN[k];
+  if (gr) { const o = x => { const i = CAT.indexOf(x || ''); return i < 0 ? 99 : i; }; L.sort((a, b) => o(N[a].c) - o(N[b].c) || a - b); }
   const kh = k === 'd' ? '<button class="drb kh" id="kh"><b>Дуа хатма, когда завершили Коран</b><span>Открыть</span></button>' : '';
   let last = '', num = 0;
-  const cat = (x, f) => { if (k !== 'd' || (x || 'Другие дуа') === last) return ''; last = x || 'Другие дуа'; if (f) num = 0; return `<h3 class="drh">${esc(last)}</h3>`; };
-  $('#list').innerHTML = kh + (L.map((a, i) => { const ct = cat(N[a].c, 1); num++; const o = unf.has(k + a), h = has(0, a, k), dn = k === 'z' && !ed && DONE.has(a); return `${ct}<div class="le" data-a="${a}"><button class="hd2" aria-expanded="${o}"><span class="num ${dn ? 'full' : ''}">${dn ? '✓' : F.neu ? L.length - i : k === 'd' ? num : i + 1}</span><b>${esc(N[a].h)}</b><span class="ar2">${o ? '−' : '+'}</span></button>
-    ${o ? `<div class="bd">${N[a].r ? `<p class="ar dua" lang="ar">${esc(N[a].r)}</p>` : ''}${N[a].x ? `<p class="tx">${esc(N[a].x)}</p>` : ''}${h ? '<button class="btn ls">Слушать</button>' : ''}${k === 'z' && !ed ? `<button class="btn ${dn ? '' : 'line'} done" aria-pressed="${dn}">${dn ? 'Сделано ✓' : 'Отметить: сделано'}</button>` : ''}${ed ? `<div class="ed two"><button class="btn line wr">Изменить</button><button class="btn line set">${h ? 'Изменить голос' : 'Голос'}</button></div>` : ''}</div>` : ''}</div>`; }).join('')
+  const cat = (x, f) => { if (!CAT || (f && !gr) || (x || REST[k]) === last) return ''; last = x || REST[k]; if (f) num = 0; if (!f) return `<h3 class="drh">${esc(last)}</h3>`;
+    const o = dcat === last; return `<button class="dct" data-c="${esc(last)}" aria-expanded="${o}"><b>${esc(last)}</b><span>${L.filter(a => (N[a].c || REST[k]) === last).length}</span><i>${o ? '−' : '+'}</i></button>`; };
+  $('#list').innerHTML = kh + (L.map((a, i) => { const ct = cat(N[a].c, 1); num++; if (gr && last !== dcat) return ct; const o = unf.has(k + a), h = has(0, a, k), dn = k === 'z' && !ed && DONE.has(a); return `${ct}<div class="le" data-a="${a}"><button class="hd2" aria-expanded="${o}"><span class="num ${dn ? 'full' : ''}">${dn ? '✓' : F.neu ? L.length - i : gr ? num : i + 1}</span><b>${esc(N[a].h)}</b><span class="ar2">${o ? '−' : '+'}</span></button>
+    ${o ? `<div class="bd">${N[a].r ? `<p class="ar dua" lang="ar">${esc(N[a].r)}</p>` : ''}${N[a].x ? `${k === 'j' ? less(N[a].x) : `<p class="tx">${esc(N[a].x)}</p>`}` : ''}${h ? '<button class="btn ls">Слушать</button>' : ''}${k === 'z' && !ed ? `<button class="btn ${dn ? '' : 'line'} done" aria-pressed="${dn}">${dn ? 'Сделано ✓' : 'Отметить: сделано'}</button>` : ''}${ed ? `<div class="ed two"><button class="btn line wr">Изменить</button><button class="btn line set">${h ? 'Изменить голос' : 'Голос'}</button></div>` : ''}</div>` : ''}</div>`; }).join('')
     || (dr.length ? '' : `<p class="soon">${ed ? `Здесь пока пусто. Нажмите «${F.add}».` : F.no}</p>`))
-    + (dr.length ? `<h3 class="drh">Черновики</h3><p class="hint">Ученики их не видят. Проверьте и сохраните.</p>${dr.length > 5 ? `<button class="btn line" id="alld">Открыть все ученикам: ${dr.length}</button>` : ''}${dr.map(([x, i], j) => `${j ? '' : (last = '', '')}${cat(x.c)}<button class="drb" data-dr="${i}"><b>${esc(x.h)}</b><span>Проверить</span></button>`).join('')}` : '');
+    + (dr.length ? `<h3 class="drh">${k === 'v' ? 'Ждут вашего ответа' : 'Черновики'}</h3><p class="hint">${k === 'v' ? 'Нажмите вопрос и напишите ответ. Ученики увидят его после сохранения. Голос можно добавить потом.' : 'Ученики их не видят. Проверьте и сохраните.'}</p>${dr.length > 2 && k !== 'v' ? `<button class="btn line" id="alld">Открыть все ученикам: ${dr.length}</button>` : ''}${dr.map(([x, i], j) => `${j ? '' : (last = '', '')}${cat(x.c)}<button class="drb" data-dr="${i}"><b>${esc(x.h)}</b><span>${k === 'v' ? 'Ответить' : 'Проверить'}</span></button>`).join('')}` : '');
+  if (k === 'j') paint($('#list'));
+}
+// Урок таджвида: подзаголовки, пункты, примеры почерком Мусхафа и вопросы с ответом.
+let TJ = null; const TK = [];
+async function lessHand() { if (TJ) return; try { const [t] = await Promise.all([fetch('quran/tj.json').then(r => r.json()), loadHand(1)]); TJ = t; HAND[900] = []; text[900] = []; Object.keys(t).forEach((k, i) => { TK[k] = i + 1; HAND[900][i] = t[k]; text[900][i] = k.slice(k.indexOf(' ') + 1); }); } catch { TJ = null; } }
+const mix = t => esc(t).replace(/[\u0600-\u06ff\u0750-\u077f\ufb50-\ufdff]+(?:[ ]+[\u0600-\u06ff]+)*/g, w => `<span class="la" lang="ar" dir="rtl">${w}</span>`);
+function less(x) {
+  let o = '', ul = 0; const end = () => { if (ul) { o += '</ul>'; ul = 0; } };
+  for (const ln of x.split('\n')) {
+    const t = ln.trim(); if (!t) continue;
+    const p = t.split('|').map(y => y.trim());
+    if (t[0] === '-') { if (!ul) { o += '<ul>'; ul = 1; } o += `<li>${mix(t.slice(1).trim())}</li>`; continue; }
+    end();
+    if (t[0] === '#') o += `<h4>${mix(t.slice(1).trim())}</h4>`;
+    else if (t[0] === '?' && p.length > 1) o += `<details><summary>${mix(p[0].slice(1).trim())}</summary><p>${mix(p.slice(1).join(' '))}</p></details>`;
+    else if (p.length > 2 && /^\d+:\d+$/.test(p[1])) { const h = TJ && TK[`${p[1]} ${p[0]}`]; o += `<div class="ex"><div class="ar" lang="ar">${h ? ayah(900, h) : lafz(p[0])}</div><p>${mix(p.slice(2).join(' '))} <small>сура ${p[1].replace(':', ', аят ')}</small></p></div>`; }
+    else o += `<p>${mix(t)}</p>`;
+  }
+  end(); return `<div class="less">${o}</div>`;
 }
 function lesson(a, d) {
   const k = fk, F = FOLD[k], N = NOTES[0][k], o = N[a] || d || { h: '', x: '' };
-  openSheet(`${headHtml(a ? 'Изменить ' + F.it : d ? 'Черновик: проверьте' : F.add)}<form><label for="nh">${F.h}</label><input id="nh" name="nh" maxlength="160" autocomplete="off" value="${esc(o.h)}" required>${F.r ? `<label for="nr">По-арабски</label><textarea id="nr" name="nr" class="ar" lang="ar" rows="4" maxlength="3000">${esc(o.r || '')}</textarea>` : ''}<label for="nt">${F.x}</label><textarea id="nt" name="nt" rows="7" maxlength="20000">${esc(o.x)}</textarea><p class="err" role="alert"></p><div class="stack"><button class="btn">Сохранить</button>${a ? '<button type="button" class="btn lineRed" id="del">Удалить</button>' : ''}</div></form>`);
+  openSheet(`${headHtml(a ? 'Изменить ' + F.it : d ? (k === 'v' ? 'Ответ на вопрос' : 'Черновик: проверьте') : F.add)}<form><label for="nh">${F.h}</label><input id="nh" name="nh" maxlength="160" autocomplete="off" value="${esc(o.h)}" required>${F.r ? `<label for="nr">По-арабски</label><textarea id="nr" name="nr" class="ar" lang="ar" rows="4" maxlength="3000">${esc(o.r || '')}</textarea>` : ''}<label for="nt">${F.x}</label>${k === 'j' ? '<p class="hint">Строка с # это подзаголовок. С чёрточкой это пункт. Пример пишется так: арабское слово | сура:аят | пояснение. Вопрос для проверки: ? вопрос | ответ</p>' : ''}<textarea id="nt" name="nt" rows="7" maxlength="20000">${esc(o.x)}</textarea><p class="err" role="alert"></p><div class="stack"><button class="btn">Сохранить</button>${a ? '<button type="button" class="btn lineRed" id="del">Удалить</button>' : ''}</div></form>`);
   const go = async (id, v) => { busy = true; try { const r = await BACK.note(0, k, id, v); S.notes = r.notes; S.kinds = r.kinds; } finally { busy = false; } await notes(0); };
   submit($('#sheet form'), async f => {
     const h = f.nh.value.trim(); if (!h) throw Error('Заполните первую строку.');
+    if (k === 'v' && d && !a && !f.nt.value.trim()) throw Error('Напишите ответ. Если ответите голосом, напишите «Слушайте ответ», сохраните и добавьте голос.');
     const id = a || Math.max(0, ...Object.keys(N).map(Number)) + 1, v = { h, x: f.nt.value.trim() };
-    if (F.r) { v.r = f.nr.value.trim(); if (o.c) v.c = o.c; }
-    await go(id, v); unf.add(k + id); closeSheet(); drawFolder(); toast('Сохранено');
+    if (F.r) { v.r = f.nr.value.trim(); }
+    if (o.c) v.c = o.c;
+    await go(id, v); OPEN[k] = v.c || REST[k]; unf.add(k + id); closeSheet(); drawFolder(); toast('Сохранено');
   });
   const b = $('#del'); if (b) b.onclick = async () => {
     if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Точно удалить? Нажмите ещё раз'; b.className = 'btn red'; return; }
