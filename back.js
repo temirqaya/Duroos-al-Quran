@@ -54,7 +54,7 @@ window.BACK = (() => {
   const setMaster = async m => { master = m; key = await aes(m); };
   const path = k => `data/audio/${k}_${site.audio[k][0]}.bin`;
   async function view() {
-    const v = { ready: !!site.box, title: site.title || '', role };
+    const v = { ready: !!site.box, title: site.title || '', src: site.src || '', role };
     if (role) { v.audio = {}; for (const k in site.audio) v.audio[k] = site.audio[k]; }
     if (role) v.notes = { ...site.n };
     if (role === 'editor') v.code = td.decode(await open(key, un64(site.code)));
@@ -188,7 +188,7 @@ window.BACK = (() => {
         const title = checkTitle(b.title); checkCode(b.code); if (b.pin) checkPin(b.pin);
         const old = td.decode(await open(key, un64(site.code)));
         const l = norm(old) !== norm(b.code) ? { ...await lock(b.code, master), code: b64(await seal(key, te.encode(b.code.trim()))) } : null;
-        await commit('Настройки сайта', now => { now.title = title; if (l) { Object.assign(now, l); now.v++; } });
+        await commit('Настройки сайта', now => { now.title = title; now.src = (b.src || '').slice(0, 200); if (l) { Object.assign(now, l); now.v++; } });
         if (b.pin) await become(b.pin);
       }
       return view();

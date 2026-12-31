@@ -140,7 +140,7 @@ function home() {
     ${fresh.length ? `<h2>Новые аяты</h2><div class="fresh">${fresh.map(f => { f.a.sort((x, y) => x - y); return `<button data-s="${f.s}" data-a="${f.a[0]}"><b>${IDX[f.s - 1][0]}</b><span>${f.a.length > 1 ? `${ayat(f.a.length)}, с ${f.a[0]}-го` : `аят ${f.a[0]}`}</span></button>`; }).join('')}</div>` : ''}
     <h2>Суры</h2><input id="find" type="search" placeholder="Название или номер" aria-label="Найти суру" value="${esc(find)}">
     ${ed ? `<div class="chips">${[['all', 'Все'], ['part', 'Начатые'], ['full', 'Готовые']].map(([k, n]) => `<button data-f="${k}" aria-pressed="${filter === k}">${n}</button>`).join('')}</div>` : ''}
-    <ul class="suras"></ul></main>`;
+    <ul class="suras"></ul><p class="src">${S.src ? esc(S.src) + '<br>' : ''}Почерк Мусхафа: Süleyman Feyzullahoğlu</p></main>`;
   const list = () => {
     const q = find.trim().toLowerCase().replace(/ё/g, 'е');
     const rows = IDX.map((x, i) => ({ s: i + 1, x, n: voiced(i + 1) })).filter(r =>
@@ -217,12 +217,13 @@ function drawList() {
 // Тафсир и таджвид: пояснения учителя к аятам, текстом и голосом. Строка 0 это слово обо всей суре.
 function drawNotes(k) {
   const s = cur, ed = editor(), N = (NOTES[s] || {})[k] || {}, L = [0, ...text[s].map((_, i) => i + 1)], got = L.filter(a => N[a] || has(s, a, k));
-  $('#cnt').textContent = TABS[k];
+  $('#cnt').textContent = k === 't' ? 'Тафсир Ибн Касира' : TABS[k];
   $('.tools').innerHTML = `<p class="hint">${ed ? 'Напишите или скажите голосом' : got.length ? 'Пояснения к аятам' : ''}</p>${SIZE}`;
   $('#list').innerHTML = (ed ? L : got).map(a => `<div class="a nt ${P.s === s && P.a === a && P.k === k ? 'on' : ''}" data-a="${a}">${a ? `<span class="num">${a}</span><div class="t ar" lang="ar">${ayah(s, a)}</div>` : '<h3>О суре</h3>'}
     ${N[a] ? `<p class="tx">${esc(N[a])}</p>` : ''}${has(s, a, k) ? '<button class="btn ls">Слушать пояснение</button>' : ''}
     ${ed ? `<div class="ed two"><button class="btn line wr">${N[a] ? 'Изменить текст' : 'Написать'}</button><button class="btn line set">${has(s, a, k) ? 'Изменить голос' : 'Голос'}</button></div>` : ''}</div>`).join('')
     || `<p class="soon">${k === 't' ? 'Тафсир' : 'Таджвид'} этой суры скоро появится, ин ша Аллах.</p>`;
+  if (k === 't' && S.src && (ed || got.length)) $('#list').insertAdjacentHTML('beforeend', `<p class="src">${esc(S.src)}</p>`);
   paint($('#list'));
 }
 // Эзбер: аят спрятан, видно только первое слово. Выученное помнит телефон ученика.
@@ -484,9 +485,10 @@ function many(s) {
 function settings() {
   openSheet(`${headHtml('Настройки')}<form><label for="t1">Название сайта</label><input id="t1" name="title" maxlength="60" value="${esc(S.title)}" required>
     <label for="t2">Код учеников<small>От 8 знаков. Если поменять, всем ученикам нужно будет войти заново.</small></label><input id="t2" name="code" maxlength="40" autocomplete="off" autocapitalize="none" value="${esc(S.code)}" required>
+    <label for="t4">Источник тафсира<small>Кто перевёл, какое издание. Это увидят ученики.</small></label><input id="t4" name="src" maxlength="200" autocomplete="off" value="${esc(S.src || '')}">
     <label for="t3">Новый пин-код для этого телефона<small>Оставьте пустым, если менять не нужно.</small></label><input id="t3" name="pin" inputmode="numeric" maxlength="12" autocomplete="off">
     <p class="err" role="alert"></p><div class="stack"><button class="btn">Сохранить</button><button type="button" class="btn line" id="lo">Выйти</button></div></form>`);
-  submit($('#sheet form'), async f => { S = await api('settings', { title: f.title.value, code: f.code.value.trim(), pin: f.pin.value.trim() }); closeSheet(); home(); toast('Сохранено'); });
+  submit($('#sheet form'), async f => { S = await api('settings', { title: f.title.value, code: f.code.value.trim(), pin: f.pin.value.trim(), src: f.src.value.trim() }); closeSheet(); home(); toast('Сохранено'); });
   $('#lo').onclick = () => { closeSheet(); logout(); };
 }
 

@@ -177,3 +177,4 @@ main h2,#sheet h2{font-size:24px}.suras b{font-size:20px}
 .meter.ez{background:#f0d9a4;margin:14px 0 2px}.meter.ez i{background:var(--gold)}
 textarea{width:100%;font:inherit;color:inherit;font-size:18px;line-height:1.45;border:1.5px solid #b59c6c;border-radius:12px;background:#fffaf0;padding:12px 14px;margin-top:8px;resize:vertical}
 @media(max-width:350px){.tabs button{font-size:15px}}
+.src{color:var(--soft);font-size:16px;text-align:center;text-wrap:balance;padding:18px 6px 4px;direction:ltr}
