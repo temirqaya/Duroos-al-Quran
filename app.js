@@ -136,23 +136,23 @@ function home() {
   app.innerHTML = `<div class="crown">${orn(TITLE)}</div><header class="top"><div class="in"><div class="row"><h1>${esc(S.title)}</h1><button class="link" id="menu">${ed ? 'Настройки' : 'Выйти'}</button></div>
     <p class="sum">${ed ? `Озвучено ${all} из 6236 аятов` : all ? `Можно слушать: ${ayat(all)}` : ''}</p>
     ${ed ? `<div class="meter"><i style="width:${all ? Math.max(1, all / 62.36) : 0}%"></i></div>` : ''}</div></header>
-  <main>${last[1] && has(last[0], last[1]) ? `<h2>Продолжить</h2><div class="fresh"><button data-s="${last[0]}" data-a="${last[1]}"><b>${IDX[last[0] - 1][0]}</b><span>аят ${last[1]}</span></button></div>` : ''}
-    ${fresh.length ? `<h2>Новые аяты</h2><div class="fresh">${fresh.map(f => { f.a.sort((x, y) => x - y); return `<button data-s="${f.s}" data-a="${f.a[0]}"><b>${IDX[f.s - 1][0]}</b><span>${f.a.length > 1 ? `${ayat(f.a.length)}, с ${f.a[0]}-го` : `аят ${f.a[0]}`}</span></button>`; }).join('')}</div>` : ''}
-    <button class="fold" id="tj"><svg viewBox="0 0 48 40" aria-hidden="true"><path d="M3 8a5 5 0 0 1 5-5h10l5 6h17a5 5 0 0 1 5 5v18a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z" fill="#816c4c"/><path d="M3 15h42v17a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z" fill="#f0d79c"/></svg><span><b>Таджвид</b><small>Уроки и правила чтения</small></span><i aria-hidden="true">›</i></button>
-    <h2>Суры</h2><input id="find" type="search" placeholder="Название или номер" aria-label="Найти суру" value="${esc(find)}">
-    ${ed ? `<div class="chips">${[['all', 'Все'], ['part', 'Начатые'], ['full', 'Готовые']].map(([k, n]) => `<button data-f="${k}" aria-pressed="${filter === k}">${n}</button>`).join('')}</div>` : ''}
+  <main>${tabs(tab)}${tab === 'read' && last[1] && has(last[0], last[1]) ? `<h2>Продолжить</h2><div class="fresh"><button data-s="${last[0]}" data-a="${last[1]}"><b>${IDX[last[0] - 1][0]}</b><span>аят ${last[1]}</span></button></div>` : ''}
+    ${tab === 'read' && fresh.length ? `<h2>Новые аяты</h2><div class="fresh">${fresh.map(f => { f.a.sort((x, y) => x - y); return `<button data-s="${f.s}" data-a="${f.a[0]}"><b>${IDX[f.s - 1][0]}</b><span>${f.a.length > 1 ? `${ayat(f.a.length)}, с ${f.a[0]}-го` : `аят ${f.a[0]}`}</span></button>`; }).join('')}</div>` : ''}
+    <h2>${tab === 't' ? 'Тафсир Ибн Касира' : tab === 'ez' ? 'Заучивание сур' : 'Суры'}</h2><input id="find" type="search" placeholder="Название или номер" aria-label="Найти суру" value="${esc(find)}">
+    ${ed && tab === 'read' ? `<div class="chips">${[['all', 'Все'], ['part', 'Начатые'], ['full', 'Готовые']].map(([k, n]) => `<button data-f="${k}" aria-pressed="${filter === k}">${n}</button>`).join('')}</div>` : ''}
     <ul class="suras"></ul><p class="src">${S.src ? esc(S.src) + '<br>' : ''}Почерк Мусхафа: Süleyman Feyzullahoğlu</p></main>`;
+  const okT = s => (S.notes || {})[s] || Object.keys(S.audio).some(k => k.startsWith(s + '-') && k.endsWith('t'));
+  const sub = (s, x, n) => tab === 't' ? (okT(s) ? 'есть пояснения' : 'пока пусто') : tab === 'ez' ? `выучено ${x[2] && [...EZ].filter(k => k.startsWith(s + '-')).length} из ${ed ? x[2] : n}` : '';
   const list = () => {
     const q = find.trim().toLowerCase().replace(/ё/g, 'е');
     const rows = IDX.map((x, i) => ({ s: i + 1, x, n: voiced(i + 1) })).filter(r =>
-      (ed ? filter === 'all' || filter === 'part' && r.n && r.n < r.x[2] || filter === 'full' && r.n === r.x[2] : r.n || (S.notes || {})[r.s]) &&
+      (tab === 't' ? ed || okT(r.s) : tab === 'ez' ? r.n || ed : ed ? filter === 'all' || filter === 'part' && r.n && r.n < r.x[2] || filter === 'full' && r.n === r.x[2] : r.n) &&
       (!q || String(r.s) === q || r.x[0].toLowerCase().replace(/[- ]/g, '').includes(q.replace(/[- ]/g, ''))));
-    $('.suras').innerHTML = rows.map(({ s, x, n }) => `<li><button data-s="${s}"><span class="num ${n === x[2] ? 'full' : ''}">${s}</span><span><b>${x[0]}</b><small>${n === x[2] ? `${ayat(n)}, вся сура` : n || !ed ? `${n} из ${x[2]} ${plural(x[2], 'аята', 'аятов', 'аятов')}` : ayat(x[2])}</small></span><span class="ar" lang="ar">${x[1]}</span></button></li>`).join('')
-      || `<li class="empty">${q ? 'Такой суры в списке нет.' : ed ? 'Здесь пока пусто.' : 'Первые аяты скоро появятся. Загляните позже, ин ша Аллах.'}</li>`;
+    $('.suras').innerHTML = rows.map(({ s, x, n }) => `<li><button data-s="${s}"><span class="num ${n === x[2] ? 'full' : ''}">${s}</span><span><b>${x[0]}</b><small>${sub(s, x, n) || (n === x[2] ? `${ayat(n)}, вся сура` : n || !ed ? `${n} из ${x[2]} ${plural(x[2], 'аята', 'аятов', 'аятов')}` : ayat(x[2]))}</small></span><span class="ar" lang="ar">${x[1]}</span></button></li>`).join('')
+      || `<li class="empty">${q ? 'Такой суры в списке нет.' : ed ? 'Здесь пока пусто.' : tab === 't' ? 'Тафсир скоро появится, ин ша Аллах.' : 'Первые аяты скоро появятся. Загляните позже, ин ша Аллах.'}</li>`;
   };
   list();
   $('#find').oninput = e => { find = e.target.value; list(); };
-  $('#tj').onclick = () => { location.hash = 'tajwid'; };
   $('#menu').onclick = () => ed ? settings() : logout();
   $('main').onclick = e => {
     const f = e.target.closest('[data-f]'), b = e.target.closest('[data-s]');
@@ -164,7 +164,7 @@ async function logout() { try { await api('logout', {}); } catch {} S.role = '';
 
 /* ---------- сура ---------- */
 let jump = 0, cur = 0, tab = 'read', open = new Set;
-const TABS = { read: 'Чтение', t: 'Тафсир', ez: 'Заучивание' }, NOTES = {};
+const TABS = { read: 'Чтение', t: 'Тафсир', j: 'Таджвид', ez: 'Заучивание' }, NOTES = {};
 const EZ = (() => { try { return new Set(JSON.parse(mem.get('ez', '[]'))); } catch { return new Set; } })();
 async function sura(s) {
   if (!text[s]) {
@@ -177,10 +177,9 @@ async function sura(s) {
   cur = s;
   document.title = `${IDX[s - 1][0]} · ${S.title}`;
   app.innerHTML = `<div class="sura"><header class="top"><div class="in row"><button class="ic" id="back" aria-label="К списку сур">${IC.back}</button><div><h1>${IDX[s - 1][0]}</h1><p class="sum" id="cnt"></p></div><span class="ic"></span></div></header>
-    <main><div class="tabs" role="tablist">${Object.entries(TABS).map(([k, n]) => `<button role="tab" data-t="${k}">${n}</button>`).join('')}</div><div class="tools"></div>
+    <main>${tabs(tab)}<div class="tools"></div>
     <div class="page">${orn(`<span class="ar big" lang="ar">سُورَةُ ${IDX[s - 1][1]}</span>`)}<div id="list"></div></div><div class="nav"></div></main></div>`;
   open = new Set;
-  $('.tabs').onclick = async e => { const b = e.target.closest('[data-t]'); if (!b || b.dataset.t === tab) return; tab = b.dataset.t; stop(); await notes(s); if (cur === s) drawList(); };
   await notes(s); if (cur !== s || location.hash !== '#s-' + s) return;
   drawList();
   $('#back').onclick = () => { location.hash = ''; };
@@ -211,7 +210,7 @@ async function folder() {
   await notes(0); if (location.hash !== '#tajwid') return;
   document.title = `Таджвид · ${S.title}`;
   app.innerHTML = `<div class="sura"><header class="top"><div class="in row"><button class="ic" id="back" aria-label="На главную">${IC.back}</button><div><h1>Таджвид</h1><p class="sum" id="cnt"></p></div><span class="ic"></span></div></header>
-    <main>${editor() ? '<div class="tools"><button class="btn" id="add">Добавить урок</button></div>' : ''}<div class="page">${orn('<span class="ar big" lang="ar">التَّجْوِيد</span>')}<div id="list" class="les"></div></div></main></div>`;
+    <main>${tabs('j')}${editor() ? '<div class="tools"><button class="btn" id="add">Добавить урок</button></div>' : ''}<div class="page">${orn('<span class="ar big" lang="ar">التَّجْوِيد</span>')}<div id="list" class="les"></div></div></main></div>`;
   $('#back').onclick = () => { location.hash = ''; };
   if (editor()) $('#add').onclick = () => lesson(0);
   $('#list').onclick = e => {
@@ -246,6 +245,18 @@ function lesson(a) {
     catch (x) { d.disabled = false; $('#sheet .err').textContent = x.message; }
   };
 }
+// Один и тот же ряд вкладок на всех страницах.
+let from = 0; // сура, из которой ушли в «Таджвид»
+const tabs = on => `<div class="tabs" role="tablist">${Object.entries(TABS).map(([k, n]) => `<button role="tab" data-t="${k}" aria-selected="${k === on}">${n}</button>`).join('')}</div>`;
+async function goTab(k) {
+  stop();
+  if (k === 'j') { from = cur; location.hash = 'tajwid'; return; }
+  tab = k;
+  if ($('.les')) { location.hash = from ? 's-' + from : ''; return; }
+  if (!cur) { const y = scrollY; home(); scrollTo(0, y); return; }
+  const s = cur; await notes(s); if (cur === s) drawList();
+}
+document.addEventListener('click', e => { const b = e.target.closest('.tabs [data-t]'); if (b && b.getAttribute('aria-selected') !== 'true') goTab(b.dataset.t); });
 async function notes(s) {
   if (s && tab !== 't') return;
   const v = (S.notes || {})[s] || 0;
@@ -303,7 +314,7 @@ function drawRead() {
   paint($('#list'));
 }
 function drawNav() {
-  const s = cur, ed = editor(), ok = i => i >= 1 && i <= 114 && (ed || voiced(i) || (S.notes || {})[i]);
+  const s = cur, ed = editor(), ok = i => i >= 1 && i <= 114 && (ed || (tab === 't' ? (S.notes || {})[i] : voiced(i)));
   let p = s - 1, q = s + 1; while (p > 0 && !ok(p)) p--; while (q < 115 && !ok(q)) q++;
   $('.nav').innerHTML = `${p > 0 ? `<button class="btn line" data-n="${p}">${IDX[p - 1][0]}</button>` : '<span></span>'}${q < 115 ? `<button class="btn line" data-n="${q}">${IDX[q - 1][0]}</button>` : ''}`;
   $('.nav').onclick = e => { const b = e.target.closest('[data-n]'); if (b) location.hash = 's-' + b.dataset.n; };
