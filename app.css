@@ -255,3 +255,4 @@ textarea.ar{font-size:25px;line-height:1.9;text-align:right}
 @media(prefers-reduced-motion:reduce){.a.new{animation:none}}
 #hear{white-space:nowrap}
 .tools .btn{padding-left:16px;padding-right:16px}
+@media(max-width:374px){.tools .btn{padding-left:10px;padding-right:10px;font-size:16px}}
