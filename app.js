@@ -50,7 +50,7 @@ function layout(c) {
   for (let i = 0; i < 12 && n > 1; i++) { const m = (lo + hi) / 2; if (brk(m).length > n) lo = m; else hi = m; }
   const rows = brk(hi), len = r => r.reduce((t, w) => t + wd(w), 0) + sp * (r.length - 1), full = n > 1 ? Math.min(max, Math.max(...rows.map(len)) * 1.12) : 0;
   const lines = rows.map(r => { const add = r.length > 1 ? (full - len(r)) / (r.length - 1) : 0, gap = sp + (add > 0 && add < em * .85 ? add : 0); let x = 0; return r.map(w => { const q = [x, w]; x += wd(w) + gap; return q; }); });
-  c.L = lines; c.em = em; c.W = W; c.mid = +c.dataset.v <= 0;
+  c.L = lines; c.em = em; c.W = W; c.mid = +c.dataset.v <= 0 || !!c.closest('.abx');
   c.style.cssText = `display:block;width:${W}px;height:${Math.round(lines.length * em * 1.85 + em * .25)}px`;
   c.width = c.height = 0;
 }
@@ -152,7 +152,7 @@ function home() {
     ${tab === 'read' ? `<button class="bookc" id="obook"><svg viewBox="0 0 60 46" aria-hidden="true"><path d="M30 8C22 2 11 2 3 5v33c8-3 19-3 27 3 8-6 19-6 27-3V5C49 2 38 2 30 8z" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5"/><path d="M30 8v33" stroke="#816c4c" stroke-width="2"/><path d="M36 13c5-2 10-2 15-1M36 20c5-2 10-2 15-1M36 27c5-2 10-2 15-1M9 12c5-1 10-1 15 1M9 19c5-1 10-1 15 1M9 26c5-1 10-1 15 1" stroke="#b59c6c" stroke-width="2" fill="none"/></svg><span><b>Коран книгой</b><small>${+mem.get('page', 0) ? `Продолжить: ${pageName(+mem.get('page', 0))}` : 'Весь Коран и перевод'}</small></span></button>` : ''}
     <h2>${tab === 't' ? 'Тафсир всех сур' : tab === 'p' ? 'Перевод всех сур' : tab === 'ez' ? 'Заучивание сур' : 'Суры'}</h2><input id="find" type="search" placeholder="Название или номер" aria-label="Найти суру" value="${esc(find)}">
     ${ed && tab === 'read' ? `<div class="chips">${[['all', 'Все'], ['part', 'Начатые'], ['full', 'Готовые']].map(([k, n]) => `<button data-f="${k}" aria-pressed="${filter === k}">${n}</button>`).join('')}</div>` : ''}
-    <ul class="suras"></ul><p class="src">${S.src ? esc(S.src) + '<br>' : ''}${MSRC}<br>${TSRC}${QARI.on && S.g === 'm' ? `<br>Чтение: ${QARI.name}, <a href="${QARI.site}" target="_blank" rel="noopener">${QARI.site.replace(/^https:..(www.)?/, '')}</a>` : ''}<br>Почерк Мусхафа: Süleyman Feyzullahoğlu</p>${instBtn()}${CRED}</main>`;
+    <ul class="suras"></ul><p class="src">${S.src ? esc(S.src) + '<br>' : ''}${MSRC}<br>${TSRC}${QARI.on && S.g === 'm' ? `<br>Чтение: ${QARI.name}, <a href="${QARI.site}" target="_blank" rel="noopener">${QARI.site.replace(/^https:..(www.)?/, '')}</a>` : ''}<br>Почерк Мусхафа: Süleyman Feyzullahoğlu</p>${aboutBtn()}${instBtn()}${CRED}</main>`;
   const nt = tab === 't' || tab === 'p', okT = () => true;
   const sub = (s, x, n) => nt ? ayat(x[2]) : tab === 'ez' ? `выучено ${x[2] && [...EZ].filter(k => k.startsWith(s + '-')).length} из ${ed ? x[2] : n}` : '';
   const list = () => {
@@ -294,7 +294,7 @@ function drawFolder() {
     + (dr.length ? `<h3 class="drh">${k === 'v' ? (ed ? 'Ответы на проверку' : 'Вопросы к оджа') : 'Черновики'}</h3><p class="hint">${k === 'v' ? (ed ? 'Нажмите вопрос, прочитайте ответ, поправьте и сохраните. Ученики увидят его после сохранения. Голос можно добавить потом.' : 'Ответ учительницы появится здесь, текстом или голосом.') : 'Ученики их не видят. Проверьте и сохраните.'}</p>${dr.length > 2 && dr.every(([x]) => x.x) ? `<button class="btn line" id="alld">Открыть все ученикам: ${dr.length}</button>` : ''}${dr.map(([x, i], j) => `${j ? '' : (last = '', '')}${cat(x.c)}${ed ? `<button class="drb" data-dr="${i}"><b>${esc(x.h)}</b><span>${k === 'v' && !x.x ? 'Ответить' : 'Проверить'}</span></button>` : `<div class="drb wq"><b>${esc(x.h)}</b><span>Скоро ответ</span></div>`}`).join('')}` : '');
   if (k === 'j' && L.length) $('#list').insertAdjacentHTML('beforeend', '<p class="src">Уроки сверены с книгой «‘Ильм таджвид. Шарх таджвид Карабаши», Казань, Хузур, 2021. Рисунок органов речи: учительница.</p>');
   if (window.DEMO && !ed && 'jfdv'.includes(k)) $('#list').insertAdjacentHTML('afterbegin', `<p class="hint dm">${k === 'v' ? 'Ответы даны по ханафитскому мазхабу. ' : ''}Пробная версия: учительница эти тексты ещё не проверила.</p>`);
-  if (k === 'v' && !ed && teach().tel) $('#list').insertAdjacentHTML('afterbegin', `<div class="askt"><p>Не нашли свой вопрос? Спросите учителя.</p>${waBtn(teach(), 'Ассаляму алейкум! У меня вопрос: ')}</div>`);
+  if (k === 'v' && !ed && teach().tel) $('#list').insertAdjacentHTML('afterbegin', `<div class="askt"><p>Не нашли свой вопрос? Спросите учителя.</p><button class="btn line wab">Написать учителю</button></div>`), $('.askt .wab').onclick = () => tell(0, 'q');
   if ('jf'.includes(k)) paint($('#list'));
 }
 // Урок таджвида: подзаголовки, пункты, примеры почерком Мусхафа и вопросы с ответом.
@@ -553,6 +553,19 @@ function drawPage(c) {
 
 /* ---------- авторы и значок на экране ---------- */
 const CRED = '<p class="cred"><span>Идея и задумка</span><b>Умерова Лиля Руштиевна</b><b>Умеров Эмир-Асан Сабриевич</b><span>Дизайн и составление сайта</span><b>Эльмаза Темиркалиева</b></p>';
+// Слова учителей на странице «О приложении». Учитель может заменить их своими: NOTES[0].o[1]
+const ABOUT = "Ассаляму алейкум ва рахматуллахи ва баракятух, дорогие ученики!\nЭто приложение задумано как садака джария: доброе дело, награда за которое, ин ша Аллах, продолжается и после смерти человека (хадис у Муслима, 1631).\nЗа каждую прочитанную букву Книги Аллаха даётся награда, и она умножается в десять раз (хадис у ат-Тирмизи, 2910). Пусть каждая буква, которую вы здесь выучите, станет наградой и для вас, и для всех, кто трудился над этим приложением.\n# Наше дуа\nرَبَّنَا تَقَبَّلۡ مِنَّآ إِنَّكَ أَنتَ ٱلسَّمِيعُ ٱلۡعَلِيمُ | 2:127 | Господь наш! Прими от нас. Поистине, Ты Слышащий, Знающий.\nО Аллах! Прими этот труд и сделай его искренним, только ради Тебя.\nО Аллах! Сделай Коран светом наших сердец, утешением в печали и спутником на всю жизнь.\nО Аллах! Облегчи чтение тому, кому трудно, и дай терпения тому, кто только начинает.\nО Аллах! Сделай каждую выученную здесь букву садакой джария для наших родителей, наших учителей и всех, кто помогал.\nО Аллах! Сделай Коран нашим заступником в Судный день и собери нас вместе в Раю.\nرَبَّنَا ٱغۡفِرۡ لِي وَلِوَٰلِدَيَّ وَلِلۡمُؤۡمِنِينَ يَوۡمَ يَقُومُ ٱلۡحِسَابُ | 14:41 | Господь наш! Прости меня, моих родителей и верующих в День расчёта.\nАмин.\n# Просьба к вам\nНе забывайте нас в своих дуа. А то, что выучили, передайте дальше: лучший из вас тот, кто изучает Коран и обучает ему других (хадис у аль-Бухари, 5027).\nС любовью к вам, ваши учителя";
+const aboutBtn = () => '<button type="button" class="bookc abt" id="abt"><svg viewBox="0 0 60 46" aria-hidden="true"><path d="M30 41C14 30 6 22 6 14 6 7 11 3 17 3c6 0 10 3 13 8 3-5 7-8 13-8 6 0 11 4 11 11 0 8-8 16-24 27z" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5"/><path d="M30 33V18M30 24c-5 0-8-3-8-7 5 0 8 3 8 7zM30 21c5 0 8-3 8-7-5 0-8 3-8 7z" fill="#4fb3bd" stroke="#816c4c" stroke-width="1.6"/></svg><span><b>Садака джария</b><small>Обращение и дуа учителей</small></span></button>';
+async function about() {
+  await lessHand(); const o = NOTES[0] && NOTES[0].o[1], x = o && o.x || ABOUT;
+  openSheet(`${headHtml('Садака джария')}<div class="abx">${less(x)}<p class="sig"><b>Умерова Лиля Руштиевна</b><b>Умеров Эмир-Асан Сабриевич</b></p></div><div class="stack">${editor() ? '<button class="btn line" id="abe">Изменить текст</button>' : ''}<button class="btn" id="abo">Амин</button></div>`);
+  paint(sheet); $('#abo').onclick = closeSheet; const b = $('#abe'); if (b) b.onclick = () => aboutEdit(x);
+}
+function aboutEdit(x) {
+  openSheet(`${headHtml('Изменить обращение')}<form><label for="ax">Текст</label><p class="hint">Строка с # это подзаголовок. Аят пишется так: арабский текст | сура:аят | перевод. Чтобы вернуть первый текст, очистите поле и сохраните.</p><textarea id="ax" name="ax" rows="14" maxlength="6000">${esc(x)}</textarea><p class="err" role="alert"></p><div class="stack"><button class="btn">Сохранить</button></div></form>`);
+  submit($('#sheet form'), async f => { const v = f.ax.value.trim(); busy = true; try { const r = await BACK.note(0, 'o', 1, v && v !== ABOUT ? { h: '', x: v } : ''); S.notes = r.notes; S.kinds = r.kinds; } finally { busy = false; } await notes(0); closeSheet(); toast('Сохранено'); });
+}
+document.addEventListener('click', e => { if (e.target.closest('#abt')) about(); });
 const alone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
 let ask1 = null;
@@ -576,7 +589,7 @@ const goTask = m => {
   fetch('quran/pages.json').then(r => r.json()).then(j => { PGS = j; const n = m.a1 ? j.p.findIndex(p => p.some(l => l[0] === 'w' && l[1].some(g => g[0] === m.s && g[1] === m.a1))) : j.s[m.s - 1]; location.hash = 'p-' + Math.max(0, n); toast('Голоса пока нет, читайте в книге'); }, () => toast('Не открылось. Проверьте интернет.'));
 };
 const setDone = (a, on) => { on ? DONE.add(a) : DONE.delete(a); mem.set('done', JSON.stringify([...DONE])); };
-const news = () => Object.entries(NOTES[0].o).filter(([k, o]) => k !== '0' && o.h && (!o.d || o.d >= day()) && (editor() || !o.g || o.g === S.g)).sort((a, b) => b[0] - a[0]);
+const news = () => Object.entries(NOTES[0].o).filter(([k, o]) => k > 1 && o.h && (!o.d || o.d >= day()) && (editor() || !o.g || o.g === S.g)).sort((a, b) => b[0] - a[0]);
 async function today() {
   try { await notes(0); } catch { return; }
   const el = $('#today'); if (!el) return;
@@ -584,12 +597,13 @@ async function today() {
   if (ed) { el.innerHTML = `${ann}<button class="btn line wide" id="nann">Написать объявление</button>`; el.onclick = e => { const o = e.target.closest('[data-o]'); if (o) announce(o.dataset.o); else if (e.target.closest('#nann')) announce(); }; return; }
   const Z = NOTES[0].z, L = Object.keys(Z).map(Number).sort((a, b) => b - a), T = L.filter(a => !DONE.has(a)).slice(0, 2), sent = L.length && !T.length;
   const task = a => { const m = Z[a]; return `<div class="tk" data-a="${a}"><b>${esc(m.h)}</b>${m.x ? `<p>${esc(m.x)}</p>` : ''}<div class="tb">${m.s ? '<button class="btn go">Начать</button>' : ''}<button class="btn line dn">Сделано</button></div></div>`; };
-  el.innerHTML = `${ann}<section class="td"><h2>Сегодня</h2>${T.length ? T.map(task).join('') : sent ? `<p>Все задания сделаны. Ма ша Аллах!</p><div class="tb"><button class="btn say">Сообщить учителю</button></div>` : has(1, 1) ? '<p>Послушайте Аль-Фатиху и повторите за голосом, аят за аятом.</p><div class="tb"><button class="btn fst">Начать</button></div>' : '<p>Первый урок скоро появится, ин ша Аллах.</p>'}</section>${teach().n ? `<section class="tch"><span>Ваш учитель</span><b>${esc(teach().n)}</b>${waBtn(teach(), 'Ассаляму алейкум! ')}</section>` : ''}`;
+  el.innerHTML = `${ann}<section class="td"><h2>Сегодня</h2>${T.length ? T.map(task).join('') : sent ? `<p>Все задания сделаны. Ма ша Аллах!</p><div class="tb"><button class="btn say">Сообщить учителю</button></div>` : has(1, 1) ? '<p>Послушайте Аль-Фатиху и повторите за голосом, аят за аятом.</p><div class="tb"><button class="btn fst">Начать</button></div>' : '<p>Первый урок скоро появится, ин ша Аллах.</p>'}</section>${teach().n ? `<section class="tch"><span>Ваш учитель</span><b>${esc(teach().n)}</b>${teach().tel ? '<button class="btn line wab">Написать учителю</button>' : ''}</section>` : ''}`;
   el.onclick = e => {
     const t = e.target.closest('.tk'), a = t && +t.dataset.a;
     if (e.target.closest('.go')) return goTask(Z[a]);
     if (e.target.closest('.dn')) { setDone(a, true); today(); return tell(a); }
     if (e.target.closest('.say')) return tell(L[0]);
+    if (e.target.closest('.wab')) return tell(L.find(x => DONE.has(x)));
     if (e.target.closest('.fst')) { jump = 0; location.hash = 's-1'; }
   };
 }
@@ -603,14 +617,20 @@ function announce(id) {
 // Ученик сообщает о сделанном обычным сообщением: сайт сам ничего о нём не отправляет.
 const teach = () => (NOTES[0].o[0] || {})[S.g === 'm' ? 'm' : 'w'] || {};
 const waUrl = (tel, t) => `https://wa.me/${(tel || '').replace(/\D/g, '')}?text=${encodeURIComponent(t)}`;
-const waBtn = (t, txt) => t.tel ? `<a class="btn line wab" href="${esc(waUrl(t.tel, txt))}" target="_blank" rel="noopener">Написать в WhatsApp</a>` : '';
-function tell(a) {
-  const m = NOTES[0].z[a] || {}, { tel, n: tn } = teach(), me = mem.get('me', '');
-  const txt = n => `Ассаляму алейкум! ${n ? 'Это ' + n + (n.endsWith('.') ? ' ' : '. ') : ''}Я ${S.g === 'm' ? 'сделал' : 'сделала'} задание «${m.h || ''}»${span(m) ? ' (' + span(m) + ')' : ''}.`;
-  openSheet(`${headHtml('Сообщить учителю')}${tn ? `<p class="hint">Кому: ${esc(tn)}</p>` : ''}<label for="mn">Ваше имя</label><input id="mn" maxlength="40" autocomplete="off" value="${esc(me)}" placeholder="Амина К."><label for="mt">Сообщение</label><textarea id="mt" rows="4">${esc(txt(me))}</textarea><div class="stack"><a class="btn" id="wa" target="_blank" rel="noopener">Открыть WhatsApp</a><button class="btn line" id="cpy">Скопировать</button><button class="t2" id="lat">Позже</button></div>`);
-  const upd = () => { $('#wa').href = waUrl(tel, $('#mt').value); }; upd();
-  $('#mn').oninput = e => { const n = e.target.value.trim(); mem.set('me', n); $('#mt').value = txt(n); upd(); };
-  $('#mt').oninput = upd; $('#lat').onclick = closeSheet; $('#wa').onclick = () => setTimeout(closeSheet, 300);
+const MSG = { // готовые письма учителю: название кнопки и текст
+  z: ['Задание готово', (f, m) => `Домашнее задание${m.h ? ` «${m.h}»` : ''}${span(m) ? ` (${span(m)})` : ''} выполнено. Проверьте, пожалуйста, когда вам будет удобно.`],
+  r: ['Проверьте чтение', () => 'Отправляю голосовое сообщение с моим чтением. Послушайте, пожалуйста, и подскажите, где мои ошибки.'],
+  q: ['Есть вопрос', () => 'У меня вопрос по уроку: '],
+  n: ['Не смогу прийти', f => `Сегодня я не смогу быть на уроке. Простите, пожалуйста. Подскажите, что мне ${f ? 'выучить самой' : 'выучить самому'}.`]
+};
+function tell(a, kind) {
+  const m = NOTES[0].z[a] || {}, { tel, n: tn } = teach(), f = S.g !== 'm'; let k = kind || 'z', own = false;
+  const txt = n => `Ассаляму алейкум, оджам!${n ? `\nЭто ${n}${n.endsWith('.') ? '' : '.'}` : ''}\n${MSG[k][1](f, m)}${k === 'q' ? '' : '\nПусть Аллах будет доволен вами!'}`;
+  openSheet(`${headHtml('Написать учителю')}${tn ? `<p class="hint">Кому: ${esc(tn)}</p>` : ''}<div class="chips ms">${Object.keys(MSG).map(x => `<button data-k="${x}" aria-pressed="${x === k}">${MSG[x][0]}</button>`).join('')}</div><label for="mn">Ваше имя</label><input id="mn" maxlength="40" autocomplete="off" value="${esc(mem.get('me', ''))}" placeholder="Например: Амина"><label for="mt">Сообщение<small>Можно поправить своими словами.</small></label><textarea id="mt" rows="6"></textarea><div class="stack"><a class="btn" id="wa" target="_blank" rel="noopener">Открыть WhatsApp</a><button class="btn line" id="cpy">Скопировать</button><button class="t2" id="lat">Позже</button></div>`);
+  const upd = () => { $('#wa').href = waUrl(tel, $('#mt').value); }, put = () => { $('#mt').value = txt($('#mn').value.trim()); own = false; upd(); }; put();
+  $('.ms').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; k = b.dataset.k; $('.ms').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); put(); };
+  $('#mn').oninput = e => { mem.set('me', e.target.value.trim()); if (!own) put(); };
+  $('#mt').oninput = () => { own = true; upd(); }; $('#lat').onclick = closeSheet; $('#wa').onclick = () => setTimeout(closeSheet, 300);
   $('#cpy').onclick = async () => { const x = $('#mt'); try { await navigator.clipboard.writeText(x.value); } catch { x.select(); document.execCommand('copy'); } toast('Скопировано'); };
 }
 

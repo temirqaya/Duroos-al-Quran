@@ -288,3 +288,7 @@ textarea.ar{font-size:25px;line-height:1.9;text-align:right}
 .inst{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:center;width:100%;text-align:left;background:#f8e3b4;border-radius:16px;padding:12px 14px;margin:16px 0 0}.inst img,.ip img{border-radius:22%}.inst b,.inst small{display:block}.inst b{font-size:18px}.inst small{font-size:15px;color:var(--soft)}
 .ip{display:grid;justify-items:center;gap:8px;margin:4px 0 12px}.ip b{font-weight:500}.il{margin:0;padding-left:26px;font-size:18px;line-height:1.45}.il li{margin-bottom:10px;padding-left:4px;text-wrap:balance}.il li::marker{color:var(--gold);font-weight:700}
 @media(max-width:360px){.gate .inst b{font-size:16px}.gate .inst small{font-size:14px}.gate .inst{gap:10px;padding:10px}}
+.sig{display:grid;gap:2px;text-align:center;margin:0 0 14px}.sig b{font-size:18px;font-weight:600}.abx .less>p:last-child{text-align:center;color:var(--soft);margin:18px 0 6px}.abx .less h4{text-align:center}
+.ex .ar{text-wrap:balance}.abx .ex{padding:10px 14px 14px}.abx .ex .ar,.abx .ex p{text-align:center}.abx .ex canvas{margin:0 auto}.abx .ex .ar{margin-bottom:10px}
+.ms{display:grid;grid-template-columns:1fr 1fr;margin:4px 0 6px}.ms button{min-height:46px;padding:0 6px}
+.abx .less p{text-align:center;text-wrap:balance}
