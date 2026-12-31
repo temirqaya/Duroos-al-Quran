@@ -136,10 +136,10 @@ window.BACK = (() => {
     notes: s => readNotes(s, (site.n || {})[s]),
     async note(s, kind, a, text) {
       const t = Date.now();
-      await commit(`Пояснение: ${s}-${a}`, async now => {
+      await commit(`Пояснение: ${s}-${a === null ? 'все' : a}`, async now => {
         now.n = now.n || {};
         const old = now.n[s], o = await readNotes(s, old, true);
-        if (text) o[kind][a] = text; else delete o[kind][a];
+        if (a === null) Object.assign(o[kind], text); else if (text) o[kind][a] = text; else delete o[kind][a];
         const f = old ? [{ path: `data/notes/${s}_${old}.bin`, sha: null }] : [];
         now.k = now.k || {}; now.k[s] = Object.keys(o).filter(x => Object.keys(o[x]).length).join('');
         if (now.k[s]) {

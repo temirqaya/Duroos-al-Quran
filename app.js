@@ -233,6 +233,14 @@ async function folder(k) {
   $('#back').onclick = () => { location.hash = ''; };
   if (editor()) $('#add').onclick = () => lesson(0);
   $('#list').onclick = e => {
+    if (e.target.closest('#kh')) { fetch('quran/pages.json').then(r => r.json()).then(j => { PGS = j; location.hash = 'p-' + (j.n + 1); }, () => toast('Не открылось. Проверьте интернет.')); return; }
+    const al = e.target.closest('#alld'); if (al) {
+      if (!al.dataset.sure) { al.dataset.sure = 1; al.className = 'btn red'; al.textContent = 'Я проверила все дуа, открыть'; return; }
+      const N = NOTES[0][k], have = new Set(Object.values(N).map(x => x.h)); let id = Math.max(0, ...Object.keys(N).map(Number)); const add = {}; DR[k].forEach(x => { if (!have.has(x.h)) add[++id] = x; });
+      al.disabled = true; al.textContent = 'Сохраняю…'; busy = true;
+      BACK.note(0, k, null, add).then(async r => { S.notes = r.notes; S.kinds = r.kinds; busy = false; await notes(0); drawFolder(); toast('Готово'); }, x => { busy = false; toast(x.message); drawFolder(); });
+      return;
+    }
     const dr = e.target.closest('[data-dr]'); if (dr) return lesson(0, DR[k][dr.dataset.dr]);
     const el = e.target.closest('.le'); if (!el) return; const a = +el.dataset.a, id = k + a;
     if (e.target.closest('.hd2')) { unf.has(id) ? unf.delete(id) : unf.add(id); drawFolder(); }
@@ -248,10 +256,15 @@ function drawFolder() {
   const left = k === 'z' && !ed ? L.filter(a => !DONE.has(a)).length : -1;
   $('#cnt').textContent = !L.length ? (k === 'v' ? 'и ответы' : 'пока пусто') : left >= 0 ? (left ? `осталось сделать: ${left}` : 'всё сделано') : `${L.length} ${plural(L.length, ...F.w)}`;
   const dr = ed && DR && Array.isArray(DR[k]) ? DR[k].map((x, i) => [x, i]).filter(([x]) => !L.some(a => N[a].h === x.h)) : [];
-  $('#list').innerHTML = (L.map((a, i) => { const o = unf.has(k + a), h = has(0, a, k), dn = k === 'z' && !ed && DONE.has(a); return `<div class="le" data-a="${a}"><button class="hd2" aria-expanded="${o}"><span class="num ${dn ? 'full' : ''}">${dn ? '✓' : F.neu ? L.length - i : i + 1}</span><b>${esc(N[a].h)}</b><span class="ar2">${o ? '−' : '+'}</span></button>
+  const CAT = ['Чтение Корана', 'Утро и вечер', 'Сон', 'Намаз и мечеть', 'Дом и еда', 'В трудную минуту', 'Семья и близкие', 'Дорога и погода', 'Рамадан', 'Прощение'];
+  if (k === 'd') { const o = x => { const i = CAT.indexOf(x || ''); return i < 0 ? 99 : i; }; L.sort((a, b) => o(N[a].c) - o(N[b].c) || a - b); }
+  const kh = k === 'd' ? '<button class="drb kh" id="kh"><b>Дуа хатма, когда завершили Коран</b><span>Открыть</span></button>' : '';
+  let last = '', num = 0;
+  const cat = (x, f) => { if (k !== 'd' || (x || 'Другие дуа') === last) return ''; last = x || 'Другие дуа'; if (f) num = 0; return `<h3 class="drh">${esc(last)}</h3>`; };
+  $('#list').innerHTML = kh + (L.map((a, i) => { const ct = cat(N[a].c, 1); num++; const o = unf.has(k + a), h = has(0, a, k), dn = k === 'z' && !ed && DONE.has(a); return `${ct}<div class="le" data-a="${a}"><button class="hd2" aria-expanded="${o}"><span class="num ${dn ? 'full' : ''}">${dn ? '✓' : F.neu ? L.length - i : k === 'd' ? num : i + 1}</span><b>${esc(N[a].h)}</b><span class="ar2">${o ? '−' : '+'}</span></button>
     ${o ? `<div class="bd">${N[a].r ? `<p class="ar dua" lang="ar">${esc(N[a].r)}</p>` : ''}${N[a].x ? `<p class="tx">${esc(N[a].x)}</p>` : ''}${h ? '<button class="btn ls">Слушать</button>' : ''}${k === 'z' && !ed ? `<button class="btn ${dn ? '' : 'line'} done" aria-pressed="${dn}">${dn ? 'Сделано ✓' : 'Отметить: сделано'}</button>` : ''}${ed ? `<div class="ed two"><button class="btn line wr">Изменить</button><button class="btn line set">${h ? 'Изменить голос' : 'Голос'}</button></div>` : ''}</div>` : ''}</div>`; }).join('')
     || (dr.length ? '' : `<p class="soon">${ed ? `Здесь пока пусто. Нажмите «${F.add}».` : F.no}</p>`))
-    + (dr.length ? `<h3 class="drh">Черновики</h3><p class="hint">Ученики их не видят. Проверьте и сохраните.</p>${dr.map(([x, i]) => `<button class="drb" data-dr="${i}"><b>${esc(x.h)}</b><span>Проверить</span></button>`).join('')}` : '');
+    + (dr.length ? `<h3 class="drh">Черновики</h3><p class="hint">Ученики их не видят. Проверьте и сохраните.</p>${dr.length > 5 ? `<button class="btn line" id="alld">Открыть все ученикам: ${dr.length}</button>` : ''}${dr.map(([x, i], j) => `${j ? '' : (last = '', '')}${cat(x.c)}<button class="drb" data-dr="${i}"><b>${esc(x.h)}</b><span>Проверить</span></button>`).join('')}` : '');
 }
 function lesson(a, d) {
   const k = fk, F = FOLD[k], N = NOTES[0][k], o = N[a] || d || { h: '', x: '' };
@@ -260,7 +273,7 @@ function lesson(a, d) {
   submit($('#sheet form'), async f => {
     const h = f.nh.value.trim(); if (!h) throw Error('Заполните первую строку.');
     const id = a || Math.max(0, ...Object.keys(N).map(Number)) + 1, v = { h, x: f.nt.value.trim() };
-    if (F.r) v.r = f.nr.value.trim();
+    if (F.r) { v.r = f.nr.value.trim(); if (o.c) v.c = o.c; }
     await go(id, v); unf.add(k + id); closeSheet(); drawFolder(); toast('Сохранено');
   });
   const b = $('#del'); if (b) b.onclick = async () => {
@@ -353,9 +366,26 @@ const time = d => { d = Math.round(d); return `${Math.floor(d / 60)}:${String(d 
 // Страницы собраны строка в строку по Мусхафу учительницы. Справа арабская страница, слева её перевод.
 let PGS = null, bk = 0, bkSel = null, bkEye = null, bkGo = () => {};
 const TRS = {}, TSRC = 'Перевод: Центр переводов «Рувад». Источник: QuranEnc.com, версия 1.0.1';
+// Дуа хатма из Мусхафа учительницы: три страницы в конце книги, перевод сделан для этого сайта.
+const KHT = [
+  `С именем Аллаха, Милостивого, Милующего.
+Хвала Аллаху, Господу миров. Добрый исход ждёт богобоязненных, и нет вражды, кроме как к притеснителям. Благословение и мир нашему Посланнику Мухаммаду, его семье и всем его сподвижникам.
+Господь наш, прими от нас, ведь Ты Слышащий, Знающий. Прими наше покаяние, о Покровитель наш, ведь Ты Принимающий покаяние, Милующий. Приведи нас к истине и к прямому пути благодатью великого Корана и ради того, кого Ты послал милостью для миров.
+Прости нас, о Щедрый. Прости нас, о Милующий. Прости нам грехи по Своей милости и щедрости, о Щедрейший из щедрых.
+О Аллах, укрась нас украшением Корана, почти нас почётом Корана, возвысь нас благородством Корана, одень нас в одеяние Корана и введи нас в Рай по заступничеству Корана. Избавь нас от всех бед этого мира и от мучений вечной жизни ради святости Корана. Помилуй всю умму Мухаммада, о Милующий, о Милостивый.
+О Аллах, сделай Коран нашим спутником в этой жизни…`,
+  `…утешением в могиле, заступником в День воскресения и светом на Сырате, другом на пути в Рай, завесой и преградой от Огня, проводником ко всякому благу, по Твоей милости и щедрости, о Щедрый.
+О Аллах, веди нас руководством Корана, спаси нас от Огня почётом Корана, возвысь наши степени достоинством Корана и сотри наши дурные дела чтением Корана, о Обладатель милости и благодеяния.
+О Аллах, очисти наши сердца, покрой наши недостатки, исцели наших больных, помоги вернуть наши долги, сделай светлыми наши лица и возвысь наши степени. Помилуй наших отцов и прости наших матерей. Исправь нашу веру и нашу жизнь, рассей единство наших врагов. Сохрани наших близких, наше имущество и наши земли от всех бед, болезней и испытаний. Укрепи наши стопы и помоги нам против неверующих ради святости великого Корана.
+О Аллах, донеси награду и свет того, что мы прочли, до души нашего господина Мухаммада, да благословит его Аллах и приветствует, до душ всех его братьев, пророков и посланников, мир им всем, до душ его семьи, детей, жён и сподвижников…`,
+  `…последователей и всего его потомства, да будет Аллах доволен ими всеми, до душ наших отцов и матерей, братьев и сестёр, детей и родных, любимых и друзей, учителей и шейхов, всех, кто имеет на нас право, до душ всех верующих мужчин и женщин, мусульман и мусульманок, живых и умерших.
+О Исполняющий нужды, о Отвечающий на мольбы, ответь на наше дуа по Твоей милости, о Милостивейший из милостивых.
+Мир посланникам, и хвала Аллаху, Господу миров.
+Аль-Фатиха.`];
 const arNum = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 async function trans(s) { if (TRS[s]) return; try { const r = await fetch(`quran/t${s}.json`); if (r.ok) TRS[s] = await r.json(); } catch {} }
-const pageSuras = n => [...new Set(PGS.p[n].flatMap(l => l[0] === 'w' ? l[1].map(g => g[0]) : [l[1]]))];
+const isKh = n => n > PGS.n;
+const pageSuras = n => isKh(n) ? [] : [...new Set(PGS.p[n].flatMap(l => l[0] === 'w' ? l[1].map(g => g[0]) : [l[1]]))];
 const juzOf = n => Math.max(1, Math.min(30, Math.floor((n - 1) / 20) + 1));
 const pageName = n => n ? `стр. ${n}` : 'Фатиха';
 async function book(n) {
@@ -379,7 +409,7 @@ async function book(n) {
     raf = 0; if (!L.isConnected) return;
     const i = Math.round(-L.scrollLeft / L.children[0].getBoundingClientRect().width); bk = Math.min(PGS.p.length - 1, i >> 1); onTr = !!(i & 1);
     const ss = pageSuras(bk);
-    $('#bs').textContent = IDX[ss[0] - 1][0]; $('#bp').textContent = `${pageName(bk)} · джуз ${juzOf(bk)}`;
+    $('#bs').textContent = isKh(bk) ? 'Дуа хатма' : IDX[ss[0] - 1][0]; $('#bp').textContent = isKh(bk) ? `после чтения Корана, ${bk - PGS.n} из 3` : `${pageName(bk)} · джуз ${juzOf(bk)}`;
     $('#flip').textContent = wide() ? '' : onTr ? 'Арабский' : 'Перевод';
     mem.set('page', bk); history.replaceState(null, '', '#p-' + bk);
   };
@@ -387,8 +417,8 @@ async function book(n) {
   $('#back').onclick = () => { location.hash = ''; };
   $('#flip').onclick = () => go(bk, !onTr);
   $('#where').onclick = () => {
-    openSheet(`${headHtml('Куда перейти')}<form><label for="pn">Страница<small>От 1 до ${PGS.p.length - 1}</small></label><input id="pn" name="pn" inputmode="numeric" maxlength="3" autocomplete="off"><label for="ps">Или сура</label><select id="ps" name="ps"><option value="">Выберите суру</option>${IDX.map((x, i) => `<option value="${i + 1}">${i + 1}. ${x[0]}</option>`).join('')}</select><p class="err" role="alert"></p><div class="stack"><button class="btn">Открыть</button></div></form>`);
-    submit($('#sheet form'), async f => { const v = f.ps.value ? PGS.s[f.ps.value - 1] : parseInt(f.pn.value, 10); if (!(v >= 0 && v < PGS.p.length)) throw Error('Такой страницы нет.'); closeSheet(); go(v); });
+    openSheet(`${headHtml('Куда перейти')}<form><label for="pn">Страница<small>От 1 до ${PGS.n}</small></label><input id="pn" name="pn" inputmode="numeric" maxlength="3" autocomplete="off"><label for="ps">Или сура</label><select id="ps" name="ps"><option value="">Выберите суру</option>${IDX.map((x, i) => `<option value="${i + 1}">${i + 1}. ${x[0]}</option>`).join('')}<option value="kh">Дуа хатма</option></select><p class="err" role="alert"></p><div class="stack"><button class="btn">Открыть</button></div></form>`);
+    submit($('#sheet form'), async f => { const v = f.ps.value === 'kh' ? PGS.n + 1 : f.ps.value ? PGS.s[f.ps.value - 1] : parseInt(f.pn.value, 10); if (!(v >= 0 && v <= PGS.n + 3)) throw Error('Такой страницы нет.'); closeSheet(); go(v); });
   };
   L.onkeydown = e => { const d = e.key === 'ArrowLeft' ? 1 : e.key === 'ArrowRight' ? -1 : 0; if (d) { e.preventDefault(); const w = L.children[0].getBoundingClientRect().width * (wide() ? 2 : 1); L.scrollBy({ left: -d * w, behavior: 'smooth' }); } };
   L.onclick = e => {
@@ -404,10 +434,13 @@ function repaintBook() { document.querySelectorAll('.pa canvas').forEach(drawPag
 async function leaf(el) {
   const n = +el.dataset.p, ss = pageSuras(n), tr = el.classList.contains('pt');
   el.innerHTML = '<p class="wait">Открываю страницу…</p>';
-  try { await Promise.all(ss.map(s => tr ? trans(s) : loadHand(s))); } catch {}
+  try { await Promise.all((isKh(n) && !tr ? [1] : ss).map(s => tr ? trans(s) : loadHand(s))); } catch {}
   if (!el.isConnected || el.textContent !== 'Открываю страницу…') return;
   if (tr ? ss.some(s => !TRS[s]) : !GL || ss.some(s => !HAND[s])) { el.innerHTML = '<p class="wait">Страница не загрузилась. Проверьте интернет и перелистните ещё раз.</p>'; return; }
-  if (!tr) { el.innerHTML = `<div class="page"><canvas role="img" aria-label="Страница ${n}"></canvas></div>`; const c = el.querySelector('canvas'); c.n = n; drawPage(c); return; }
+  if (!tr) { el.innerHTML = `<div class="page"><canvas role="img" aria-label="Страница ${n}"></canvas></div>`; const c = el.querySelector('canvas'); c.n = n; drawPage(c);
+    if (!n) el.firstChild.insertAdjacentHTML('beforeend', '<div class="bef"><b>Перед чтением</b><p class="ar" lang="ar">أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ</p><p>Прибегаю к Аллаху от шайтана, побиваемого камнями.</p></div>');
+    return; }
+  if (isKh(n)) { el.innerHTML = `<div class="page"><div class="tr" dir="ltr"><h3>Дуа хатма</h3>${KHT[n - PGS.n - 1].split('\n').map(t => `<p>${t}</p>`).join('')}<p class="src">Дуа из Мусхафа издания Diyanet. Перевод сделан для этого сайта</p></div></div>`; return; }
   // Перевод аята стоит на той странице, где аят начинается.
   let h = '', fn = '', seen = 0;
   const one = (s, a) => { const [t, f] = TRS[s][a - 1]; h += `<p data-k="${s}-${a}" class="${bkSel === `${s}-${a}` ? 'on' : ''}"><b>${a}</b> ${esc(t)}</p>`; if (f) fn += `<p>${esc(f)}</p>`; seen++; };
@@ -422,24 +455,24 @@ async function leaf(el) {
 function drawPage(c) {
   const box = c.parentElement, L = PGS.p[c.n], W = box.clientWidth - 30, H0 = box.parentElement.clientHeight - 18 - 16;
   if (W <= 0) return;
-  const units = L.reduce((t, l) => t + (l[0] === 'h' ? 2 : 1), 0), few = units < 14;
+  const tall = l => l[0] === 'h' || l[0] === 'k', units = L.reduce((t, l) => t + (tall(l) ? 2 : 1), 0), few = units < 14;
   const em = Math.min(W / 15.6, few ? 99 : H0 / units / 1.55), lh = few ? em * 2.1 : Math.max(em * 1.72, Math.min(em * 2.1, H0 / units));
   const d = Math.min(devicePixelRatio || 1, 3), H = Math.round(lh * units + em * .3), st = getComputedStyle(document.documentElement), ink = st.getPropertyValue('--ink'), red = st.getPropertyValue('--red');
   c.style.cssText = `display:block;width:${W}px;height:${H}px`; c.width = W * d; c.height = H * d; c.hit = [];
   const g = c.getContext('2d'), M = .95; // место под номер аята
-  const word = (w, left, y, e) => { for (const [id, gx, gy, k, r] of w[1]) { const z = k / 1000 * e / 1000 * d; g.setTransform(z, 0, 0, -z, (left + gx / 1000 * e) * d, (y - gy / 1000 * e) * d); g.fillStyle = r ? red : ink; g.fill(shapes[id] = shapes[id] || new Path2D(GL.g[id])); } };
+  const word = (w, left, y, e) => { for (const [id, gx, gy, k, r] of w[1]) { const z = k / 1000 * e / 1000 * d; g.setTransform(z, 0, 0, -z, (left + gx / 1000 * e) * d, (y - gy / 1000 * e) * d); g.fillStyle = r === 2 ? '#816c4c' : r ? red : ink; g.fill(shapes[id] = shapes[id] || new Path2D(GL.g[id])); } };
   const flat = () => g.setTransform(d, 0, 0, d, 0, 0);
   let u = 0;
   for (const l of L) {
-    const top = u * lh, y = top + lh * .68; u += l[0] === 'h' ? 2 : 1;
-    if (l[0] === 'h') {
+    const top = u * lh, y = top + lh * .68; u += tall(l) ? 2 : 1;
+    if (tall(l)) {
       flat(); const h = lh * 2 - em * .3, t = top + em * .12;
       g.fillStyle = '#1d4577'; g.fillRect(1, t, W - 2, h); g.strokeStyle = '#c0283f'; g.lineWidth = 3; g.strokeRect(5, t + 4, W - 10, h - 8); g.strokeStyle = '#816c4c'; g.lineWidth = 2; g.strokeRect(1, t, W - 2, h);
       for (const sx of [0, 1]) for (const [fx, fy, R, col] of [[.07, .3, 4, '#e8607a'], [.13, .68, 5, '#e8607a'], [.05, .75, 3.4, '#f0a7b2'], [.17, .28, 3.4, '#f0a7b2'], [.1, .5, 2.6, '#3cb3bd']]) { const X = (sx ? 1 - fx : fx) * W, Y = t + fy * h; g.fillStyle = col; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(X + Math.cos(i * 1.047) * R, Y + Math.sin(i * 1.047) * R, R * .62, 0, 7); g.fill(); } g.fillStyle = '#f4dfae'; g.beginPath(); g.arc(X, Y, R * .6, 0, 7); g.fill(); }
       const a = W * .22, q = t + h * .17, z = h * .66, rr = z / 2; g.beginPath(); g.moveTo(a + rr, q); g.lineTo(W - a - rr, q); g.arc(W - a - rr, q + rr, rr, -Math.PI / 2, Math.PI / 2); g.lineTo(a + rr, q + z); g.arc(a + rr, q + rr, rr, Math.PI / 2, Math.PI * 1.5); g.closePath(); g.fillStyle = '#6b5738'; g.fill(); g.strokeStyle = '#f0d79c'; g.lineWidth = 1.5; g.stroke();
-      g.fillStyle = '#fff6dc'; g.textAlign = 'center'; g.direction = 'rtl'; g.font = `${em * 1.02}px "Amiri Quran"`; g.fillText('سُورَةُ ' + IDX[l[1] - 1][1], W / 2, t + h * .6); continue;
+      g.fillStyle = '#fff6dc'; g.textAlign = 'center'; g.direction = 'rtl'; g.font = `${em * 1.02}px "Amiri Quran"`; g.fillText(l[0] === 'k' ? 'دُعَاءُ خَتْمِ الْقُرْآنِ' : 'سُورَةُ ' + IDX[l[1] - 1][1], W / 2, t + h * .6); continue;
     }
-    const it = l[0] === 'b' ? GL.b.map(w => [w, 0]) : l[1].flatMap(([s, a, i, j, e]) => [...HAND[s][a - 1].slice(i, j).map(w => [w, `${s}-${a}`]), ...(e ? [[a, `${s}-${a}`]] : [])]);
+    const it = l[0] === 'b' ? GL.b.map(w => [w, 0]) : l[0] === 'x' ? l[1].map(w => [w, 0]) : l[1].flatMap(([s, a, i, j, e]) => [...HAND[s][a - 1].slice(i, j).map(w => [w, `${s}-${a}`]), ...(e ? [[a, `${s}-${a}`]] : [])]);
     const wd = x => typeof x === 'number' ? M : x[0] / 1000, sum = it.reduce((t, [x]) => t + wd(x), 0), n = it.length - 1;
     let e = em; if ((sum + n * .1) * e > W) e = W / (sum + n * .1); // тесная строка чуть мельче, как в книге
     let gap = n ? (W - sum * e) / n : 0; if (l[0] === 'b' || few || gap > e * 1.1) gap = Math.min(gap, e * .3);
