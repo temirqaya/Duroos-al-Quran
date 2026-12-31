@@ -106,7 +106,7 @@ window.BACK = (() => {
 
   // Пояснения к суре: один зашифрованный файл на суру.
   async function readNotes(s, v, fresh) { const key = keys.c;
-    const o = { t: {}, p: {}, j: {}, z: {}, d: {}, v: {} }; if (!v) return o;
+    const o = { t: {}, p: {}, j: {}, z: {}, d: {}, f: {}, v: {} }; if (!v) return o;
     const p = `data/notes/${s}_${v}.bin`; let buf, r = null;
     if (!fresh) try { r = await fetch(p); } catch {}
     if (r && r.ok) buf = await r.arrayBuffer();
@@ -195,7 +195,7 @@ window.BACK = (() => {
       }
       if (a === 'logout') { session(false); ls.set('st', null); clear(); }
       if (a === 'delete') {
-        const k = q.match(/k=([\d-]+[tpjzdv]?)/)[1];
+        const k = q.match(/k=([\d-]+[tpjzdvf]?)/)[1];
         await commit('Удалён звук: ' + k, now => { const m = now.aud[voice], o = m[k]; if (!o) return; delete m[k]; return [{ path: `data/audio/${voice}${k}_${o[0]}.bin`, sha: null }]; });
       }
       if (a === 'settings') {

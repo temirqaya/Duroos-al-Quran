@@ -242,3 +242,5 @@ textarea.ar{font-size:25px;line-height:1.9;text-align:right}
 .ex{background:#fbecc4;border-radius:12px;padding:6px 14px 12px}.ex .ar{font-size:27px;line-height:1.9;direction:rtl;text-align:right}.ex p{margin:0;text-wrap:balance}.ex small{color:#6b5433;font-size:15px;white-space:nowrap}
 .less details{border:1px solid var(--line);border-radius:12px;padding:0 14px}.less summary{padding:12px 0;font-weight:600;cursor:pointer}.less details p{margin:0 0 12px}
 .drb{box-sizing:border-box}.drb b{flex:1;min-width:0;text-wrap:balance}.drb span{flex:none}
+.tabs{grid-template-columns:repeat(3,1fr);gap:4px}.tabs button{font-size:17px}
+.less .big1{font-size:27px;line-height:1.95;direction:rtl;text-align:right;margin:6px 0 2px;text-wrap:balance}
