@@ -257,7 +257,7 @@ async function folder(k) {
   };
   drawFolder(); scrollTo(0, 0);
 }
-const OPEN = { d: 'Чтение Корана', j: 'Основы', f: '32 фарза' }; // открытая тема в каждой папке
+const OPEN = { v: 'Чаще всего спрашивают', d: 'Чтение Корана', j: 'Основы', f: '32 фарза' }; // открытая тема в каждой папке
 const REST = { d: 'Другие дуа', j: 'Другие уроки', f: 'Другие темы', z: 'Другие задания', v: 'Другие вопросы' };
 function drawFolder() {
   const k = fk, F = FOLD[k], N = NOTES[0][k], L = Object.keys(N).map(Number).sort((a, b) => F.neu ? b - a : a - b), ed = editor();
@@ -278,8 +278,9 @@ function drawFolder() {
   $('#list').innerHTML = kh + (L.map((a, i) => { const ct = cat(N[a].c, 1); num++; if (gr && last !== dcat) return ct; const o = unf.has(k + a), h = has(0, a, k), dn = k === 'z' && !ed && DONE.has(a); return `${ct}<div class="le" data-a="${a}"><button class="hd2" aria-expanded="${o}"><span class="num ${dn ? 'full' : ''}">${dn ? '✓' : F.neu ? L.length - i : gr ? num : i + 1}</span><b>${esc(N[a].h)}</b><span class="ar2">${o ? '−' : '+'}</span></button>
     ${o ? `<div class="bd">${N[a].r ? `<p class="ar dua" lang="ar">${esc(N[a].r)}</p>` : ''}${N[a].x ? `${'jf'.includes(k) ? less(N[a].x) : `<p class="tx">${esc(N[a].x)}</p>`}` : ''}${h ? '<button class="btn ls">Слушать</button>' : ''}${k === 'z' && !ed ? `<button class="btn ${dn ? '' : 'line'} done" aria-pressed="${dn}">${dn ? 'Сделано ✓' : 'Отметить: сделано'}</button>` : ''}${ed ? `<div class="ed two"><button class="btn line wr">Изменить</button><button class="btn line set">${h ? 'Изменить голос' : 'Голос'}</button></div>` : ''}</div>` : ''}</div>`; }).join('')
     || (dr.length ? '' : `<p class="soon">${ed ? `Здесь пока пусто. Нажмите «${F.add}».` : F.no}</p>`))
-    + (dr.length ? `<h3 class="drh">${k === 'v' ? (ed ? 'Ждут вашего ответа' : 'Вопросы к оджа') : 'Черновики'}</h3><p class="hint">${k === 'v' ? (ed ? 'Нажмите вопрос и напишите ответ. Ученики увидят его после сохранения. Голос можно добавить потом.' : 'Ответ учительницы появится здесь, текстом или голосом.') : 'Ученики их не видят. Проверьте и сохраните.'}</p>${dr.length > 2 && k !== 'v' ? `<button class="btn line" id="alld">Открыть все ученикам: ${dr.length}</button>` : ''}${dr.map(([x, i], j) => `${j ? '' : (last = '', '')}${cat(x.c)}${ed ? `<button class="drb" data-dr="${i}"><b>${esc(x.h)}</b><span>${k === 'v' ? 'Ответить' : 'Проверить'}</span></button>` : `<div class="drb wq"><b>${esc(x.h)}</b><span>Скоро ответ</span></div>`}`).join('')}` : '');
+    + (dr.length ? `<h3 class="drh">${k === 'v' ? (ed ? 'Ответы на проверку' : 'Вопросы к оджа') : 'Черновики'}</h3><p class="hint">${k === 'v' ? (ed ? 'Нажмите вопрос, прочитайте ответ, поправьте и сохраните. Ученики увидят его после сохранения. Голос можно добавить потом.' : 'Ответ учительницы появится здесь, текстом или голосом.') : 'Ученики их не видят. Проверьте и сохраните.'}</p>${dr.length > 2 && dr.every(([x]) => x.x) ? `<button class="btn line" id="alld">Открыть все ученикам: ${dr.length}</button>` : ''}${dr.map(([x, i], j) => `${j ? '' : (last = '', '')}${cat(x.c)}${ed ? `<button class="drb" data-dr="${i}"><b>${esc(x.h)}</b><span>${k === 'v' && !x.x ? 'Ответить' : 'Проверить'}</span></button>` : `<div class="drb wq"><b>${esc(x.h)}</b><span>Скоро ответ</span></div>`}`).join('')}` : '');
   if (k === 'j' && L.length) $('#list').insertAdjacentHTML('beforeend', '<p class="src">Уроки сверены с книгой «‘Ильм таджвид. Шарх таджвид Карабаши», Казань, Хузур, 2021. Рисунок органов речи: учительница.</p>');
+  if (window.DEMO && !ed && 'jfdv'.includes(k)) $('#list').insertAdjacentHTML('afterbegin', `<p class="hint dm">${k === 'v' ? 'Ответы даны по ханафитскому мазхабу. ' : ''}Пробная версия: учительница эти тексты ещё не проверила.</p>`);
   if ('jf'.includes(k)) paint($('#list'));
 }
 // Урок таджвида: подзаголовки, пункты, примеры почерком Мусхафа и вопросы с ответом.
