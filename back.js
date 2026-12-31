@@ -62,7 +62,7 @@ window.BACK = (() => {
   const path = k => `data/audio/${voice}${k}_${A()[k][0]}.bin`;
   async function view() {
     const v = { ready: !!site.box, title: site.title || '', src: site.src || '', role };
-    if (role) { v.audio = {}; for (const k in A()) v.audio[k] = A()[k]; }
+    if (role) { v.g = voice; v.audio = {}; for (const k in A()) v.audio[k] = A()[k]; }
     if (role) { v.notes = { ...site.n }; v.kinds = { ...site.k }; }
     if (role === 'editor') { v.voice = voice; v.code = td.decode(await open(keys.w, un64(site.code))); v.codeM = site.codeM ? td.decode(await open(keys.w, un64(site.codeM))) : ''; }
     return v;

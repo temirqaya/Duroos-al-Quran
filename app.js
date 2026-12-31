@@ -20,7 +20,11 @@ function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('o
 const editor = () => S.role === 'editor';
 // Аузу хранится как 1-0 и звучит перед каждой сурой. Бисмиллях без своей записи берётся из Фатихи, 1-1.
 const akey = (s, a, k = '') => k || a > 0 ? `${s}-${a}${k}` : a < 0 ? '1-0' : s === 1 || s === 9 ? '' : S.audio[`${s}-0`] ? `${s}-0` : '1-1';
-const has = (s, a, k = '') => !!S.audio[akey(s, a, k)]; // k: '' чтение, t тафсир, p перевод, j z d v папки
+// Мужской голос для чтения: Мишари Рашид, аят за аятом, по ссылке. Включать (on: true) только с разрешения Alafasy Berhad.
+// Своя запись мужчины, если она поставлена на аят, всегда важнее.
+const QARI = { on: false, name: 'Мишари Рашид аль-Афаси', site: 'https://www.alafasy.co', base: 'https://everyayah.com/data/Alafasy_64kbps/' };
+const qari = q => { const m = QARI.on && S.g === 'm' && !S.audio[q] && /^(\d+)-([1-9]\d*)$/.exec(q); return m ? `${QARI.base}${m[1].padStart(3, 0)}${m[2].padStart(3, 0)}.mp3` : ''; };
+const has = (s, a, k = '') => { const q = akey(s, a, k); return !!S.audio[q] || !!qari(q); }; // k: '' чтение, t тафсир, p перевод, j z d v папки
 const hasBism = s => s !== 1 && s !== 9;
 const kinds = (s, k) => ((S.kinds || {})[s] || '').includes(k) || Object.keys(S.audio).some(x => x.startsWith(s + '-') && x.endsWith(k));
 function voiced(s) { let n = 0; for (let a = 1; a <= IDX[s - 1][2]; a++) if (has(s, a)) n++; return n; }
@@ -129,7 +133,7 @@ function submit(f, fn) {
 /* ---------- список сур ---------- */
 function home() {
   document.title = S.title;
-  const all = Object.keys(S.audio).filter(k => /-[1-9]\d*$/.test(k)).length, ed = editor();
+  const all = QARI.on && S.g === 'm' ? 6236 : Object.keys(S.audio).filter(k => /-[1-9]\d*$/.test(k)).length, ed = editor();
   // Свежие аяты: последние записи, собранные по сурам.
   const fresh = [], seen = {};
   Object.entries(S.audio).filter(([k]) => /-[1-9]\d*$/.test(k)).sort((a, b) => b[1][0] - a[1][0]).slice(0, 40).forEach(([k]) => {
@@ -147,7 +151,7 @@ function home() {
     ${tab === 'read' ? `<button class="bookc" id="obook"><svg viewBox="0 0 60 46" aria-hidden="true"><path d="M30 8C22 2 11 2 3 5v33c8-3 19-3 27 3 8-6 19-6 27-3V5C49 2 38 2 30 8z" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5"/><path d="M30 8v33" stroke="#816c4c" stroke-width="2"/><path d="M36 13c5-2 10-2 15-1M36 20c5-2 10-2 15-1M36 27c5-2 10-2 15-1M9 12c5-1 10-1 15 1M9 19c5-1 10-1 15 1M9 26c5-1 10-1 15 1" stroke="#b59c6c" stroke-width="2" fill="none"/></svg><span><b>Коран книгой</b><small>${+mem.get('page', 0) ? `Продолжить: ${pageName(+mem.get('page', 0))}` : 'Весь Коран и перевод'}</small></span></button>` : ''}
     <h2>${tab === 't' ? 'Тафсир всех сур' : tab === 'p' ? 'Перевод всех сур' : tab === 'ez' ? 'Заучивание сур' : 'Суры'}</h2><input id="find" type="search" placeholder="Название или номер" aria-label="Найти суру" value="${esc(find)}">
     ${ed && tab === 'read' ? `<div class="chips">${[['all', 'Все'], ['part', 'Начатые'], ['full', 'Готовые']].map(([k, n]) => `<button data-f="${k}" aria-pressed="${filter === k}">${n}</button>`).join('')}</div>` : ''}
-    <ul class="suras"></ul><p class="src">${S.src ? esc(S.src) + '<br>' : ''}${MSRC}<br>${TSRC}<br>Почерк Мусхафа: Süleyman Feyzullahoğlu</p></main>`;
+    <ul class="suras"></ul><p class="src">${S.src ? esc(S.src) + '<br>' : ''}${MSRC}<br>${TSRC}${QARI.on && S.g === 'm' ? `<br>Чтение: ${QARI.name}, <a href="${QARI.site}" target="_blank" rel="noopener">alafasy.co</a>` : ''}<br>Почерк Мусхафа: Süleyman Feyzullahoğlu</p></main>`;
   const nt = tab === 't' || tab === 'p', okT = () => true;
   const sub = (s, x, n) => nt ? ayat(x[2]) : tab === 'ez' ? `выучено ${x[2] && [...EZ].filter(k => k.startsWith(s + '-')).length} из ${ed ? x[2] : n}` : '';
   const list = () => {
@@ -382,7 +386,7 @@ function drawRead() {
   const row = (a, x) => {
     const h = has(s, a), on = P.s === s && P.a === a && !P.k;
     return `<div class="a ${h ? 'has' : ''} ${a > 0 ? '' : 'b'} ${on ? 'on' : ''}" data-a="${a}">${a > 0 ? (h ? `<button class="num" aria-label="Слушать аят ${a}">${a}</button>` : `<span class="num">${a}</span>`) : ''}
-      <div class="t ar" lang="ar">${ayah(s, a)}</div>${ed ? `<div class="ed"><span>${h ? (a < 0 || (!a && akey(s, a) === '1-1') ? 'Звук общий' : `Звук есть${S.audio[akey(s, a)][1] ? ', ' + time(S.audio[akey(s, a)][1]) : ''}`) : a < 0 ? 'Запишите один раз' : a ? 'Без звука' : 'Возьмётся из Фатихи'}</span><button class="btn line set">${h ? 'Изменить' : 'Поставить звук'}</button></div>` : ''}</div>`;
+      <div class="t ar" lang="ar">${ayah(s, a)}</div>${ed ? `<div class="ed"><span>${h ? (a < 0 || (!a && akey(s, a) === '1-1') ? 'Звук общий' : qari(akey(s, a)) ? 'Мишари Рашид' : `Звук есть${S.audio[akey(s, a)][1] ? ', ' + time(S.audio[akey(s, a)][1]) : ''}`) : a < 0 ? 'Запишите один раз' : a ? 'Без звука' : 'Возьмётся из Фатихи'}</span><button class="btn line set">${h ? 'Изменить' : 'Поставить звук'}</button></div>` : ''}</div>`;
   };
   let h = row(-1) + (hasBism(s) ? row(0, BISM) : ''), g = 0;
   const gap = to => { if (!g) return; h += `<p class="gap">${g === to ? `Аят ${g} скоро появится` : `Аяты ${g}–${to} скоро появятся`}</p>`; g = 0; };
@@ -531,11 +535,12 @@ function drawPage(c) {
 }
 
 /* ---------- плеер ---------- */
-const au = new Audio(); au.preload = 'auto';
+const au = new Audio(), pre = new Audio(); au.preload = pre.preload = 'auto';
+au.onerror = () => { if (au.src.startsWith(QARI.base)) { toast('Чтение не загрузилось. Проверьте интернет.'); drawBar(); } };
 const P = { s: 0, a: -9, k: '', left: 0, rep: +mem.get('rep', 1), speed: +mem.get('speed', 1) };
 const REPS = [1, 3, 5, 10, 0], SPEEDS = [1, .85, .7];
 function play(s, a, toggle, k = '') {
-  if (toggle && P.s === s && P.a === a && P.k === k && au.src.startsWith('blob:')) return au.paused ? au.play().catch(noPlay) : au.pause();
+  if (toggle && P.s === s && P.a === a && P.k === k && au.src && !au.src.endsWith('silent.mp3')) return au.paused ? au.play().catch(noPlay) : au.pause();
   P.s = s; P.a = a; P.k = k; P.left = k ? 1 : P.rep;
   start(akey(s, a, k), s, a, k);
   if (a > 0 && !k) mem.set('last', `${s}-${a}`);
@@ -545,7 +550,7 @@ function play(s, a, toggle, k = '') {
 // поэтому в момент нажатия плеер «открывается» тишиной, а потом получает настоящий звук.
 let turn = 0, opened = false;
 async function start(k, s, a, kd) {
-  const my = ++turn, got = BACK.ready(k), run = u => { au.src = u; au.defaultPlaybackRate = au.playbackRate = P.speed; au.play().then(() => { opened = true; }, noPlay); };
+  const my = ++turn, got = qari(k) || BACK.ready(k), run = u => { au.src = u; au.defaultPlaybackRate = au.playbackRate = P.speed; au.play().then(() => { opened = true; }, noPlay); };
   if (got) run(got);
   else {
     if (!opened) { au.src = 'silent.mp3'; au.play().then(() => { opened = true; }, () => {}); } else au.pause();
@@ -554,7 +559,7 @@ async function start(k, s, a, kd) {
   }
   // Следующий аят готовится заранее, чтобы не было паузы.
   if (kd) return;
-  for (let n = a + 1; n <= IDX[s - 1][2]; n++) if (has(s, n)) { BACK.url(akey(s, n)).catch(() => {}); break; }
+  for (let n = a + 1; n <= IDX[s - 1][2]; n++) if (has(s, n)) { const q = qari(akey(s, n)); if (q) { pre.src = q; } else BACK.url(akey(s, n)).catch(() => {}); break; }
 }
 function noPlay(e) { if (e && e.name === 'AbortError') return; toast('Звук не запустился. Нажмите ещё раз или проверьте интернет.'); drawBar(); }
 function stop() { turn++; au.pause(); au.removeAttribute('src'); P.s = 0; P.a = -9; bar.hidden = true; document.body.classList.remove('pl'); }
