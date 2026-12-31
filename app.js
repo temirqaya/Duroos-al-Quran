@@ -23,28 +23,37 @@ const hasBism = s => s !== 1 && s !== 9;
 function voiced(s) { let n = 0; for (let a = 1; a <= IDX[s - 1][2]; a++) if (has(s, a)) n++; return n; }
 
 /* ---------- вход и первая настройка ---------- */
-const ROSE = (() => {
-  let p = '';
-  for (let r = 0; r < 4; r++) for (let i = 0; i < 12; i++) p += `<circle cx="100" cy="${100 - 14 - r * 11}" r="${14 + r * 11}" transform="rotate(${i * 30 + r * 15} 100 100)"/>`;
-  return `<svg class="rose" viewBox="0 0 200 200" fill="none" stroke="#fff" stroke-width=".6" aria-hidden="true">${p}</svg>`;
-})();
+// Заставка в духе рукописного Мусхафа: синий фон, вьющийся стебель, цветы, золотой картуш.
+function orn(inner) {
+  const fl = (x, y, r, c, k = '#f4dfae') => Array.from({ length: 6 }, (_, i) => `<circle cx="${x}" cy="${y - r}" r="${r * .62}" transform="rotate(${i * 60} ${x} ${y})" fill="${c}"/>`).join('') + `<circle cx="${x}" cy="${y}" r="${r * .6}" fill="${k}"/>`;
+  const leaf = (x, y, a, c) => `<path d="M0 0C3-7 10-8 15-3 11 3 4 4 0 0z" transform="translate(${x} ${y}) rotate(${a})" fill="${c}"/>`;
+  let arc = ''; for (let x = 0; x < 18; x++) arc += `<circle cx="${10 + x * 20}" cy="0" r="8"/><circle cx="${10 + x * 20}" cy="104" r="8"/>`;
+  const side = `<path d="M8 86C30 92 44 74 34 60S8 48 18 32 48 14 58 26M34 60C48 62 58 74 50 88M18 32C10 26 8 18 14 12" fill="none" stroke="#c9a766" stroke-width="1.6"/>
+    ${leaf(28, 88, -30, '#3cb3bd')}${leaf(40, 66, 20, '#3cb3bd')}${leaf(12, 46, 200, '#3cb3bd')}${leaf(40, 20, -40, '#3cb3bd')}${leaf(52, 78, 60, '#c0283f')}${leaf(20, 30, 10, '#c0283f')}
+    ${fl(34, 46, 6, '#e8607a')}${fl(16, 72, 4.5, '#f0a7b2', '#c0283f')}${fl(54, 38, 4.5, '#f0a7b2', '#c0283f')}${fl(16, 18, 4, '#e8607a')}${fl(50, 88, 4, '#e8607a')}`;
+  return `<div class="orn"><svg viewBox="0 0 360 104" aria-hidden="true"><rect width="360" height="104" fill="#1d4577"/><g fill="#c0283f">${arc}</g>${side}<g transform="translate(360 0) scale(-1 1)">${side}</g>
+    <path d="M92 18H268C270 27 279 31 288 31 287 43 293 49 302 52 293 55 287 61 288 73 279 73 270 77 268 86H92C90 77 81 73 72 73 73 61 67 55 58 52 67 49 73 43 72 31 81 31 90 27 92 18z" fill="#6b5738" stroke="#f0d79c" stroke-width="1.8"/><rect x="1.5" y="1.5" width="357" height="101" fill="none" stroke="#816c4c" stroke-width="3"/></svg><div>${inner}</div></div>`;
+}
+const SUB = 'Чтение Корана', TITLE = '<span class="ar big" lang="ar">تِلَاوَةُ الْقُرْآنِ</span>';
+// Имя Аллаха красным, как в печатном Мусхафе.
+const lafz = t => t.split(' ').map(w => /^[وفبتلٱاأءآ]*لله(م)?$/.test(w.replace(/[^ء-غف-يٱ]/g, '')) ? `<span class="lf">${w}</span>` : w).join(' ');
 const BISM = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
 function gate() {
   stop();
-  app.innerHTML = `<div class="gate">${ROSE}<form><p class="ar" lang="ar">${BISM}</p><h1>${esc(S.title)}</h1>
+  app.innerHTML = `<div class="gate"><div class="page">${orn(TITLE)}<form><h1>${esc(S.title)}</h1><p class="under">${SUB}</p>
     <label for="code">Введите ваш код</label><input id="code" name="code" autocomplete="current-password" autocapitalize="none" spellcheck="false" maxlength="40" required>
-    <button class="btn">Войти</button><p class="err" role="alert"></p>${BACK.known() ? '' : '<button type="button" class="t2" id="dev">Я учитель</button>'}</form></div>`;
+    <button class="btn">Войти</button><p class="err" role="alert"></p>${BACK.known() ? '' : '<button type="button" class="t2" id="dev">Я учитель</button>'}${BACK.note || ''}</form></div></div>`;
   submit($('form'), async f => { S = await api('login', { code: f.code.value.trim() }); route(); });
   const d = $('#dev'); if (d) d.onclick = () => keyForm(false);
 }
 // Первая настройка сайта или подключение ещё одного телефона учителя.
 function keyForm(isNew) {
-  app.innerHTML = `<div class="gate setup">${ROSE}<form><h1>${isNew ? 'Первая настройка' : 'Телефон учителя'}</h1><p>${isNew ? 'Это окно откроется один раз. Запишите оба кода.' : 'Подключите телефон один раз, дальше только пин-код.'}</p>
-    ${isNew ? '<label for="st">Название сайта</label><input id="st" name="title" maxlength="60" value="Коран по аятам" required>' : ''}
+  app.innerHTML = `<div class="gate setup"><div class="page"><form><h1>${isNew ? 'Первая настройка' : 'Телефон учителя'}</h1><p>${isNew ? 'Это окно откроется один раз. Запишите оба кода.' : 'Подключите телефон один раз, дальше только пин-код.'}</p>
+    ${isNew ? '<label for="st">Название сайта</label><input id="st" name="title" maxlength="60" value="Тиляват Куран" required>' : ''}
     <label for="sc">Код учеников<small>${isNew ? 'От 8 знаков, лучше слово и цифры.' : 'Тот, по которому входят ученики.'}</small></label><input id="sc" name="code" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" required>
     <label for="sp">Ваш пин-код<small>Придумайте, от 6 цифр.</small></label><input id="sp" name="pin" inputmode="numeric" maxlength="12" autocomplete="off" required>
     <label for="sk">Ключ GitHub<small>Длинная строка, начинается с github_pat_</small></label><input id="sk" name="token" type="password" autocomplete="off" required>
-    <button class="btn">Готово</button><p class="err" role="alert"></p>${isNew ? '' : '<button type="button" class="t2" id="bk">Назад</button>'}</form></div>`;
+    <button class="btn">Готово</button><p class="err" role="alert"></p>${isNew ? '' : '<button type="button" class="t2" id="bk">Назад</button>'}${BACK.note || ''}</form></div></div>`;
   submit($('form'), async f => { S = await api(isNew ? 'setup' : 'device', { title: f.title ? f.title.value : '', pin: f.pin.value.trim(), code: f.code.value.trim(), token: f.token.value }); route(); });
   const b = $('#bk'); if (b) b.onclick = gate;
 }
@@ -71,7 +80,7 @@ function home() {
     seen[s].a.push(a);
   });
   const last = mem.get('last', '').split('-').map(Number);
-  app.innerHTML = `<header class="top"><div class="in"><div class="row"><h1>${esc(S.title)}</h1><button class="link" id="menu">${ed ? 'Настройки' : 'Выйти'}</button></div>
+  app.innerHTML = `<div class="crown">${orn(TITLE)}</div><header class="top"><div class="in"><div class="row"><h1>${esc(S.title)}</h1><button class="link" id="menu">${ed ? 'Настройки' : 'Выйти'}</button></div>
     <p class="sum">${ed ? `Озвучено ${all} из 6236 аятов` : all ? `Можно слушать: ${ayat(all)}` : ''}</p>
     ${ed ? `<div class="meter"><i style="width:${all ? Math.max(1, all / 62.36) : 0}%"></i></div>` : ''}</div></header>
   <main>${last[1] && has(last[0], last[1]) ? `<h2>Продолжить</h2><div class="fresh"><button data-s="${last[0]}" data-a="${last[1]}"><b>${IDX[last[0] - 1][0]}</b><span>аят ${last[1]}</span></button></div>` : ''}
@@ -111,7 +120,7 @@ async function sura(s) {
   document.title = `${IDX[s - 1][0]} · ${S.title}`;
   app.innerHTML = `<div class="sura"><header class="top"><div class="in row"><button class="ic" id="back" aria-label="К списку сур">${IC.back}</button><div><h1>${IDX[s - 1][0]}</h1><p class="sum" id="cnt"></p></div><span class="ic"></span></div></header>
     <main><div class="tools">${editor() ? '<button class="btn" id="many">Загрузить файлы</button>' : '<p class="hint">Нажмите на аят</p>'}<div class="size"><button id="less" aria-label="Мельче текст">А−</button><button id="more" aria-label="Крупнее текст">А+</button></div></div>
-    <div id="list"></div><div class="nav"></div></main></div>`;
+    <div class="page">${orn(`<span class="ar big" lang="ar">سُورَةُ ${IDX[s - 1][1]}</span>`)}<div id="list"></div></div><div class="nav"></div></main></div>`;
   drawList();
   $('#back').onclick = () => { location.hash = ''; };
   const size = d => { const v = Math.max(24, Math.min(56, parseInt(getComputedStyle(document.documentElement).getPropertyValue('--ar')) + d)); document.documentElement.style.setProperty('--ar', v + 'px'); mem.set('size', v); };
@@ -131,7 +140,7 @@ function drawList() {
   const row = (a, x) => {
     const h = has(s, a), on = P.s === s && P.a === a;
     return `<div class="a ${h ? 'has' : ''} ${a ? '' : 'b'} ${on ? 'on' : ''}" data-a="${a}">${a ? (h ? `<button class="num" aria-label="Слушать аят ${a}">${a}</button>` : `<span class="num">${a}</span>`) : ''}
-      <div class="t ar" lang="ar">${x}</div>${ed ? `<div class="ed"><span>${h ? `Звук есть${S.audio[`${s}-${a}`][1] ? ', ' + time(S.audio[`${s}-${a}`][1]) : ''}` : 'Без звука'}</span><button class="btn line set">${h ? 'Изменить' : 'Поставить звук'}</button></div>` : ''}</div>`;
+      <div class="t ar" lang="ar">${lafz(x)}</div>${ed ? `<div class="ed"><span>${h ? `Звук есть${S.audio[`${s}-${a}`][1] ? ', ' + time(S.audio[`${s}-${a}`][1]) : ''}` : 'Без звука'}</span><button class="btn line set">${h ? 'Изменить' : 'Поставить звук'}</button></div>` : ''}</div>`;
   };
   let h = hasBism(s) ? row(0, BISM) : '', g = 0;
   const gap = to => { if (!g) return; h += `<p class="gap">${g === to ? `Аят ${g} скоро появится` : `Аяты ${g}–${to} скоро появятся`}</p>`; g = 0; };
@@ -262,7 +271,7 @@ const ACC = 'audio/*,video/mp4,.mp3,.m4a,.ogg,.oga,.opus,.wav,.aac';
 
 function one(s, a) {
   const k = `${s}-${a}`;
-  openSheet(`${headHtml(`${IDX[s - 1][0]}, ${a ? 'аят ' + a : 'Бисмиллях'}`)}<div class="t ar" lang="ar">${a ? text[s][a - 1] : BISM}</div><div id="w"></div><input type="file" id="file" accept="${ACC}" hidden>`);
+  openSheet(`${headHtml(`${IDX[s - 1][0]}, ${a ? 'аят ' + a : 'Бисмиллях'}`)}<div class="t ar" lang="ar">${lafz(a ? text[s][a - 1] : BISM)}</div><div id="w"></div><input type="file" id="file" accept="${ACC}" hidden>`);
   const w = $('#w');
   const start = msg => {
     w.innerHTML = `${msg ? `<p class="err">${esc(msg)}</p>` : ''}${has(s, a) ? `<audio controls id="old"></audio>` : ''}<div class="stack"><button class="btn" id="pick">${has(s, a) ? 'Заменить файлом' : 'Выбрать файл'}</button><button class="btn line" id="mic">Записать голос сейчас</button>${has(s, a) ? '<button class="btn lineRed" id="del">Удалить звук</button>' : ''}</div>`;
