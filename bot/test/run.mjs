@@ -12,6 +12,7 @@ const post = (u, s = sec) => fetch(W + '/tg', { method: 'POST', headers: { 'x-te
 const msg = (id, text) => post({ message: { chat: { id, type: 'private' }, from: { id, first_name: 'Имя' + id }, text } });
 const press = (id, data) => post({ callback_query: { id: 'q', from: { id }, data, message: { message_id: 5, chat: { id } } } });
 const pg = await (await fetch(W)).text(); ok('страница «Бот работает»', /Бот работает/.test(pg)); ok('подключился: ' + hook, /\/tg$/.test(hook));
+if (!hook) console.log('✗ отладка', JSON.stringify(OUT), pg.slice(-420));
 ok('чужой запрос отклонён', (await post({}, 'x')).status === 403);
 await msg(1, '/uchitel'); const T = OUT.map(o => o[1].text || '').join('\n'), l = g => new RegExp(`start=(${g}_\\w+)`).exec(T)[1]; ok('хозяйка и ссылки', !!l('w') && !!l('m'));
 await msg(9, '/uchitel'); ok('чужой не учитель', /только для учителя/.test(OUT.at(-1)[1].text));

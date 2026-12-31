@@ -11,7 +11,7 @@ export class Bot extends DurableObject {
   async minute() { await tick(); }
   async alarm() { await tasks.next(sendTask); }
   // Открыли страницу: подключаем бота к этому адресу (повторно ничего не меняет).
-  async connect(origin, secret) {
+  async link(origin, secret) {
     try {
       const url = origin + '/tg', i = await api.getWebhookInfo();
       if (i.url !== url || await kv.get('hook') !== secret) { await api.setWebhook({ url, secret_token: secret, allowed_updates: ['message', 'callback_query'], max_connections: 5 }); await kv.set('hook', secret); }
@@ -30,7 +30,7 @@ export default {
       await bot(env).update(await req.json()); return new Response('ok');
     }
     if (u.pathname !== '/') return new Response('', { status: 404 });
-    const r = await bot(env).connect(env.PUBLIC_URL || u.origin, secret);
+    const r = await bot(env).link(env.PUBLIC_URL || u.origin, secret);
     return r === 'ok' ? page('Бот работает ✅', 'Откройте его в Telegram: <a href="https://t.me/duroos_alquran_bot" style="color:#b3273f">@duroos_alquran_bot</a>', true)
       : r === 'key' ? page('Ключ не подошёл', 'Скопируйте ключ в BotFather ещё раз и замените секрет BOT_TOKEN.') : page('Telegram не ответил', 'Обновите страницу через минуту.');
   },
