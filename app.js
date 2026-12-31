@@ -20,9 +20,10 @@ function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('o
 const editor = () => S.role === 'editor';
 // Аузу хранится как 1-0 и звучит перед каждой сурой. Бисмиллях без своей записи берётся из Фатихи, 1-1.
 const akey = (s, a, k = '') => k || a > 0 ? `${s}-${a}${k}` : a < 0 ? '1-0' : s === 1 || s === 9 ? '' : S.audio[`${s}-0`] ? `${s}-0` : '1-1';
-// Мужской голос для чтения: Мишари Рашид, аят за аятом, по ссылке. Включать (on: true) только с разрешения Alafasy Berhad.
-// Своя запись мужчины, если она поставлена на аят, всегда важнее.
-const QARI = { on: false, name: 'Мишари Рашид аль-Афаси', site: 'https://www.alafasy.co', base: 'https://everyayah.com/data/Alafasy_64kbps/' };
+// Мужской голос для чтения берётся по ссылке, аят за аятом. Своя запись мужчины, если она поставлена на аят, важнее.
+// Сейчас читает Мухаммад Айюб: Комплекс короля Фахда в Медине открыл записи своих чтецов для сайтов.
+// Мишари Рашид: name 'Мишари Рашид аль-Афаси', short 'Мишари Рашид', site 'https://www.alafasy.co', папка Alafasy_64kbps. Ставить только с разрешения Alafasy Berhad.
+const QARI = { on: true, name: 'шейх Мухаммад Айюб, записи Комплекса короля Фахда', short: 'Мухаммад Айюб', site: 'https://qurancomplex.gov.sa', base: 'https://everyayah.com/data/Muhammad_Ayyoub_64kbps/' };
 const qari = q => { const m = QARI.on && S.g === 'm' && !S.audio[q] && /^(\d+)-([1-9]\d*)$/.exec(q); return m ? `${QARI.base}${m[1].padStart(3, 0)}${m[2].padStart(3, 0)}.mp3` : ''; };
 const has = (s, a, k = '') => { const q = akey(s, a, k); return !!S.audio[q] || !!qari(q); }; // k: '' чтение, t тафсир, p перевод, j z d v папки
 const hasBism = s => s !== 1 && s !== 9;
@@ -151,7 +152,7 @@ function home() {
     ${tab === 'read' ? `<button class="bookc" id="obook"><svg viewBox="0 0 60 46" aria-hidden="true"><path d="M30 8C22 2 11 2 3 5v33c8-3 19-3 27 3 8-6 19-6 27-3V5C49 2 38 2 30 8z" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5"/><path d="M30 8v33" stroke="#816c4c" stroke-width="2"/><path d="M36 13c5-2 10-2 15-1M36 20c5-2 10-2 15-1M36 27c5-2 10-2 15-1M9 12c5-1 10-1 15 1M9 19c5-1 10-1 15 1M9 26c5-1 10-1 15 1" stroke="#b59c6c" stroke-width="2" fill="none"/></svg><span><b>Коран книгой</b><small>${+mem.get('page', 0) ? `Продолжить: ${pageName(+mem.get('page', 0))}` : 'Весь Коран и перевод'}</small></span></button>` : ''}
     <h2>${tab === 't' ? 'Тафсир всех сур' : tab === 'p' ? 'Перевод всех сур' : tab === 'ez' ? 'Заучивание сур' : 'Суры'}</h2><input id="find" type="search" placeholder="Название или номер" aria-label="Найти суру" value="${esc(find)}">
     ${ed && tab === 'read' ? `<div class="chips">${[['all', 'Все'], ['part', 'Начатые'], ['full', 'Готовые']].map(([k, n]) => `<button data-f="${k}" aria-pressed="${filter === k}">${n}</button>`).join('')}</div>` : ''}
-    <ul class="suras"></ul><p class="src">${S.src ? esc(S.src) + '<br>' : ''}${MSRC}<br>${TSRC}${QARI.on && S.g === 'm' ? `<br>Чтение: ${QARI.name}, <a href="${QARI.site}" target="_blank" rel="noopener">alafasy.co</a>` : ''}<br>Почерк Мусхафа: Süleyman Feyzullahoğlu</p></main>`;
+    <ul class="suras"></ul><p class="src">${S.src ? esc(S.src) + '<br>' : ''}${MSRC}<br>${TSRC}${QARI.on && S.g === 'm' ? `<br>Чтение: ${QARI.name}, <a href="${QARI.site}" target="_blank" rel="noopener">${QARI.site.replace(/^https:..(www.)?/, '')}</a>` : ''}<br>Почерк Мусхафа: Süleyman Feyzullahoğlu</p></main>`;
   const nt = tab === 't' || tab === 'p', okT = () => true;
   const sub = (s, x, n) => nt ? ayat(x[2]) : tab === 'ez' ? `выучено ${x[2] && [...EZ].filter(k => k.startsWith(s + '-')).length} из ${ed ? x[2] : n}` : '';
   const list = () => {
@@ -199,6 +200,7 @@ async function sura(s) {
   $('.tools').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'asb') { fetch('quran/pages.json').then(r => r.json()).then(j => { PGS = j; location.hash = 'p-' + j.s[cur - 1]; }, () => toast('Не открылось. Проверьте интернет.')); return; }
+    if (b.id === 'hear') { if (rev) return reveal(true); for (let a = -1; a <= text[s].length; a++) if (has(s, a)) { rev = { s, a }; return play(s, a); } return; }
     if (b.id === 'less') size(-4); if (b.id === 'more') size(4); if (b.id === 'many') many(s);
     if (b.id === 'hide') { const all = [...document.querySelectorAll('#list .a[data-a]')].map(x => +x.dataset.a); open = open.size ? new Set : new Set(all); refresh(s); }
   };
@@ -381,12 +383,12 @@ function drawEz() {
 }
 function drawRead() {
   const s = cur, ed = editor(), t = text[s], n = voiced(s);
-  $('.tools').innerHTML = `${ed ? '<button class="btn" id="many">Загрузить файлы</button>' : '<button class="btn line" id="asb">Открыть книгой</button>'}${SIZE}`;
-  $('#cnt').textContent = n === t.length ? ayat(n) : `озвучено ${n} из ${t.length}`;
+  $('.tools').innerHTML = `${ed ? '<button class="btn" id="many">Загрузить файлы</button>' : `${n ? '<button class="btn" id="hear">Слушать</button>' : ''}<button class="btn line" id="asb">Книгой</button>`}${SIZE}`;
+  $('#cnt').textContent = n === t.length ? ayat(n) + (qari(`${s}-1`) ? ` · ${QARI.short}` : '') : `озвучено ${n} из ${t.length}`;
   const row = (a, x) => {
     const h = has(s, a), on = P.s === s && P.a === a && !P.k;
     return `<div class="a ${h ? 'has' : ''} ${a > 0 ? '' : 'b'} ${on ? 'on' : ''}" data-a="${a}">${a > 0 ? (h ? `<button class="num" aria-label="Слушать аят ${a}">${a}</button>` : `<span class="num">${a}</span>`) : ''}
-      <div class="t ar" lang="ar">${ayah(s, a)}</div>${ed ? `<div class="ed"><span>${h ? (a < 0 || (!a && akey(s, a) === '1-1') ? 'Звук общий' : qari(akey(s, a)) ? 'Мишари Рашид' : `Звук есть${S.audio[akey(s, a)][1] ? ', ' + time(S.audio[akey(s, a)][1]) : ''}`) : a < 0 ? 'Запишите один раз' : a ? 'Без звука' : 'Возьмётся из Фатихи'}</span><button class="btn line set">${h ? 'Изменить' : 'Поставить звук'}</button></div>` : ''}</div>`;
+      <div class="t ar" lang="ar">${ayah(s, a)}</div>${ed ? `<div class="ed"><span>${h ? (a < 0 || (!a && akey(s, a) === '1-1') ? 'Звук общий' : qari(akey(s, a)) ? QARI.short : `Звук есть${S.audio[akey(s, a)][1] ? ', ' + time(S.audio[akey(s, a)][1]) : ''}`) : a < 0 ? 'Запишите один раз' : a ? 'Без звука' : 'Возьмётся из Фатихи'}</span><button class="btn line set">${h ? 'Изменить' : 'Поставить звук'}</button></div>` : ''}</div>`;
   };
   let h = row(-1) + (hasBism(s) ? row(0, BISM) : ''), g = 0;
   const gap = to => { if (!g) return; h += `<p class="gap">${g === to ? `Аят ${g} скоро появится` : `Аяты ${g}–${to} скоро появятся`}</p>`; g = 0; };
@@ -398,6 +400,7 @@ function drawRead() {
   gap(t.length);
   $('#list').innerHTML = h;
   paint($('#list'));
+  if (rev) reveal();
 }
 function drawNav() {
   const s = cur, ed = editor(), ok = i => i >= 1 && i <= 114 && (ed || (tab === 't' ? true : tab === 'p' ? true : voiced(i)));
@@ -536,7 +539,12 @@ function drawPage(c) {
 
 /* ---------- плеер ---------- */
 const au = new Audio(), pre = new Audio(); au.preload = pre.preload = 'auto';
-au.onerror = () => { if (au.src.startsWith(QARI.base)) { toast('Чтение не загрузилось. Проверьте интернет.'); drawBar(); } };
+let dm = false;
+au.onerror = () => {
+  if (!au.src.startsWith(QARI.base)) return;
+  if (window.DEMO) { if (!dm) { dm = true; toast(`Здесь вместо голоса тишина. На сайте прочитает ${QARI.short}`); } au.src = 'tishina.mp3'; au.play().catch(() => {}); return; }
+  toast('Чтение не загрузилось. Проверьте интернет.'); stop(); mark();
+};
 const P = { s: 0, a: -9, k: '', left: 0, rep: +mem.get('rep', 1), speed: +mem.get('speed', 1) };
 const REPS = [1, 3, 5, 10, 0], SPEEDS = [1, .85, .7];
 function play(s, a, toggle, k = '') {
@@ -561,9 +569,22 @@ async function start(k, s, a, kd) {
   if (kd) return;
   for (let n = a + 1; n <= IDX[s - 1][2]; n++) if (has(s, n)) { const q = qari(akey(s, n)); if (q) { pre.src = q; } else BACK.url(akey(s, n)).catch(() => {}); break; }
 }
-function noPlay(e) { if (e && e.name === 'AbortError') return; toast('Звук не запустился. Нажмите ещё раз или проверьте интернет.'); drawBar(); }
-function stop() { turn++; au.pause(); au.removeAttribute('src'); P.s = 0; P.a = -9; bar.hidden = true; document.body.classList.remove('pl'); }
+function noPlay(e) { if (e && e.name === 'AbortError' || au.src.startsWith(QARI.base) && au.error || !P.s) return; toast('Звук не запустился. Нажмите ещё раз или проверьте интернет.'); drawBar(); }
+function stop() { turn++; au.pause(); au.removeAttribute('src'); P.s = 0; P.a = -9; bar.hidden = true; document.body.classList.remove('pl'); reveal(true); rev = null; }
+// Постепенное чтение: после кнопки «Слушать» каждый аят появляется, когда до него дошёл голос.
+let rev = null;
+function reveal(end) {
+  const l = $('#list'), b = $('#hear'); if (!l || tab !== 'read' || !rev) return;
+  if (end || rev.s !== cur) rev = null; else rev.a = Math.max(rev.a, P.s === cur ? P.a : -9);
+  l.classList.toggle('rv', !!rev);
+  l.querySelectorAll('.a[data-a]').forEach(x => {
+    const h = !!rev && +x.dataset.a > rev.a, was = x.classList.contains('hid'); x.classList.toggle('hid', h);
+    if (was && !h) { x.classList.toggle('new', !!rev); paint(x); }
+  });
+  if (b) b.textContent = rev ? 'Открыть всё' : 'Слушать';
+}
 function mark(scroll) {
+  if (P.s) reveal();
   document.querySelectorAll('.a.on').forEach(x => x.classList.remove('on'));
   if ($('#leafs')) { // в книге страница перелистывается вслед за чтением
     bkSel = `${P.s}-${P.a}`; const n = PGS.p.findIndex(p => p.some(l => l[0] === 'w' && l[1].some(g => g[0] === P.s && g[1] === P.a && !g[2])));
@@ -593,7 +614,7 @@ au.onended = () => {
   if (au.src.endsWith('silent.mp3')) return;
   if (P.k) return drawBar(); // пояснение само дальше не идёт
   if (P.rep === 0 || --P.left > 0) { au.currentTime = 0; au.play().catch(noPlay); return; }
-  if (!step(1)) drawBar();
+  if (!step(1)) { reveal(true); drawBar(); }
 };
 
 /* ---------- подготовка звука ---------- */
