@@ -57,6 +57,7 @@ export async function sendTask(i) {
 }
 // Раз в минуту: что пора отправить. Если Telegram опоздал, отправим в течение получаса, но не дважды.
 export async function tick() {
+  await grow();
   const n = now();
   for await (const [key, b] of all('b:')) {
     if (!b.on || b.last === n.date || b.d !== null && b.d !== n.day) continue;
@@ -102,7 +103,16 @@ async function staff(chat, me, edit) {
   const A = await admins(), own = (A.find(a => a.id === me) || {}).own;
   return say(chat, `<b>Учителя</b>\n\nМогут писать рассылки:\n${A.map(a => `• ${esc(a.n)}${a.own ? ' (хозяйка бота)' : ''}`).join('\n')}`, [...(own ? [[btn('➕ Добавить учителя', 'invite')], ...A.filter(a => !a.own).map(a => [btn(`Убрать: ${a.n}`, `unst:${a.id}`)])] : []), back], edit);
 }
-async function seed() { let i = 0; for (const r of READY) await kv.set(`b:0${i++}`, { c: { k: 'card', h: r.h, x: r.x, img: r.img }, g: r.g, d: r.d, t: r.t, on: false, last: '' }); }
+async function seed(from = 0) {
+  for (let i = from; i < READY.length; i++) { const r = READY[i]; await kv.set(`b:0${i}`, { c: { k: 'card', h: r.h, x: r.x, img: r.img }, g: r.g, d: r.d, t: r.t, on: false, last: '' }); }
+  await kv.set('ready', 2);
+}
+// Бот уже запущен, а готовых напоминаний стало больше: добавляем утренние, пятничные переносим на 08:00.
+async function grow() {
+  if (await kv.get('ready') === 2 || !(await admins()).length) return;
+  for (const k of ['b:05', 'b:06']) { const b = await kv.get(k); if (b && b.t === '09:00') await kv.set(k, { ...b, t: '08:00' }); }
+  await seed(9);
+}
 
 /* ---------- ярлык на экран: видят все ---------- */
 const HOME = {
