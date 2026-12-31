@@ -1,0 +1,17 @@
+name: Проверка бота
+on:
+  push: { branches: [main], paths: ['bot/**', 'wrangler.jsonc', '.github/workflows/bot.yml'] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npx --yes wrangler deploy --dry-run
+      - run: |
+          npx --yes wrangler dev --port 8787 --var BOT_TOKEN:1:TEST --var TG_API:http://127.0.0.1:9099 > /tmp/w.log 2>&1 &
+          node bot/test/run.mjs || { tail -60 /tmp/w.log; exit 1; }

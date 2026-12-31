@@ -1,4 +1,4 @@
-import { api, kv, tasks, BotApiError } from 'sdk';
+import { api, kv, tasks, BotApiError } from './sdk.js';
 import { READY } from './texts.js';
 
 export const SITE = 'https://temirqaya.github.io/Duroos-al-Quran/';
