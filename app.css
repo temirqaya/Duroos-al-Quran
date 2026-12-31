@@ -244,3 +244,4 @@ textarea.ar{font-size:25px;line-height:1.9;text-align:right}
 .drb{box-sizing:border-box}.drb b{flex:1;min-width:0;text-wrap:balance}.drb span{flex:none}
 .tabs{grid-template-columns:repeat(3,1fr);gap:4px}.tabs button{font-size:17px}
 .less .big1{font-size:27px;line-height:1.95;direction:rtl;text-align:right;margin:6px 0 2px;text-wrap:balance}
+.less figure{margin:6px 0 16px}.less img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line)}.less figcaption{font-size:16px;color:#6b5433;margin-top:6px;text-align:center;text-wrap:balance}

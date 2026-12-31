@@ -274,11 +274,13 @@ function drawFolder() {
     ${o ? `<div class="bd">${N[a].r ? `<p class="ar dua" lang="ar">${esc(N[a].r)}</p>` : ''}${N[a].x ? `${'jf'.includes(k) ? less(N[a].x) : `<p class="tx">${esc(N[a].x)}</p>`}` : ''}${h ? '<button class="btn ls">Слушать</button>' : ''}${k === 'z' && !ed ? `<button class="btn ${dn ? '' : 'line'} done" aria-pressed="${dn}">${dn ? 'Сделано ✓' : 'Отметить: сделано'}</button>` : ''}${ed ? `<div class="ed two"><button class="btn line wr">Изменить</button><button class="btn line set">${h ? 'Изменить голос' : 'Голос'}</button></div>` : ''}</div>` : ''}</div>`; }).join('')
     || (dr.length ? '' : `<p class="soon">${ed ? `Здесь пока пусто. Нажмите «${F.add}».` : F.no}</p>`))
     + (dr.length ? `<h3 class="drh">${k === 'v' ? 'Ждут вашего ответа' : 'Черновики'}</h3><p class="hint">${k === 'v' ? 'Нажмите вопрос и напишите ответ. Ученики увидят его после сохранения. Голос можно добавить потом.' : 'Ученики их не видят. Проверьте и сохраните.'}</p>${dr.length > 2 && k !== 'v' ? `<button class="btn line" id="alld">Открыть все ученикам: ${dr.length}</button>` : ''}${dr.map(([x, i], j) => `${j ? '' : (last = '', '')}${cat(x.c)}<button class="drb" data-dr="${i}"><b>${esc(x.h)}</b><span>${k === 'v' ? 'Ответить' : 'Проверить'}</span></button>`).join('')}` : '');
+  if (k === 'j' && L.length) $('#list').insertAdjacentHTML('beforeend', '<p class="src">Уроки сверены с книгой «‘Ильм таджвид. Шарх таджвид Карабаши», Казань, Хузур, 2021. Рисунок органов речи: учительница.</p>');
   if ('jf'.includes(k)) paint($('#list'));
 }
 // Урок таджвида: подзаголовки, пункты, примеры почерком Мусхафа и вопросы с ответом.
 let TJ = null; const TK = [];
 async function lessHand() { if (TJ) return; try { const [t] = await Promise.all([fetch('quran/tj.json').then(r => r.json()), loadHand(1)]); TJ = t; HAND[900] = []; text[900] = []; Object.keys(t).forEach((k, i) => { TK[k] = i + 1; HAND[900][i] = t[k]; text[900][i] = k.slice(k.indexOf(' ') + 1); }); } catch { TJ = null; } }
+const PIC = {"m0": [1000, 1289], "m1": [1000, 947], "m2": [1000, 947], "m3": [1000, 868], "m4": [1000, 868], "m5": [1000, 1316], "m6": [1000, 1250], "m7": [1000, 842], "m8": [1000, 1066]}; // рисунки махраджей в папке img
 const mix = t => esc(t).replace(/[\u0600-\u06ff\u0750-\u077f\ufb50-\ufdff]+(?:[ ]+[\u0600-\u06ff]+)*/g, w => `<span class="la" lang="ar" dir="rtl">${w}</span>`);
 function less(x) {
   let o = '', ul = 0; const end = () => { if (ul) { o += '</ul>'; ul = 0; } };
@@ -287,7 +289,8 @@ function less(x) {
     const p = t.split('|').map(y => y.trim());
     if (t[0] === '-') { if (!ul) { o += '<ul>'; ul = 1; } o += `<li>${mix(t.slice(1).trim())}</li>`; continue; }
     end();
-    if (t[0] === '!') o += `<p class="ar big1" lang="ar">${esc(t.slice(1).trim())}</p>`;
+    if (t[0] === '&' && PIC[p[0].slice(1).trim()]) { const n = p[0].slice(1).trim(), [w, h] = PIC[n]; o += `<figure><img src="img/${n}.webp" width="${w}" height="${h}" loading="lazy" alt="${esc(p[1] || '')}"><figcaption>${mix(p[1] || '')}</figcaption></figure>`; }
+    else if (t[0] === '!') o += `<p class="ar big1" lang="ar">${esc(t.slice(1).trim())}</p>`;
     else if (t[0] === '#') o += `<h4>${mix(t.slice(1).trim())}</h4>`;
     else if (t[0] === '?' && p.length > 1) o += `<details><summary>${mix(p[0].slice(1).trim())}</summary><p>${mix(p.slice(1).join(' '))}</p></details>`;
     else if (p.length > 2 && /^\d+:\d+$/.test(p[1])) { const h = TJ && TK[`${p[1]} ${p[0]}`]; o += `<div class="ex"><div class="ar" lang="ar">${h ? ayah(900, h) : lafz(p[0])}</div><p>${mix(p.slice(2).join(' '))} <small>сура ${p[1].replace(':', ', аят ')}</small></p></div>`; }
@@ -297,7 +300,7 @@ function less(x) {
 }
 function lesson(a, d) {
   const k = fk, F = FOLD[k], N = NOTES[0][k], o = N[a] || d || { h: '', x: '' };
-  openSheet(`${headHtml(a ? 'Изменить ' + F.it : d ? (k === 'v' ? 'Ответ на вопрос' : 'Черновик: проверьте') : F.add)}<form><label for="nh">${F.h}</label><input id="nh" name="nh" maxlength="160" autocomplete="off" value="${esc(o.h)}" required>${F.r ? `<label for="nr">По-арабски</label><textarea id="nr" name="nr" class="ar" lang="ar" rows="4" maxlength="3000">${esc(o.r || '')}</textarea>` : ''}<label for="nt">${F.x}</label>${'jf'.includes(k) ? '<p class="hint">Строка с # это подзаголовок. С чёрточкой это пункт. Пример пишется так: арабское слово | сура:аят | пояснение. Арабский текст крупно: ! и текст. Вопрос для проверки: ? вопрос | ответ</p>' : ''}<textarea id="nt" name="nt" rows="7" maxlength="20000">${esc(o.x)}</textarea><p class="err" role="alert"></p><div class="stack"><button class="btn">Сохранить</button>${a ? '<button type="button" class="btn lineRed" id="del">Удалить</button>' : ''}</div></form>`);
+  openSheet(`${headHtml(a ? 'Изменить ' + F.it : d ? (k === 'v' ? 'Ответ на вопрос' : 'Черновик: проверьте') : F.add)}<form><label for="nh">${F.h}</label><input id="nh" name="nh" maxlength="160" autocomplete="off" value="${esc(o.h)}" required>${F.r ? `<label for="nr">По-арабски</label><textarea id="nr" name="nr" class="ar" lang="ar" rows="4" maxlength="3000">${esc(o.r || '')}</textarea>` : ''}<label for="nt">${F.x}</label>${'jf'.includes(k) ? '<p class="hint">Строка с # это подзаголовок. С чёрточкой это пункт. Пример пишется так: арабское слово | сура:аят | пояснение. Арабский текст крупно: ! и текст. Рисунок: & m5 | подпись (рисунки от m0 до m8). Вопрос для проверки: ? вопрос | ответ</p>' : ''}<textarea id="nt" name="nt" rows="7" maxlength="20000">${esc(o.x)}</textarea><p class="err" role="alert"></p><div class="stack"><button class="btn">Сохранить</button>${a ? '<button type="button" class="btn lineRed" id="del">Удалить</button>' : ''}</div></form>`);
   const go = async (id, v) => { busy = true; try { const r = await BACK.note(0, k, id, v); S.notes = r.notes; S.kinds = r.kinds; } finally { busy = false; } await notes(0); };
   submit($('#sheet form'), async f => {
     const h = f.nh.value.trim(); if (!h) throw Error('Заполните первую строку.');
