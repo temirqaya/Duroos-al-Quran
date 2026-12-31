@@ -1,0 +1,25 @@
+name: Бот
+on:
+  push: { branches: [main], paths: ['bot/tgcloud/**', 'bot/tgcloud.jsonc', '.github/workflows/bot.yml'] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  bot:
+    runs-on: ubuntu-latest
+    env: { TGCLOUD_TOKEN: '${{ secrets.TGCLOUD_TOKEN }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Есть ли ключ
+        run: test -n "$TGCLOUD_TOKEN" || { echo "::error::Нет ключа TGCLOUD_TOKEN в Settings, Secrets, Actions"; exit 1; }
+      - name: Собрать и отправить в Telegram
+        run: |
+          mkdir /tmp/b && cd /tmp/b && npm init -y >/dev/null && npm i @tgcloud/cli
+          timeout 60 npx tgcloud init </dev/null || echo "init не нужен"
+          mkdir -p tgcloud && rm -rf tgcloud/handlers tgcloud/lib tgcloud/tasks tgcloud/endpoints
+          cp -r "$GITHUB_WORKSPACE"/bot/tgcloud/* tgcloud/ && cp "$GITHUB_WORKSPACE"/bot/tgcloud.jsonc .
+          find . -path ./node_modules -prune -o -type f -print | head -40
+          npx tgcloud push --force </dev/null
+          npx tgcloud webhook sync </dev/null || true
+          npx tgcloud webhook </dev/null || true

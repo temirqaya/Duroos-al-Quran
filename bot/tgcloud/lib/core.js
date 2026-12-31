@@ -1,0 +1,198 @@
+import { api, kv, tasks, BotApiError } from 'sdk';
+import { READY } from './texts.js';
+
+export const SITE = 'https://temirqaya.github.io/Duroos-al-Quran/';
+const IMG = SITE + 'bot/img/', NAME = 'duroos_alquran_bot';
+const PICS = { koran: '📖 Читай Коран', urok: '🌸 Уроки Корана', znanie: '🤲 Прибавь мне знаний', legko: '🌿 Коран облегчён', isceleniye: '💛 Исцеление', juma: '🕌 Пятница', kahf: '🌙 Аль-Кахф' };
+const DAYS = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'], SHORT = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+const WHO = { w: 'сёстрам', m: 'братьям', all: 'всем' };
+const esc = t => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const rnd = () => { let s = ''; for (let i = 0; i < 4; i++) s += Math.random().toString(36).slice(2, 7); return s; };
+// Москва и Крым: всегда UTC+3
+export const now = (ms = Date.now()) => { const d = new Date(ms + 108e5); return { day: d.getUTCDay(), min: d.getUTCHours() * 60 + d.getUTCMinutes(), date: d.toISOString().slice(0, 10) }; };
+const mins = t => +t.slice(0, 2) * 60 + +t.slice(3);
+const openBtn = { text: '📖 Открыть уроки', web_app: { url: SITE } };
+
+export async function* all(prefix) {
+  let cursor; do { const r = await kv.entries({ prefix, limit: 100, ...(cursor ? { cursor } : {}) }); yield* r.entries; cursor = r.cursor; } while (cursor);
+}
+const admins = async () => (await kv.get('admins', { consistent: true })) || [];
+export const isAdmin = async id => (await admins()).some(a => a.id === id);
+
+/* ---------- оформление ---------- */
+// Первая строка жирная, строка «в кавычках» цитатой, источник курсивом.
+export function pretty(h, x) {
+  const L = String(x || '').split('\n').map(l => /^«.*»?$/.test(l.trim()) ? `<blockquote>${esc(l)}</blockquote>` : /^(Сура |Хадис)/.test(l.trim()) ? `<i>${esc(l)}</i>` : esc(l));
+  return `${h ? `<b>${esc(h)}</b>\n\n` : ''}${L.join('\n').replace(/<\/blockquote>\n/g, '</blockquote>')}`;
+}
+export async function sendContent(chat, c) {
+  const reply_markup = { inline_keyboard: [[openBtn]] }, base = { chat_id: chat, reply_markup };
+  if (c.k === 'card') {
+    const text = pretty(c.h, c.x);
+    if (c.img && (c.h + c.x).length < 950) return api.sendPhoto({ ...base, photo: `${IMG}${c.img}.jpg`, caption: text, parse_mode: 'HTML' });
+    return api.sendMessage({ ...base, text, parse_mode: 'HTML', link_preview_options: c.img ? { url: `${IMG}${c.img}.jpg`, prefer_large_media: true, show_above_text: true } : { is_disabled: true } });
+  }
+  const m = { voice: 'sendVoice', photo: 'sendPhoto', audio: 'sendAudio', video: 'sendVideo', document: 'sendDocument', video_note: 'sendVideoNote' }[c.k];
+  return api[m]({ ...base, [c.k]: c.f, ...(c.x ? { caption: c.x, caption_entities: c.e || [] } : {}) });
+}
+const title = c => c.k === 'card' ? (c.h || c.x).slice(0, 28) : { voice: 'Голосовое', photo: 'Фото', audio: 'Аудио', video: 'Видео', document: 'Файл', video_note: 'Кружок' }[c.k];
+const whenTxt = b => `${b.d === null ? 'каждый день' : DAYS[b.d].toLowerCase()} в ${b.t}`;
+
+/* ---------- отправка ---------- */
+export async function broadcast(c, g, by) { await tasks.enqueue('send', { c, g, by, ok: 0, bad: 0 }); }
+export async function sendTask(i) {
+  const r = await kv.entries({ prefix: 'u:', limit: 25, ...(i.cursor ? { cursor: i.cursor } : {}) });
+  let { ok, bad } = i;
+  for (let n = i.skip || 0; n < r.entries.length; n++) {
+    const [key, u] = r.entries[n]; if (i.g !== 'all' && u.g !== i.g) continue;
+    try { await sendContent(+key.slice(2), i.c); ok++; } catch (e) {
+      if (e instanceof BotApiError && e.code === 429) return tasks.enqueue('send', { ...i, ok, bad, skip: n }, { delay: ((e.parameters || {}).retry_after || 5) + 1 });
+      if (e instanceof BotApiError && e.code === 403) await kv.delete(key); // ученик остановил бота
+      bad++; console.error(String(e));
+    }
+  }
+  if (r.cursor) return tasks.enqueue('send', { ...i, ok, bad, skip: 0, cursor: r.cursor }, { delay: 1 });
+  if (i.by) await api.sendMessage({ chat_id: i.by, text: ok ? `✅ Отправлено: ${ok}${bad ? `\nНе дошло: ${bad}` : ''}` : 'Пока некому отправлять: ученики ещё не вошли в бота. Дайте им ссылку из меню «Ссылки для учеников».' });
+}
+// Раз в минуту: что пора отправить. Если Telegram опоздал, отправим в течение получаса, но не дважды.
+export async function tick() {
+  const n = now();
+  for await (const [key, b] of all('b:')) {
+    if (!b.on || b.last === n.date || b.d !== null && b.d !== n.day) continue;
+    const late = n.min - mins(b.t); if (late < 0 || late > 30) continue;
+    const f = await kv.get(key, { consistent: true }); if (!f || !f.on || f.last === n.date) continue;
+    await kv.set(key, { ...f, last: n.date }); await broadcast(f.c, f.g);
+  }
+}
+
+/* ---------- меню учителя ---------- */
+const say = (chat, text, rows, edit) => {
+  const p = { chat_id: chat, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...(rows ? { reply_markup: { inline_keyboard: rows } } : {}) };
+  return edit ? api.editMessageText({ ...p, message_id: edit }).catch(e => { if (!/not modified/.test(String(e.description))) return api.sendMessage(p); }) : api.sendMessage(p);
+};
+const btn = (text, callback_data) => ({ text, callback_data }), back = [btn('‹ Меню', 'menu')];
+const menu = (chat, edit) => say(chat, '<b>Меню учителя</b>\n\nНапишите рассылку, и она придёт каждому ученику лично.', [[btn('✍️ Новая рассылка', 'new')], [btn('🗓 Напоминания', 'list')], [btn('🔗 Ссылки для учеников', 'links')], [btn('👥 Ученики', 'users'), btn('👩‍🏫 Учителя', 'staff')], [openBtn]], edit);
+const state = { get: id => kv.get(`s:${id}`, { consistent: true }), set: (id, v) => kv.set(`s:${id}`, v, { ttl: 86400 }), del: id => kv.delete(`s:${id}`) };
+const askWho = (chat, id, edit) => say(chat, 'Кому отправить?', [[btn('🌸 Сёстрам', `g:${id}:w`), btn('🌿 Братьям', `g:${id}:m`)], [btn('Всем', `g:${id}:all`)], back], edit);
+const askDay = (chat, id, edit) => say(chat, 'Когда отправлять?', [...(id === 'n' ? [[btn('🚀 Сейчас', 'now')]] : []), [btn('Каждый день', `d:${id}:x`)], [1, 2, 3, 4].map(d => btn(SHORT[d], `d:${id}:${d}`)), [5, 6, 0].map(d => btn(SHORT[d], `d:${id}:${d}`)), back], edit);
+const askTime = (chat, id, edit) => say(chat, 'Во сколько? Время московское.\n\nНажмите или напишите своё, например <b>20:30</b>', [['06:00', '07:00', '08:00', '09:00'], ['12:00', '15:00', '18:00', '19:00'], ['20:00', '21:00', '22:00']].map(r => r.map(t => btn(t, `t:${id}:${t}`))).concat([back]), edit);
+const askPic = (chat, id, edit) => { const P = Object.entries(PICS).map(([k, n]) => btn(n, `i:${id}:${k}`)), R = []; while (P.length) R.push(P.splice(0, 2)); return say(chat, 'Выберите картинку', [...R, [btn('Без картинки', `i:${id}:-`)], back], edit); };
+
+async function list(chat, edit) {
+  const L = []; for await (const [k, b] of all('b:')) L.push([k.slice(2), b]);
+  L.sort(([, a], [, b]) => (a.d ?? -1) - (b.d ?? -1) || mins(a.t) - mins(b.t)); const off = L.filter(([, b]) => !b.on).length;
+  return say(chat, `<b>Напоминания</b>\n\n✅ включено, ⏸ не отправляется.\nНажмите, чтобы посмотреть, изменить или включить.`, [...L.map(([id, b]) => [btn(`${b.on ? '✅' : '⏸'} ${b.d === null ? 'ежедн.' : SHORT[b.d]} ${b.t} · ${title(b.c)}${b.g === 'all' ? '' : b.g === 'w' ? ' 🌸' : ' 🌿'}`, `b:${id}`)]), ...(off ? [[btn('Включить все', 'allon')]] : []), [btn('✍️ Новое', 'new')], back], edit);
+}
+async function one(chat, id, edit) {
+  const b = await kv.get(`b:${id}`, { consistent: true }); if (!b) return list(chat, edit);
+  return say(chat, `<b>${esc(title(b.c))}</b>\n\n${b.on ? '✅ Включено' : '⏸ Не отправляется'}\nКогда: ${whenTxt(b)}\nКому: ${WHO[b.g]}`, [[btn(b.on ? '⏸ Остановить' : '✅ Включить', `on:${id}`), btn('👁 Показать', `see:${id}`)], [btn('✏️ Текст', `e:${id}`), btn('🖼 Картинка', `p:${id}`)], [btn('🕗 Время', `ed:${id}`), btn('👥 Кому', `eg:${id}`)], [btn('🗑 Удалить', `del:${id}`)], [btn('‹ Напоминания', 'list')]], edit);
+}
+async function links(chat, edit) {
+  let l = await kv.get('links', { consistent: true }); if (!l) { l = { w: rnd(), m: rnd() }; await kv.set('links', l); }
+  const u = k => `https://t.me/${NAME}?start=${k}_${l[k]}`;
+  return say(chat, `<b>Ссылки для учеников</b>\n\nПо ссылке ученик сразу попадает в свою группу и получает напоминания.\n\n🌸 Сёстрам:\n${u('w')}\n\n🌿 Братьям:\n${u('m')}\n\nКод для входа в уроки отправьте отдельно.`, [[btn('Сменить ссылки', 'relink')], back], edit);
+}
+async function users(chat, edit) {
+  const N = { w: [], m: [] }; for await (const [, u] of all('u:')) (N[u.g] || N.w).push(u.n);
+  const f = a => a.slice(0, 60).map(x => `• ${esc(x)}`).join('\n') || 'пока никого';
+  return say(chat, `<b>Ученики в боте</b>\n\n🌸 Сёстры: ${N.w.length}\n${f(N.w)}\n\n🌿 Братья: ${N.m.length}\n${f(N.m)}`, [back], edit);
+}
+async function staff(chat, me, edit) {
+  const A = await admins(), own = (A.find(a => a.id === me) || {}).own;
+  return say(chat, `<b>Учителя</b>\n\nМогут писать рассылки:\n${A.map(a => `• ${esc(a.n)}${a.own ? ' (хозяйка бота)' : ''}`).join('\n')}`, [...(own ? [[btn('➕ Добавить учителя', 'invite')], ...A.filter(a => !a.own).map(a => [btn(`Убрать: ${a.n}`, `unst:${a.id}`)])] : []), back], edit);
+}
+async function seed() { let i = 0; for (const r of READY) await kv.set(`b:0${i++}`, { c: { k: 'card', h: r.h, x: r.x, img: r.img }, g: r.g, d: r.d, t: r.t, on: false, last: '' }); }
+
+/* ---------- сообщения ---------- */
+const nameOf = u => [u.first_name, u.last_name].filter(Boolean).join(' ') || 'Без имени';
+export async function onMessage(m) {
+  if (!m.chat || m.chat.type !== 'private' || !m.from) return;
+  const chat = m.chat.id, id = m.from.id, text = (m.text || '').trim(), adm = await isAdmin(id);
+  if (text.startsWith('/start')) {
+    const p = text.split(/\s+/)[1] || '', key = p.slice(2);
+    if (p.startsWith('t_') && !adm) { const k = `t:${key}`; if (key && await kv.get(k, { consistent: true })) { await kv.delete(k); await kv.set('admins', [...await admins(), { id, n: nameOf(m.from) }]); await hello(chat, 'Вы добавлены как учитель. Теперь рассылки можно писать прямо здесь.'); return menu(chat); } }
+    if (/^[wm]_/.test(p)) {
+      const l = await kv.get('links'), g = p[0];
+      if (l && key && l[g] === key) { await kv.set(`u:${id}`, { g, n: nameOf(m.from) }); await hello(chat, g === 'w' ? 'Рады видеть вас на уроках, сестра!' : 'Рады видеть вас на уроках, брат!', true); return adm ? menu(chat) : undefined; }
+    }
+    if (adm) return menu(chat);
+    return hello(chat, '', !!await kv.get(`u:${id}`));
+  }
+  if (text === '/stop') { await kv.delete(`u:${id}`); return say(chat, 'Напоминания больше не придут. Чтобы вернуть их, откройте ещё раз ссылку, которую дал учитель.', [[openBtn]]); }
+  if (text === '/uchitel') {
+    if (adm) return menu(chat);
+    if ((await admins()).length) return say(chat, 'Это меню только для учителя.');
+    await kv.set('admins', [{ id, n: nameOf(m.from), own: true }]); await seed(); await links(chat);
+    await say(chat, '<b>Вы хозяйка бота</b>\n\nГотовые напоминания уже внутри, но пока выключены: прочитайте их и включите. Учителя добавьте в разделе «Учителя».'); return menu(chat);
+  }
+  if (!adm) return say(chat, 'Я присылаю напоминания и открываю уроки. Чтобы спросить учителя, откройте уроки и нажмите «Написать».', [[openBtn]]);
+  const s = await state.get(id); if (!s) return menu(chat);
+  if (s.w === 'time') {
+    const r = /^([01]?\d|2[0-3])[:. ]([0-5]\d)$/.exec(text); if (!r) return say(chat, 'Напишите время так: <b>20:30</b>');
+    return setTime(chat, id, s.id, `${r[1].padStart(2, '0')}:${r[2]}`);
+  }
+  if (s.w === 'text') {
+    const c = content(m); if (!c) return say(chat, 'Такое сообщение отправить не получится. Пришлите текст, голосовое, фото, видео или файл.');
+    if (c.k === 'card' && text.length > 3500) return say(chat, 'Слишком длинно. Сократите до 3500 знаков.');
+    if (s.id !== 'n') { const k = `b:${s.id}`, b = await kv.get(k, { consistent: true }); await state.del(id); if (!b) return list(chat); if (c.k === 'card' && b.c.img) c.img = b.c.img; await kv.set(k, { ...b, c }); await sendContent(chat, c); return one(chat, s.id); }
+    await state.set(id, { w: 'draft', c }); return c.k === 'card' ? askPic(chat, 'n') : askWho(chat, 'n');
+  }
+  return menu(chat);
+}
+function content(m) {
+  if (m.text) { const [h, ...r] = m.text.trim().split('\n'), x = r.join('\n').trim(); return x && h.length <= 70 ? { k: 'card', h, x } : { k: 'card', h: '', x: m.text.trim() }; }
+  const cap = m.caption ? { x: m.caption, e: m.caption_entities || [] } : {};
+  if (m.photo) return { k: 'photo', f: m.photo[m.photo.length - 1].file_id, ...cap };
+  for (const k of ['voice', 'audio', 'video', 'document', 'video_note']) if (m[k]) return { k, f: m[k].file_id, ...(k === 'video_note' ? {} : cap) };
+  return null;
+}
+const hello = (chat, extra, member) => api.sendPhoto({ chat_id: chat, photo: `${IMG}urok.jpg`, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[openBtn]] }, caption: `<b>Ассаляму алейкум ва рахматуллахи ва баракятух!</b> 🌿\n\n${extra ? esc(extra) + '\n\n' : ''}Здесь мы читаем Коран аят за аятом, вслед за голосом учителя.\n\n🌸 Умерова Лиля Руштиевна, для сестёр\n🌿 Умеров Эмир-Асан Сабриевич, для братьев\n\n${member ? 'Каждый день сюда будут приходить напоминания, а в пятницу сунны этого дня. Отключить: /stop\n\n' : ''}🔑 Код для входа даёт учитель.\n\n<i>Да облегчит Аллах ваш путь к Корану!</i>` });
+
+async function setTime(chat, me, id, t, edit) {
+  const n = now();
+  if (id === 'n') {
+    const s = await state.get(me); if (!s || !s.c) return menu(chat, edit); await state.del(me);
+    const nid = Date.now().toString(36), due = (s.d === null || s.d === n.day) && mins(t) <= n.min; await kv.set(`b:${nid}`, { c: s.c, g: s.g, d: s.d, t, on: true, last: due ? n.date : '' }); return one(chat, nid, edit);
+  }
+  const k = `b:${id}`, b = await kv.get(k, { consistent: true }), s = await state.get(me); await state.del(me); if (!b) return list(chat, edit);
+  const d = s && 'd' in s ? s.d : b.d; await kv.set(k, { ...b, d, t, last: (d === null || d === n.day) && mins(t) <= n.min ? n.date : '' }); return one(chat, id, edit);
+}
+
+/* ---------- кнопки ---------- */
+export async function onButton(q) {
+  const id = q.from.id, chat = q.message && q.message.chat.id, mid = q.message && q.message.message_id, [a, x, ...rest] = (q.data || '').split(':'), y = rest.join(':');
+  const done = t => api.answerCallbackQuery({ callback_query_id: q.id, ...(t ? { text: t } : {}) }).catch(() => {});
+  if (!chat || !await isAdmin(id)) return done('Это меню только для учителя');
+  const get = () => kv.get(`b:${x}`, { consistent: true });
+  if (a === 'menu') { await state.del(id); await done(); return menu(chat, mid); }
+  if (a === 'list') { await state.del(id); await done(); return list(chat, mid); }
+  if (a === 'links') { await done(); return links(chat, mid); }
+  if (a === 'relink') { await kv.delete('links'); await done('Старые ссылки больше не работают'); return links(chat, mid); }
+  if (a === 'users') { await done(); return users(chat, mid); }
+  if (a === 'staff') { await done(); return staff(chat, id, mid); }
+  if (a === 'invite' || a === 'unst') {
+    const A = await admins(); if (!(A.find(z => z.id === id) || {}).own) return done('Это может только хозяйка бота'); await done();
+    if (a === 'unst') { await kv.set('admins', A.filter(z => z.own || z.id !== +x)); return staff(chat, id, mid); }
+    const t = rnd(); await kv.set(`t:${t}`, 1, { ttl: 172800 }); return say(chat, `Отправьте учителю эту ссылку лично. Она сработает один раз, в течение двух дней.\n\nhttps://t.me/${NAME}?start=t_${t}`, [back], mid);
+  }
+  if (a === 'new') { await state.set(id, { w: 'text', id: 'n' }); await done(); return say(chat, '<b>Новая рассылка</b>\n\nПришлите текст, голосовое, фото, видео или файл.\n\nЕсли это текст, первую строку я сделаю заголовком и всё красиво оформлю.', [back], mid); }
+  if (a === 'allon') { for await (const [k, b] of all('b:')) if (!b.on) { const n = now(); await kv.set(k, { ...b, on: true, last: (b.d === null || b.d === n.day) && mins(b.t) <= n.min ? n.date : '' }); } await done('Все включены'); return list(chat, mid); }
+  if (a === 'b') { await state.del(id); await done(); return one(chat, x, mid); }
+  if (a === 'on') { const b = await get(), n = now(); if (b) await kv.set(`b:${x}`, { ...b, on: !b.on, last: !b.on && (b.d === null || b.d === n.day) && mins(b.t) <= n.min ? n.date : b.last }); await done(b && !b.on ? 'Включено' : 'Остановлено'); return one(chat, x, mid); }
+  if (a === 'see') { const b = await get(); await done(); return b && sendContent(chat, b.c); }
+  if (a === 'e') { await state.set(id, { w: 'text', id: x }); await done(); return say(chat, 'Пришлите новый текст, голосовое или фото. Оно заменит старое.\n\nПервая строка станет заголовком.', [[btn('‹ Назад', `b:${x}`)]], mid); }
+  if (a === 'p') { await done(); return askPic(chat, x, mid); }
+  if (a === 'ed') { await done(); return askDay(chat, x, mid); }
+  if (a === 'eg') { await done(); return askWho(chat, x, mid); }
+  if (a === 'del') { await done(); return say(chat, 'Точно удалить?', [[btn('Да, удалить', `del2:${x}`), btn('Нет', `b:${x}`)]], mid); }
+  if (a === 'del2') { await kv.delete(`b:${x}`); await done('Удалено'); return list(chat, mid); }
+  // шаги новой рассылки и правки: x = 'n' для новой
+  const s = await state.get(id);
+  if (x === 'n' || a === 'now') { if (!s || !s.c) { await done('Начните заново'); return menu(chat, mid); } }
+  if (a === 'i') { await done(); const img = y === '-' ? '' : y; if (x === 'n') { await state.set(id, { ...s, c: { ...s.c, img } }); return askWho(chat, 'n', mid); } const b = await get(); if (b && b.c.k !== 'card') return one(chat, x, mid); if (b) await kv.set(`b:${x}`, { ...b, c: { ...b.c, img } }); return one(chat, x, mid); }
+  if (a === 'g') { await done(); if (x === 'n') { await state.set(id, { ...s, g: y }); await sendContent(chat, s.c); return askDay(chat, 'n'); } const b = await get(); if (b) await kv.set(`b:${x}`, { ...b, g: y }); return one(chat, x, mid); }
+  if (a === 'd') { await done(); await state.set(id, { ...(x === 'n' ? s : {}), w: 'time', id: x, d: y === 'x' ? null : +y }); return askTime(chat, x, mid); }
+  if (a === 't') { await done(); return setTime(chat, id, x, y, mid); }
+  if (a === 'now') { await state.del(id); await done('Отправляю'); await say(chat, `Отправляю ${WHO[s.g]}…`, null, mid); return broadcast(s.c, s.g, chat); }
+  return done();
+}
