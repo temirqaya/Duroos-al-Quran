@@ -16,3 +16,5 @@
 Перевод `quran/t*.json`: Центр переводов «Рувад», QuranEnc.com, версия 1.0.1, те же условия. `quran/pages.json`: разбивка Мусхафа по страницам и строкам.
 
 Папка `pdf/`: pdf.js 6.2.108 (Mozilla), Apache-2.0, показывает PDF из раздела «Материалы». `data/files/`: фото и PDF учителя, зашифрованы.
+
+`quran/w*.json`: время каждого слова у Мухаммада Айюба, Quran Word Timings (github.com/muslimappuz/quran-word-timings), CC BY 4.0, приведено к словам почерка Мусхафа. `quran/dtr.json`: транскрипция дуа.

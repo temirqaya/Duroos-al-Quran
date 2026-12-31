@@ -54,23 +54,27 @@ function layout(c) {
   c.style.cssText = `display:block;width:${W}px;height:${Math.round(lines.length * em * 1.85 + em * .25)}px`;
   c.width = c.height = 0;
 }
+// Слово, которое звучит сейчас: сура, аят, номер слова в почерке.
+const now = { s: 0, a: -9, i: -1 }, LIT = '#bfe6e6', INK2 = '#0c5a78';
 function draw(c) {
   if (!c.L) return;
   const d = Math.min(devicePixelRatio || 1, 3), H = parseFloat(c.style.height), em = c.em;
   c.width = c.W * d; c.height = H * d;
   const g = c.getContext('2d'), st = getComputedStyle(document.documentElement), ink = st.getPropertyValue('--ink'), red = st.getPropertyValue('--red');
+  let num = -1; const cur = c.isConnected && now.i >= 0 && +c.dataset.s === now.s && +c.dataset.v === now.a && c.closest('.a.on') ? now.i : -1;
   c.L.forEach((ln, i) => {
     const y = em * (1.25 + i * 1.85), last = ln[ln.length - 1], full = last[0] + last[1][0] / 1000 * em, off = c.mid ? (c.W - full) / 2 : em * .06;
     for (const [j, [x, w]] of ln.entries()) {
+      const lit = ++num === cur; if (lit) { const wd = w[0] / 1000 * em, X = c.W - off - x - wd; g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = LIT; g.beginPath(); g.roundRect ? g.roundRect(X - em * .1, y - em * 1.12, wd + em * .2, em * 1.68, em * .22) : g.rect(X - em * .1, y - em * 1.12, wd + em * .2, em * 1.68); g.fill(); }
       if (c.dataset.h && (i || j)) { // спрятанное слово: видна только его ширина
-        g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = '#e8cf97'; g.beginPath();
+        g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = lit ? '#0c6b78' : '#e8cf97'; g.beginPath();
         const wd = w[0] / 1000 * em, X = c.W - off - x - wd; g.roundRect ? g.roundRect(X, y - em * .42, wd, em * .5, em * .12) : g.rect(X, y - em * .42, wd, em * .5); g.fill(); continue;
       }
       const left = c.W - off - x - w[0] / 1000 * em;
       for (const [id, gx, gy, k, r] of w[1]) {
         const z = k / 1000 * em / 1000 * d;
         g.setTransform(z, 0, 0, -z, (left + gx / 1000 * em) * d, (y - gy / 1000 * em) * d);
-        g.fillStyle = r ? red : ink;
+        g.fillStyle = lit ? INK2 : r ? red : ink;
         g.fill(shapes[id] = shapes[id] || new Path2D(GL.g[id]));
       }
     }
@@ -241,7 +245,7 @@ const draft = (k, s, a) => editor() && DR && DR[k] && DR[k][s] && DR[k][s][a] ||
 async function folder(k) {
   fk = k; const F = FOLD[k];
   app.innerHTML = '<p class="wait">Открываю…</p>';
-  await Promise.all([notes(0), drafts(), 'jfm'.includes(k) && lessHand()]); if (location.hash !== '#f-' + k) return;
+  await Promise.all([notes(0), drafts(), 'jfm'.includes(k) && lessHand(), k === 'd' && dtr()]); if (location.hash !== '#f-' + k) return;
   document.title = `${TABS[k]} · ${S.title}`;
   app.innerHTML = `<div class="sura"><header class="top"><div class="in row"><button class="ic" id="back" aria-label="На главную">${IC.back}</button><div><h1>${TABS[k]}</h1><p class="sum" id="cnt"></p></div><span class="ic"></span></div></header>
     <main>${tabs(k)}${editor() ? `<div class="tools"><button class="btn" id="add">${F.add}</button></div>` : ''}<div class="page">${orn(`<span class="ar big" lang="ar">${F.ar}</span>`)}<div id="list" class="les"></div></div></main></div>`;
@@ -298,17 +302,23 @@ function drawFolder() {
     const o = dcat === last; return `<button class="dct" data-c="${esc(last)}" aria-expanded="${o}"><b>${esc(last)}</b><span>${L.filter(a => (N[a].c || REST[k]) === last).length}</span><i>${o ? '−' : '+'}</i></button>`; };
   const lvh = lvs ? `<div class="chips lv">${[[0, 'Все'], [1, 'Начинающим'], [2, 'Продолжающим']].map(([v, n]) => `<button data-lv="${v}" aria-pressed="${lv === v}">${n}</button>`).join('')}</div>` : '';
   $('#list').innerHTML = lvh + kh + (L.map((a, i) => { const ct = cat(N[a].c, 1); num++; if (gr && last !== dcat) return ct; const o = unf.has(k + a), h = has(0, a, k), dn = k === 'z' && !ed && DONE.has(a); return `${ct}<div class="le" data-a="${a}"><button class="hd2" aria-expanded="${o}"><span class="num ${dn ? 'full' : ''}">${dn ? '✓' : F.neu ? L.length - i : gr ? num : i + 1}</span><b>${esc(N[a].h)}</b><span class="ar2">${o ? '−' : '+'}</span></button>
-    ${o ? `<div class="bd">${N[a].r ? `<p class="ar dua" lang="ar">${esc(N[a].r)}</p>` : ''}${N[a].x ? `${'jfm'.includes(k) ? less(N[a].x) : `<p class="tx">${esc(N[a].x)}</p>`}` : ''}${att(N[a])}${h ? '<button class="btn ls">Слушать</button>' : ''}${k === 'z' && N[a].s ? `<button class="btn ${dn ? 'line' : ''} opn">Открыть: ${span(N[a])}</button>` : ''}${k === 'z' && !ed && dn ? '<button class="btn line say">Сообщить учителю</button>' : ''}${k === 'z' && !ed ? `<button class="btn ${dn || N[a].s ? '' : 'line'} done" aria-pressed="${dn}">${dn ? 'Сделано ✓' : 'Отметить: сделано'}</button>` : ''}${ed ? `<div class="ed two"><button class="btn line wr">Изменить</button><button class="btn line set">${h ? 'Изменить голос' : 'Голос'}</button>${k !== 'z' && L.length > 1 ? '<button class="btn line mv" data-m="-1" aria-label="Поднять выше">↑</button><button class="btn line mv" data-m="1" aria-label="Опустить ниже">↓</button>' : ''}</div>${N[a].g ? `<p class="hint">Видят только ${N[a].g === 'm' ? 'мужчины' : 'женщины'}</p>` : ''}` : ''}</div>` : ''}</div>`; }).join('')
+    ${o ? `<div class="bd">${N[a].r ? `<p class="ar dua" lang="ar">${esc(N[a].r)}</p>${trOf(N[a]) ? `<p class="trn">${trHtml(trOf(N[a]))}</p>` : ''}` : ''}${N[a].x ? `${'jfm'.includes(k) ? less(N[a].x) : `<p class="tx">${esc(N[a].x)}</p>`}` : ''}${att(N[a])}${h ? '<button class="btn ls">Слушать</button>' : ''}${k === 'z' && N[a].s ? `<button class="btn ${dn ? 'line' : ''} opn">Открыть: ${span(N[a])}</button>` : ''}${k === 'z' && !ed && dn ? '<button class="btn line say">Сообщить учителю</button>' : ''}${k === 'z' && !ed ? `<button class="btn ${dn || N[a].s ? '' : 'line'} done" aria-pressed="${dn}">${dn ? 'Сделано ✓' : 'Отметить: сделано'}</button>` : ''}${ed ? `<div class="ed two"><button class="btn line wr">Изменить</button><button class="btn line set">${h ? 'Изменить голос' : 'Голос'}</button>${k !== 'z' && L.length > 1 ? '<button class="btn line mv" data-m="-1" aria-label="Поднять выше">↑</button><button class="btn line mv" data-m="1" aria-label="Опустить ниже">↓</button>' : ''}</div>${N[a].g ? `<p class="hint">Видят только ${N[a].g === 'm' ? 'мужчины' : 'женщины'}</p>` : ''}` : ''}</div>` : ''}</div>`; }).join('')
     || (dr.length ? '' : `<p class="soon">${ed ? `Здесь пока пусто. Нажмите «${F.add}».` : F.no}</p>`))
     + (dr.length ? `<h3 class="drh">${k === 'v' ? (ed ? 'Ответы на проверку' : 'Вопросы к оджа') : 'Черновики'}</h3><p class="hint">${k === 'v' ? (ed ? 'Нажмите вопрос, прочитайте ответ, поправьте и сохраните. Ученики увидят его после сохранения. Голос можно добавить потом.' : 'Ответ учительницы появится здесь, текстом или голосом.') : 'Ученики их не видят. Проверьте и сохраните.'}</p>${dr.length > 2 && dr.every(([x]) => x.x) ? `<button class="btn line" id="alld">Открыть все ученикам: ${dr.length}</button>` : ''}${dr.map(([x, i], j) => `${j ? '' : (last = '', '')}${cat(x.c)}${ed ? `<button class="drb" data-dr="${i}"><b>${esc(x.h)}</b><span>${k === 'v' && !x.x ? 'Ответить' : 'Проверить'}</span></button>` : `<div class="drb wq"><b>${esc(x.h)}</b><span>Скоро ответ</span></div>`}`).join('')}` : '');
   if (k === 'j' && L.length) $('#list').insertAdjacentHTML('beforeend', '<p class="src">Уроки сверены с книгой «‘Ильм таджвид. Шарх таджвид Карабаши», Казань, Хузур, 2021. Рисунок органов речи: учительница.</p>');
   if (window.DEMO && !ed && 'jfdv'.includes(k)) $('#list').insertAdjacentHTML('afterbegin', `<p class="hint dm">${k === 'v' ? 'Ответы даны по ханафитскому мазхабу. ' : ''}Пробная версия: учительница эти тексты ещё не проверила.</p>`);
+  if (k === 'd' && L.length) $('#list').insertAdjacentHTML('beforeend', '<p class="src"><u>Подчёркнутую</u> гласную тяните. h это лёгкий выдох, ‘ это айн, къ и гъ твёрдые.<br>Транскрипция только помогает: точные звуки слушайте у учителя.</p>');
   if (k === 'v' && !ed && teach().tel) $('#list').insertAdjacentHTML('afterbegin', `<div class="askt"><p>Не нашли свой вопрос? Спросите учителя.</p><button class="btn line wab">Написать учителю</button></div>`), $('.askt .wab').onclick = () => tell(0, 'q');
   if ('jfm'.includes(k)) paint($('#list'));
   pics($('#list'));
 }
 // Урок таджвида: подзаголовки, пункты, примеры почерком Мусхафа и вопросы с ответом.
 let TJ = null; const TK = [];
+// Транскрипция дуа. Готовая находится по арабскому тексту, учитель может вписать свою. Долгая гласная подчёркнута.
+let DTR = null;
+async function dtr() { if (!DTR) try { DTR = await (await fetch('quran/dtr.json')).json(); } catch { DTR = null; } }
+const trOf = o => 'tr' in o ? o.tr : DTR && DTR[o.r] || '';
+const trHtml = t => esc(t).replace(/(.)\u0304/gu, '<u>$1</u>').split('\n').map(x => `<span>${x}</span>`).join('');
 async function lessHand() { if (TJ) return; try { const [t] = await Promise.all([fetch('quran/tj.json').then(r => r.json()), loadHand(1)]); TJ = t; HAND[900] = []; text[900] = []; Object.keys(t).forEach((k, i) => { TK[k] = i + 1; HAND[900][i] = t[k]; text[900][i] = k.slice(k.indexOf(' ') + 1); }); } catch { TJ = null; } }
 const PIC = {"m0": [1000, 1289], "m1": [1000, 947], "m2": [1000, 947], "m3": [1000, 868], "m4": [1000, 868], "m5": [1000, 1316], "m6": [1000, 1250], "m7": [1000, 842], "m8": [1000, 1066]}; // рисунки махраджей в папке img
 const mix = t => esc(t).replace(/[\u0600-\u06ff\u0750-\u077f\ufb50-\ufdff]+(?:[ ]+[\u0600-\u06ff]+)*/g, w => `<span class="la" lang="ar" dir="rtl">${w}</span>`);
@@ -396,7 +406,7 @@ const MARK = { h: ['Заголовок', '# ', 'Заголовок'], p: ['Пу�
 function lesson(a, d) {
   const k = fk, F = FOLD[k], N = NOTES[0][k], o = N[a] || d || { h: '', x: '' }, rich = 'jfm'.includes(k), C = cats(k);
   const Q = (o.q || []).map(x => ({ ...x })), gone = [];
-  openSheet(`${headHtml(a ? 'Изменить ' + F.it : d ? (k === 'v' ? 'Ответ на вопрос' : 'Черновик: проверьте') : F.add)}<form><label for="nh">${F.h}</label><input id="nh" name="nh" maxlength="160" autocomplete="off" value="${esc(o.h)}" required>${C ? `<label for="nc">Тема</label><select id="nc" name="nc"><option value="">${REST[k]}</option>${C.map(x => `<option ${x === o.c ? 'selected' : ''}>${esc(x)}</option>`).join('')}<option value="+">Своя тема…</option></select><input id="nc2" name="nc2" maxlength="60" autocomplete="off" placeholder="Название темы" aria-label="Название своей темы" hidden>` : ''}${F.r ? `<label for="nr">По-арабски</label><textarea id="nr" name="nr" class="ar" lang="ar" rows="4" maxlength="3000">${esc(o.r || '')}</textarea>` : ''}<label for="nt">${F.x}</label>${rich ? `<div class="mk">${Object.entries(MARK).map(([x, m]) => `<button type="button" data-k="${x}">${m[0]}</button>`).join('')}<button type="button" id="see" aria-pressed="false">Посмотреть</button></div>` : ''}<textarea id="nt" name="nt" rows="${rich ? 10 : 7}" maxlength="20000">${esc(o.x)}</textarea><div id="pre" hidden></div>
+  openSheet(`${headHtml(a ? 'Изменить ' + F.it : d ? (k === 'v' ? 'Ответ на вопрос' : 'Черновик: проверьте') : F.add)}<form><label for="nh">${F.h}</label><input id="nh" name="nh" maxlength="160" autocomplete="off" value="${esc(o.h)}" required>${C ? `<label for="nc">Тема</label><select id="nc" name="nc"><option value="">${REST[k]}</option>${C.map(x => `<option ${x === o.c ? 'selected' : ''}>${esc(x)}</option>`).join('')}<option value="+">Своя тема…</option></select><input id="nc2" name="nc2" maxlength="60" autocomplete="off" placeholder="Название темы" aria-label="Название своей темы" hidden>` : ''}${F.r ? `<label for="nr">По-арабски</label><textarea id="nr" name="nr" class="ar" lang="ar" rows="4" maxlength="3000">${esc(o.r || '')}</textarea><label for="ntr">Транскрипция<small>Русскими буквами</small></label><textarea id="ntr" name="ntr" rows="4" maxlength="4000">${esc(o.r ? trOf(o) : '')}</textarea>` : ''}<label for="nt">${F.x}</label>${rich ? `<div class="mk">${Object.entries(MARK).map(([x, m]) => `<button type="button" data-k="${x}">${m[0]}</button>`).join('')}<button type="button" id="see" aria-pressed="false">Посмотреть</button></div>` : ''}<textarea id="nt" name="nt" rows="${rich ? 10 : 7}" maxlength="20000">${esc(o.x)}</textarea><div id="pre" hidden></div>
     <label>Фото и PDF</label><div id="qs"></div><div class="two2"><button type="button" class="btn line" id="af">Добавить фото</button><button type="button" class="btn line" id="ap">Добавить PDF</button></div><input type="file" id="ff" accept="image/*" multiple hidden><input type="file" id="fp" accept="application/pdf,.pdf" hidden>
     <label for="nu">Ссылка на видео или сайт</label><input id="nu" name="nu" inputmode="url" maxlength="500" autocomplete="off" autocapitalize="none" placeholder="https://" value="${esc(o.u || '')}">${F.g ? `<label for="ng">Кто видит</label><select id="ng" name="ng"><option value="">Все</option><option value="w" ${o.g === 'w' ? 'selected' : ''}>Женщины</option><option value="m" ${o.g === 'm' ? 'selected' : ''}>Мужчины</option></select>` : ''}${F.s ? `<label for="zs">Открыть суру<small>Необязательно. У ученика появится кнопка «Начать».</small></label><select id="zs" name="zs"><option value="">Без суры</option>${IDX.map((x, i) => `<option value="${i + 1}" ${o.s === i + 1 ? 'selected' : ''}>${i + 1}. ${x[0]}</option>`).join('')}</select><div class="two2"><div><label for="z1">С аята</label><input id="z1" name="z1" inputmode="numeric" maxlength="3" value="${o.a1 || ''}"></div><div><label for="z2">По аят</label><input id="z2" name="z2" inputmode="numeric" maxlength="3" value="${o.a2 || ''}"></div></div>` : ''}${k === 'j' ? `<label for="zl">Кому</label><select id="zl" name="zl"><option value="1">Начинающим</option><option value="2" ${o.l === 2 ? 'selected' : ''}>Продолжающим</option></select>` : ''}<p class="err" role="alert"></p><div class="stack"><button class="btn" id="sv">Сохранить</button>${a ? '<button type="button" class="btn lineRed" id="del">Удалить</button>' : ''}</div></form>`);
   const err = t => { const e = $('#sheet .err'); if (e) { e.textContent = t; if (t) e.scrollIntoView({ block: 'center' }); } };
@@ -421,7 +431,7 @@ function lesson(a, d) {
     const h = f.nh.value.trim(), sv = $('#sv'); if (!h) throw Error('Заполните первую строку.');
     if (k === 'v' && d && !a && !f.nt.value.trim()) throw Error('Напишите ответ. Если ответите голосом, напишите «Слушайте ответ», сохраните и добавьте голос.');
     const id = a || Math.max(0, ...Object.keys(N).map(Number)) + 1, v = { h, x: f.nt.value.trim() };
-    if (F.r) { v.r = f.nr.value.trim(); }
+    if (F.r) { v.r = f.nr.value.trim(); const t = f.ntr.value.trim(); if (t !== (DTR && DTR[v.r] || '')) v.tr = t; }
     if (C) { const c = f.nc.value === '+' ? f.nc2.value.trim() : f.nc.value; if (f.nc.value === '+' && !c) throw Error('Напишите название темы.'); if (c) v.c = c; }
     if (o.n && (v.c || '') === (o.c || '')) v.n = o.n;
     const k0 = o.k0 || (DR && (DR[k] || []).some(x => x.h === o.h) ? o.h : ''); if (k0) v.k0 = k0;
@@ -599,7 +609,7 @@ async function book(n) {
     if (has(s, a)) play(s, a, true); else if (!wide() && !onTr) toast('Этот аят ещё не озвучен');
   };
 }
-function repaintBook() { document.querySelectorAll('.pa canvas').forEach(drawPage); document.querySelectorAll('.pt [data-k]').forEach(x => x.classList.toggle('on', x.dataset.k === bkSel)); }
+function repaintBook() { document.querySelectorAll('.pa .page canvas').forEach(drawPage); document.querySelectorAll('.pt [data-k]').forEach(x => x.classList.toggle('on', x.dataset.k === bkSel)); }
 async function leaf(el) {
   const n = +el.dataset.p, ss = pageSuras(n), tr = el.classList.contains('pt');
   el.innerHTML = '<p class="wait">Открываю страницу…</p>';
@@ -630,7 +640,7 @@ function drawPage(c) {
   const d = Math.min(devicePixelRatio || 1, 3), H = Math.round(lh * units + em * .3), st = getComputedStyle(document.documentElement), ink = st.getPropertyValue('--ink'), red = st.getPropertyValue('--red');
   c.style.cssText = `display:block;width:${W}px;height:${H}px`; c.width = W * d; c.height = H * d; c.hit = [];
   const g = c.getContext('2d'), M = .95; // место под номер аята
-  const word = (w, left, y, e) => { for (const [id, gx, gy, k, r] of w[1]) { const z = k / 1000 * e / 1000 * d; g.setTransform(z, 0, 0, -z, (left + gx / 1000 * e) * d, (y - gy / 1000 * e) * d); g.fillStyle = r === 2 ? '#816c4c' : r ? red : ink; g.fill(shapes[id] = shapes[id] || new Path2D(GL.g[id])); } };
+  const word = (w, left, y, e, lit) => { for (const [id, gx, gy, k, r] of w[1]) { const z = k / 1000 * e / 1000 * d; g.setTransform(z, 0, 0, -z, (left + gx / 1000 * e) * d, (y - gy / 1000 * e) * d); g.fillStyle = lit ? INK2 : r === 2 ? '#816c4c' : r ? red : ink; g.fill(shapes[id] = shapes[id] || new Path2D(GL.g[id])); } };
   const flat = () => g.setTransform(d, 0, 0, d, 0, 0);
   let u = 0;
   for (const l of L) {
@@ -642,17 +652,18 @@ function drawPage(c) {
       const a = W * .22, q = t + h * .17, z = h * .66, rr = z / 2; g.beginPath(); g.moveTo(a + rr, q); g.lineTo(W - a - rr, q); g.arc(W - a - rr, q + rr, rr, -Math.PI / 2, Math.PI / 2); g.lineTo(a + rr, q + z); g.arc(a + rr, q + rr, rr, Math.PI / 2, Math.PI * 1.5); g.closePath(); g.fillStyle = '#6b5738'; g.fill(); g.strokeStyle = '#f0d79c'; g.lineWidth = 1.5; g.stroke();
       g.fillStyle = '#fff6dc'; g.textAlign = 'center'; g.direction = 'rtl'; g.font = `${em * 1.02}px "Amiri Quran"`; g.fillText(l[0] === 'k' ? 'دُعَاءُ خَتْمِ الْقُرْآنِ' : 'سُورَةُ ' + IDX[l[1] - 1][1], W / 2, t + h * .6); continue;
     }
-    const it = l[0] === 'b' ? GL.b.map(w => [w, 0]) : l[0] === 'x' ? l[1].map(w => [w, 0]) : l[1].flatMap(([s, a, i, j, e]) => [...HAND[s][a - 1].slice(i, j).map(w => [w, `${s}-${a}`]), ...(e ? [[a, `${s}-${a}`]] : [])]);
+    const it = l[0] === 'b' ? GL.b.map(w => [w, 0]) : l[0] === 'x' ? l[1].map(w => [w, 0]) : l[1].flatMap(([s, a, i, j, e]) => [...HAND[s][a - 1].slice(i, j).map((w, q) => [w, `${s}-${a}`, i + q]), ...(e ? [[a, `${s}-${a}`]] : [])]);
     const wd = x => typeof x === 'number' ? M : x[0] / 1000, sum = it.reduce((t, [x]) => t + wd(x), 0), n = it.length - 1;
     let e = em; if ((sum + n * .1) * e > W) e = W / (sum + n * .1); // тесная строка чуть мельче, как в книге
     let gap = n ? (W - sum * e) / n : 0; if (l[0] === 'b' || few || gap > e * 1.1) gap = Math.min(gap, e * .3);
     let x = (W + sum * e + gap * n) / 2;
     const box1 = {}; { let q = x; for (const [w, k] of it) { const z = wd(w) * e; if (k) { const b = box1[k] = box1[k] || [q, q]; b[1] = q - z; } q -= z + gap; } }
     for (const k in box1) { const b = box1[k]; c.hit.push([k, b[1] - gap / 2, b[0] + gap / 2, top, top + lh]); if (k === bkSel) { flat(); g.fillStyle = '#f8dfa8'; g.fillRect(b[1] - gap / 2, top + lh * .04, b[0] - b[1] + gap, lh * .98); } }
-    for (const [w, k] of it) {
-      const z = wd(w) * e; x -= z;
+    for (const [w, k, wi] of it) {
+      const z = wd(w) * e, lit = wi !== undefined && wi === now.i && k === bkSel && k === `${now.s}-${now.a}`; x -= z;
+      if (lit) { flat(); g.fillStyle = LIT; g.beginPath(); const rx = x - Math.min(gap / 2, e * .1), rw = z + Math.min(gap, e * .2); g.roundRect ? g.roundRect(rx, top + lh * .08, rw, lh * .9, e * .2) : g.rect(rx, top + lh * .08, rw, lh * .9); g.fill(); }
       if (typeof w === 'number') { flat(); g.fillStyle = has(...k.split('-').map(Number)) ? '#816c4c' : '#a8936b'; g.beginPath(); g.arc(x + z / 2, y - e * .22, e * .44, 0, 7); g.fill(); g.fillStyle = '#fff6dc'; g.textAlign = 'center'; g.direction = 'ltr'; g.font = `${e * (w > 99 ? .42 : .52)}px "Amiri Quran"`; g.fillText(arNum(w), x + z / 2, y - e * .06); }
-      else word(w, x, y, e);
+      else word(w, x, y, e, lit);
       x -= gap;
     }
   }
@@ -663,7 +674,7 @@ const CRED = '<p class="cred"><span>Идея и задумка</span><b>Умер
 // Слова учителей на странице «О приложении». Учитель может заменить их своими: NOTES[0].o[1]
 const ABOUT = "Ассаляму алейкум ва рахматуллахи ва баракятух, дорогие ученики!\nЭтот хизмет, наш труд ради Корана, мы делаем как садака джария. Это доброе дело, награда за которое, ин ша Аллах, продолжается и после смерти человека (хадис у Муслима, 1631).\nЗа каждую прочитанную букву Книги Аллаха даётся награда, и она умножается в десять раз (хадис у ат-Тирмизи, 2910).\nПусть каждая буква, которую вы здесь выучите, станет наградой и для вас, и для всех, кто вложил сюда свой труд.\n# Наше дуа\nرَبَّنَا تَقَبَّلۡ مِنَّآ إِنَّكَ أَنتَ ٱلسَّمِيعُ ٱلۡعَلِيمُ | 2:127 | Господь наш! Прими от нас. Поистине, Ты Слышащий, Знающий.\nО Аллах! Прими этот труд и сделай его искренним, только ради Тебя.\nО Аллах! Сделай Коран светом наших сердец, утешением в печали и спутником на всю жизнь.\nО Аллах! Облегчи чтение тому, кому трудно, и дай терпения тому, кто только начинает.\nО Аллах! Сделай каждую выученную здесь букву садакой джария для наших родителей, наших учителей и всех, кто помогал.\nО Аллах! Сделай Коран нашим заступником в Судный день и собери нас вместе в Раю.\nرَبَّنَا ٱغۡفِرۡ لِي وَلِوَٰلِدَيَّ وَلِلۡمُؤۡمِنِينَ يَوۡمَ يَقُومُ ٱلۡحِسَابُ | 14:41 | Господь наш! Прости меня, моих родителей и верующих в День расчёта.\nАмин.\n# Просьба к вам\nНе забывайте нас в своих дуа. А то, что выучили, передайте дальше: лучший из вас тот, кто изучает Коран и обучает ему других (хадис у аль-Бухари, 5027).\nС любовью к вам, ваши учителя";
 const foot = () => `<p class="foot"><button type="button" id="abt">О нашей работе</button>${alone() ? '' : '<button type="button" class="inst">Установить на экран</button>'}</p>`;
-const srcs = () => `<p class="src">${S.src ? esc(S.src) + '<br>' : ''}${MSRC}<br>${TSRC}${QARI.on && S.g === 'm' ? `<br>Чтение: ${QARI.name}, <a href="${QARI.site}" target="_blank" rel="noopener">${QARI.site.replace(/^https:..(www.)?/, '')}</a>` : ''}<br>Почерк Мусхафа: Süleyman Feyzullahoğlu</p>`;
+const srcs = () => `<p class="src">${S.src ? esc(S.src) + '<br>' : ''}${MSRC}<br>${TSRC}${QARI.on && S.g === 'm' ? `<br>Чтение: ${QARI.name}, <a href="${QARI.site}" target="_blank" rel="noopener">${QARI.site.replace(/^https:..(www.)?/, '')}</a>` : ''}<br>Почерк Мусхафа: Süleyman Feyzullahoğlu${S.g === 'm' ? '<br>Время слов: Quran Word Timings, CC BY 4.0' : ''}</p>`;
 async function about() {
   if (!S.role) { openSheet(`${headHtml('О нашей работе')}${CRED}<div class="stack"><button class="btn" onclick="closeSheet()">Закрыть</button></div>`); return; }
   await lessHand(); const o = NOTES[0] && NOTES[0].o[1], x = o && o.x || ABOUT;
@@ -874,10 +885,11 @@ function play(s, a, toggle, k = '') {
 let turn = 0, opened = false;
 async function start(k, s, a, kd) {
   const my = ++turn, got = qari(k) || BACK.ready(k), run = u => { au.src = u; au.defaultPlaybackRate = au.playbackRate = P.speed; au.play().then(() => { opened = true; }, noPlay); };
-  if (got) run(got);
+  if (kd) { TM = null; lightOff(); }
+  if (got) { run(got); if (!kd) tune(s, a, k, got, my); }
   else {
     if (!opened) { au.src = 'silent.mp3'; au.play().then(() => { opened = true; }, () => {}); } else au.pause();
-    try { const u = await BACK.url(k); if (my !== turn) return; run(u); }
+    try { const u = await BACK.url(k); if (my !== turn) return; run(u); if (!kd) tune(s, a, k, u, my); }
     catch (e) { if (my === turn) { au.pause(); toast(e.message); drawBar(); } return; }
   }
   // Следующий аят готовится заранее, чтобы не было паузы.
@@ -885,7 +897,7 @@ async function start(k, s, a, kd) {
   for (let n = a + 1; n <= IDX[s - 1][2]; n++) if (has(s, n)) { const q = qari(akey(s, n)); if (q) { pre.src = q; } else BACK.url(akey(s, n)).catch(() => {}); break; }
 }
 function noPlay(e) { if (e && e.name === 'AbortError' || au.src.startsWith(QARI.base) && au.error || !P.s) return; toast('Звук не запустился. Нажмите ещё раз или проверьте интернет.'); drawBar(); }
-function stop() { turn++; au.pause(); au.removeAttribute('src'); P.s = 0; P.a = -9; bar.hidden = true; document.body.classList.remove('pl'); reveal(true); rev = null; }
+function stop() { turn++; TM = null; lightOff(); au.pause(); au.removeAttribute('src'); P.s = 0; P.a = -9; bar.hidden = true; document.body.classList.remove('pl'); reveal(true); rev = null; }
 // Постепенное чтение: после кнопки «Слушать» каждый аят появляется, когда до него дошёл голос.
 let rev = null;
 function reveal(end) {
@@ -923,6 +935,53 @@ function drawBar() {
   $('#rep').onclick = () => { P.rep = P.left = REPS[(REPS.indexOf(P.rep) + 1) % REPS.length]; mem.set('rep', P.rep); drawBar(); };
   $('#sp').onclick = () => { P.speed = SPEEDS[(SPEEDS.indexOf(P.speed) + 1) % SPEEDS.length]; au.playbackRate = P.speed; mem.set('speed', P.speed); drawBar(); };
 }
+// Подсветка слова. Время слов у Айюба точное: набор Quran Word Timings.
+// У своего голоса время считается: темп слов как у чтеца, а начало, конец и паузы берутся из самой записи.
+const WT = {}; let TM = null; // TM: [номер слова, секунда, …] для того, что звучит
+const wtOf = s => WT[s] = WT[s] || fetch(`quran/w${s}.json`).then(r => { if (!r.ok) throw 0; return r.json(); }).catch(() => { delete WT[s]; return null; });
+async function pauses(u) { // где в записи голос, а где тишина
+  const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext, buf = await (await fetch(u)).arrayBuffer();
+  const d = await new Promise((ok, no) => { const p = new Off(1, 1, 44100).decodeAudioData(buf, ok, no); if (p) p.then(ok, no); }), x = d.getChannelData(0), n = d.sampleRate * .02 | 0, e = [];
+  for (let i = 0; i + n <= x.length; i += n) { let t = 0; for (let j = 0; j < n; j += 2) t += x[i + j] * x[i + j]; e.push(Math.sqrt(t / n * 2)); }
+  const top = [...e].sort((a, b) => a - b)[e.length * .9 | 0] || 0; if (top < .002) return null;
+  const v = e.map(y => y > top * .09), a = v.indexOf(true), b = v.lastIndexOf(true), gaps = []; let q = 0;
+  for (let i = a; i <= b; i++) { if (!v[i]) q++; else { if (q >= 11) gaps.push([(i - q) * .02, i * .02]); q = 0; } }
+  return { a: a * .02, b: (b + 1) * .02, gaps, d: d.duration };
+}
+async function timing(s, a, k, u) {
+  const W = wordsOf(s, a); if (!W || !W.length) return null;
+  const t = a > 0 ? await wtOf(s) : a === 0 ? await wtOf(1) : null, r = t && t[Math.max(0, a - 1)];
+  if (qari(k)) { if (!r) return null; const o = []; for (let i = 0; i < r.length - 1; i += 2) o.push(r[i], r[i + 1] / 100); return o; }
+  // темп: сколько длится каждое слово без повторов
+  let len = W.map(w => w[0]);
+  if (r) { const L = W.map(() => 0); for (let i = 0; i < r.length - 1; i += 2) { const z = (i + 3 < r.length ? r[i + 3] : r[r.length - 1]) - r[i + 1]; if (!L[r[i]]) L[r[i]] = z; } if (L.every(Boolean)) len = L; }
+  const p = await pauses(u).catch(() => null); if (!p) return null;
+  const sum = len.reduce((x, y) => x + y, 0), sil = p.gaps.reduce((x, g) => x + g[1] - g[0], 0), k1 = (p.b - p.a - sil) / sum, at = [0]; len.forEach((z, i) => { at[i + 1] = at[i] + z * k1; }); // время голоса до слова i
+  // каждая пауза привязывается к ближайшей границе слов
+  const A = [[0, 0, p.a, p.a]]; let gone = 0;
+  for (const g of p.gaps) { const v = g[0] - p.a - gone; gone += g[1] - g[0]; let best = -1; for (let i = A[A.length - 1][0] + 1; i < W.length; i++) if (best < 0 || Math.abs(at[i] - v) < Math.abs(at[best] - v)) best = i; if (best > 0 && Math.abs(at[best] - v) < Math.max(.6, (at[best] - at[best - 1]) * .7)) A.push([best, v, g[0], g[1]]); }
+  A.push([W.length, 0, p.b, p.b]); const o = [];
+  for (let q = 0; q + 1 < A.length; q++) { const [i0, , , t0] = A[q], [i1, , t1] = A[q + 1]; for (let i = i0; i < i1; i++) o.push(i, t0 + (at[i] - at[i0]) / (at[i1] - at[i0]) * (t1 - t0)); }
+  return o;
+}
+function lightOff() { if (now.i < 0) return; now.i = -1; relight(); }
+function relight() {
+  if ($('#leafs')) { const n = document.querySelector(`#leafs .pa[data-p="${bk}"] .page canvas`); if (n) drawPage(n); return; }
+  document.querySelectorAll('.a canvas[data-v]').forEach(c => { if (c.width && (c.lit || +c.dataset.v === now.a && now.i >= 0)) { draw(c); c.lit = now.i >= 0 && +c.dataset.v === now.a; } });
+}
+let loop = 0;
+function follow() {
+  cancelAnimationFrame(loop); if (au.paused || !TM || !P.s || P.k) return;
+  const T = TM, t = au.currentTime + .04; let i = -1; for (let j = 0; j < T.length && T[j + 1] <= t; j += 2) i = T[j];
+  if (i !== now.i) {
+    now.i = i; relight();
+    const c = i >= 0 && $('.a.on canvas[data-v]'); // длинный аят прокручивается вслед за чтением
+    if (c && c.L) { let q = 0, ln = 0; for (; ln < c.L.length; ln++) { q += c.L[ln].length; if (i < q) break; } if (ln !== c.ln) { c.ln = ln; const y = c.getBoundingClientRect().top + c.em * (1.25 + ln * 1.85); if (y > innerHeight - 150 || y < 90) scrollBy({ top: y - innerHeight * .4, behavior: 'smooth' }); } }
+  }
+  loop = requestAnimationFrame(follow);
+}
+async function tune(s, a, k, u, my) { TM = null; lightOff(); now.s = s; now.a = a; try { const t = await timing(s, a, k, u); if (my === turn) { TM = t; follow(); } } catch {} }
+au.addEventListener('playing', () => follow()); au.addEventListener('pause', () => cancelAnimationFrame(loop)); au.addEventListener('seeked', () => follow());
 au.onplay = au.onpause = drawBar;
 au.ontimeupdate = () => { const i = $('#bar .line i'); if (i && au.duration && !au.src.endsWith('silent.mp3')) i.style.width = au.currentTime / au.duration * 100 + '%'; };
 au.onended = () => {
