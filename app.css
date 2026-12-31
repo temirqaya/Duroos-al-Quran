@@ -245,3 +245,6 @@ textarea.ar{font-size:25px;line-height:1.9;text-align:right}
 .tabs{grid-template-columns:repeat(3,1fr);gap:4px}.tabs button{font-size:17px}
 .less .big1{font-size:27px;line-height:1.95;direction:rtl;text-align:right;margin:6px 0 2px;text-wrap:balance}
 .less figure{margin:6px 0 16px}.less img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line)}.less figcaption{font-size:16px;color:#6b5433;margin-top:6px;text-align:center;text-wrap:balance}
+
+.ist{display:block;width:100%;box-sizing:border-box;margin:0 0 6px;padding:0 4px;background:#f8e3b4;border:0;border-radius:12px;font-size:19px;color:inherit}
+.drb.wq{border-style:solid;border-color:var(--line)}.drb.wq span{font-size:15px;color:#6b5433}

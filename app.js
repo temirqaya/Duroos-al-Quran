@@ -18,7 +18,9 @@ const api = (a, body, q = '') => BACK.api(a, body, q);
 let tt;
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3500); }
 const editor = () => S.role === 'editor';
-const has = (s, a, k = '') => !!S.audio[`${s}-${a}${k}`]; // k: '' чтение, t тафсир, p перевод, j z d v папки
+// Аузу хранится как 1-0 и звучит перед каждой сурой. Бисмиллях без своей записи берётся из Фатихи, 1-1.
+const akey = (s, a, k = '') => k || a > 0 ? `${s}-${a}${k}` : a < 0 ? '1-0' : s === 1 || s === 9 ? '' : S.audio[`${s}-0`] ? `${s}-0` : '1-1';
+const has = (s, a, k = '') => !!S.audio[akey(s, a, k)]; // k: '' чтение, t тафсир, p перевод, j z d v папки
 const hasBism = s => s !== 1 && s !== 9;
 const kinds = (s, k) => ((S.kinds || {})[s] || '').includes(k) || Object.keys(S.audio).some(x => x.startsWith(s + '-') && x.endsWith(k));
 function voiced(s) { let n = 0; for (let a = 1; a <= IDX[s - 1][2]; a++) if (has(s, a)) n++; return n; }
@@ -32,7 +34,7 @@ async function loadHand(s) {
   const [g, h] = await Promise.all([GL || j('quran/g.json'), HAND[s] || j(`quran/h${s}.json`)]);
   GL = g; HAND[s] = h;
 }
-const wordsOf = (s, a) => a ? HAND[s] && HAND[s][a - 1] : GL && GL.b;
+const wordsOf = (s, a) => a < 0 ? GL && GL.z && (a === -2 ? [...GL.z, ...GL.b] : GL.z) : a ? HAND[s] && HAND[s][a - 1] : GL && GL.b;
 function layout(c) {
   const ws = wordsOf(+c.dataset.s, +c.dataset.v), W = c.parentElement.clientWidth, em = parseFloat(getComputedStyle(c.parentElement).fontSize) * 1.12, sp = .2 * em;
   if (!ws || !W) return;
@@ -43,7 +45,7 @@ function layout(c) {
   for (let i = 0; i < 12 && n > 1; i++) { const m = (lo + hi) / 2; if (brk(m).length > n) lo = m; else hi = m; }
   const rows = brk(hi), len = r => r.reduce((t, w) => t + wd(w), 0) + sp * (r.length - 1), full = n > 1 ? Math.min(max, Math.max(...rows.map(len)) * 1.12) : 0;
   const lines = rows.map(r => { const add = r.length > 1 ? (full - len(r)) / (r.length - 1) : 0, gap = sp + (add > 0 && add < em * .85 ? add : 0); let x = 0; return r.map(w => { const q = [x, w]; x += wd(w) + gap; return q; }); });
-  c.L = lines; c.em = em; c.W = W; c.mid = c.dataset.v === '0';
+  c.L = lines; c.em = em; c.W = W; c.mid = +c.dataset.v <= 0;
   c.style.cssText = `display:block;width:${W}px;height:${Math.round(lines.length * em * 1.85 + em * .25)}px`;
   c.width = c.height = 0;
 }
@@ -72,7 +74,8 @@ function draw(c) {
 // Рисуются только аяты рядом с экраном, чтобы длинные суры не тормозили телефон.
 const eye = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) draw(e.target); else e.target.width = e.target.height = 0; }), { rootMargin: '900px 0px' });
 function paint(root) { eye.takeRecords(); root.querySelectorAll('canvas[data-v]').forEach(c => { eye.unobserve(c); layout(c); eye.observe(c); }); }
-const ayah = (s, a) => wordsOf(s, a) ? `<canvas data-s="${s}" data-v="${a}" role="img" aria-label="${esc(a ? text[s][a - 1] : BISM)}"></canvas>` : lafz(a ? text[s][a - 1] : BISM);
+const lineOf = (s, a) => a > 0 ? text[s][a - 1] : a ? ISTI + (a === -2 ? ' ' + BISM : '') : BISM;
+const ayah = (s, a) => wordsOf(s, a) ? `<canvas data-s="${s}" data-v="${a}" role="img" aria-label="${esc(lineOf(s, a))}"></canvas>` : lafz(lineOf(s, a));
 let rw = innerWidth;
 addEventListener('resize', () => { if (innerWidth !== rw) { rw = innerWidth; paint(document); if ($('#leafs')) book(bk); } });
 
@@ -91,6 +94,7 @@ function orn(inner) {
 const SUB = 'Аят за аятом', TITLE = '<span class="ar big" lang="ar">دُرُوسُ الْقُرْآنِ</span>';
 // Имя Аллаха красным, как в печатном Мусхафе.
 const lafz = t => t.split(' ').map(w => /^[وفبتلٱاأءآ]*لله(م)?$/.test(w.replace(/[^ء-غف-يٱ]/g, '')) ? `<span class="lf">${w}</span>` : w).join(' ');
+const ISTI = 'أَعُوذُ بِٱللَّهِ مِنَ ٱلشَّيۡطَٰنِ ٱلرَّجِيمِ';
 const BISM = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
 function gate() {
   stop();
@@ -128,7 +132,7 @@ function home() {
   const all = Object.keys(S.audio).filter(k => /-[1-9]\d*$/.test(k)).length, ed = editor();
   // Свежие аяты: последние записи, собранные по сурам.
   const fresh = [], seen = {};
-  Object.entries(S.audio).filter(([k]) => /\d$/.test(k)).sort((a, b) => b[1][0] - a[1][0]).slice(0, 40).forEach(([k]) => {
+  Object.entries(S.audio).filter(([k]) => /-[1-9]\d*$/.test(k)).sort((a, b) => b[1][0] - a[1][0]).slice(0, 40).forEach(([k]) => {
     const [s, a] = k.split('-').map(Number);
     if (!a) return;
     if (!seen[s]) { if (fresh.length === 3) return; fresh.push(seen[s] = { s, a: [] }); }
@@ -192,13 +196,13 @@ async function sura(s) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'asb') { fetch('quran/pages.json').then(r => r.json()).then(j => { PGS = j; location.hash = 'p-' + j.s[cur - 1]; }, () => toast('Не открылось. Проверьте интернет.')); return; }
     if (b.id === 'less') size(-4); if (b.id === 'more') size(4); if (b.id === 'many') many(s);
-    if (b.id === 'hide') { const all = [...document.querySelectorAll('#list .a')].map(x => +x.dataset.a); open = open.size ? new Set : new Set(all); refresh(s); }
+    if (b.id === 'hide') { const all = [...document.querySelectorAll('#list .a[data-a]')].map(x => +x.dataset.a); open = open.size ? new Set : new Set(all); refresh(s); }
   };
   $('#list').onclick = e => {
-    const el = e.target.closest('.a'); if (!el) return;
+    const el = e.target.closest('.a[data-a]'); if (!el) return;
     const a = +el.dataset.a;
     const k = tab === 't' || tab === 'p' ? tab : '';
-    if (e.target.closest('.set')) return one(s, a, k);
+    if (e.target.closest('.set')) return a < 0 && !k ? one(1, 0) : one(s, a, k);
     if (e.target.closest('.wr')) return write(s, a, k);
     if (e.target.closest('.see')) { open.has(a) ? open.delete(a) : open.add(a); return refresh(s); }
     if (e.target.closest('.know')) { const id = `${s}-${a}`; EZ.has(id) ? EZ.delete(id) : EZ.add(id); mem.set('ez', JSON.stringify([...EZ])); return refresh(s); }
@@ -219,7 +223,7 @@ const FOLD = {
 const unf = new Set; let fk = '', DR = null;
 const DONE = (() => { try { return new Set(JSON.parse(mem.get('done', '[]'))); } catch { return new Set; } })();
 // Черновики видит только учитель. Ученикам текст открывается после того, как учитель его проверил и сохранил.
-async function drafts() { if (DR || !editor()) return; try { DR = await (await fetch('quran/drafts.json')).json(); } catch { DR = null; } }
+async function drafts() { if (DR || !(editor() || fk === 'v')) return; try { DR = await (await fetch('quran/drafts.json')).json(); } catch { DR = null; } }
 // Готовый тафсир «Аль-Мухтасар» на весь Коран. По условиям QuranEnc.com текст менять нельзя.
 const MUH = {}, MSRC = 'Тафсир «Аль-Мухтасар», Центр тафсира. Источник: QuranEnc.com';
 async function muh(s) { if (MUH[s]) return; try { const r = await fetch(`quran/m${s}.json`); if (r.ok) MUH[s] = await r.json(); } catch {} }
@@ -258,12 +262,13 @@ const REST = { d: 'Другие дуа', j: 'Другие уроки', f: 'Др�
 function drawFolder() {
   const k = fk, F = FOLD[k], N = NOTES[0][k], L = Object.keys(N).map(Number).sort((a, b) => F.neu ? b - a : a - b), ed = editor();
   const left = k === 'z' && !ed ? L.filter(a => !DONE.has(a)).length : -1;
-  $('#cnt').textContent = !L.length ? (k === 'v' ? 'и ответы' : 'пока пусто') : left >= 0 ? (left ? `осталось сделать: ${left}` : 'всё сделано') : `${L.length} ${plural(L.length, ...F.w)}`;
-  const dr = ed && DR && Array.isArray(DR[k]) ? DR[k].map((x, i) => [x, i]).filter(([x]) => !L.some(a => N[a].h === x.h)) : [];
-  const CAT = { d: ['Чтение Корана', 'Дуа из Корана', 'Салават и зикр', 'Утро и вечер', 'Сон', 'Намаз и мечеть', 'Дом и еда', 'В трудную минуту', 'Защита', 'Семья и близкие', 'За умерших', 'Прощение', 'Рамадан', 'Хадж и умра', 'Дорога и погода'],
+  const wait = k === 'v' && DR && DR.v ? DR.v.filter(x => !L.some(a => N[a].h === x.h)).length : 0;
+  $('#cnt').textContent = wait ? `${L.length + wait} ${plural(L.length + wait, ...F.w)}` : !L.length ? (k === 'v' ? 'и ответы' : 'пока пусто') : left >= 0 ? (left ? `осталось сделать: ${left}` : 'всё сделано') : `${L.length} ${plural(L.length, ...F.w)}`;
+  const dr = (ed || k === 'v') && DR && Array.isArray(DR[k]) ? DR[k].map((x, i) => [x, i]).filter(([x]) => !L.some(a => N[a].h === x.h)) : [];
+  const CAT = { d: ['Чтение Корана', 'Дуа из Корана', 'Салават и зикр', 'Утро и вечер', 'Сон', 'Намаз и мечеть', 'Дом и еда', 'В трудную минуту', 'Защита', 'За родителей', 'За детей', 'Семья и близкие', 'За умерших', 'Прощение', 'Рамадан', 'Хадж и умра', 'Дорога и погода'],
     j: ['Основы', 'Махраджи', 'Сифаты', 'Твёрдые и мягкие', 'Нун с сукуном и танвин', 'Мим и гунна', 'Лям', 'Мадды', 'Хамза и соединение слов', 'Остановка', 'Особые места', 'Практика'],
     f: ['32 фарза', 'Иман', 'Ислам', 'Чистота', 'Намаз', 'Пост, закят, хадж'],
-    v: ['Омовение и чистота', 'Женские вопросы', 'Чтение и ошибки', 'Намаз', 'Аят саджда', 'Заучивание', 'Хатм', 'Дети', 'Занятия здесь'] }[k];
+    v: ['Чаще всего спрашивают', 'Омовение и чистота', 'Женские вопросы', 'Чтение и ошибки', 'Намаз', 'Аят саджда', 'Заучивание', 'Хатм', 'Дети', 'Душа и дуа', 'Занятия здесь'] }[k];
   const gr = CAT && L.some(a => N[a].c), dcat = OPEN[k];
   if (gr) { const o = x => { const i = CAT.indexOf(x || ''); return i < 0 ? 99 : i; }; L.sort((a, b) => o(N[a].c) - o(N[b].c) || a - b); }
   const kh = k === 'd' ? '<button class="drb kh" id="kh"><b>Дуа хатма, когда завершили Коран</b><span>Открыть</span></button>' : '';
@@ -273,7 +278,7 @@ function drawFolder() {
   $('#list').innerHTML = kh + (L.map((a, i) => { const ct = cat(N[a].c, 1); num++; if (gr && last !== dcat) return ct; const o = unf.has(k + a), h = has(0, a, k), dn = k === 'z' && !ed && DONE.has(a); return `${ct}<div class="le" data-a="${a}"><button class="hd2" aria-expanded="${o}"><span class="num ${dn ? 'full' : ''}">${dn ? '✓' : F.neu ? L.length - i : gr ? num : i + 1}</span><b>${esc(N[a].h)}</b><span class="ar2">${o ? '−' : '+'}</span></button>
     ${o ? `<div class="bd">${N[a].r ? `<p class="ar dua" lang="ar">${esc(N[a].r)}</p>` : ''}${N[a].x ? `${'jf'.includes(k) ? less(N[a].x) : `<p class="tx">${esc(N[a].x)}</p>`}` : ''}${h ? '<button class="btn ls">Слушать</button>' : ''}${k === 'z' && !ed ? `<button class="btn ${dn ? '' : 'line'} done" aria-pressed="${dn}">${dn ? 'Сделано ✓' : 'Отметить: сделано'}</button>` : ''}${ed ? `<div class="ed two"><button class="btn line wr">Изменить</button><button class="btn line set">${h ? 'Изменить голос' : 'Голос'}</button></div>` : ''}</div>` : ''}</div>`; }).join('')
     || (dr.length ? '' : `<p class="soon">${ed ? `Здесь пока пусто. Нажмите «${F.add}».` : F.no}</p>`))
-    + (dr.length ? `<h3 class="drh">${k === 'v' ? 'Ждут вашего ответа' : 'Черновики'}</h3><p class="hint">${k === 'v' ? 'Нажмите вопрос и напишите ответ. Ученики увидят его после сохранения. Голос можно добавить потом.' : 'Ученики их не видят. Проверьте и сохраните.'}</p>${dr.length > 2 && k !== 'v' ? `<button class="btn line" id="alld">Открыть все ученикам: ${dr.length}</button>` : ''}${dr.map(([x, i], j) => `${j ? '' : (last = '', '')}${cat(x.c)}<button class="drb" data-dr="${i}"><b>${esc(x.h)}</b><span>${k === 'v' ? 'Ответить' : 'Проверить'}</span></button>`).join('')}` : '');
+    + (dr.length ? `<h3 class="drh">${k === 'v' ? (ed ? 'Ждут вашего ответа' : 'Вопросы к оджа') : 'Черновики'}</h3><p class="hint">${k === 'v' ? (ed ? 'Нажмите вопрос и напишите ответ. Ученики увидят его после сохранения. Голос можно добавить потом.' : 'Ответ учительницы появится здесь, текстом или голосом.') : 'Ученики их не видят. Проверьте и сохраните.'}</p>${dr.length > 2 && k !== 'v' ? `<button class="btn line" id="alld">Открыть все ученикам: ${dr.length}</button>` : ''}${dr.map(([x, i], j) => `${j ? '' : (last = '', '')}${cat(x.c)}${ed ? `<button class="drb" data-dr="${i}"><b>${esc(x.h)}</b><span>${k === 'v' ? 'Ответить' : 'Проверить'}</span></button>` : `<div class="drb wq"><b>${esc(x.h)}</b><span>Скоро ответ</span></div>`}`).join('')}` : '');
   if (k === 'j' && L.length) $('#list').insertAdjacentHTML('beforeend', '<p class="src">Уроки сверены с книгой «‘Ильм таджвид. Шарх таджвид Карабаши», Казань, Хузур, 2021. Рисунок органов речи: учительница.</p>');
   if ('jf'.includes(k)) paint($('#list'));
 }
@@ -361,7 +366,8 @@ function drawEz() {
   const s = cur, L = text[s].map((_, i) => i + 1).filter(a => editor() || has(s, a)), k = L.filter(a => EZ.has(`${s}-${a}`)).length;
   $('#cnt').textContent = `выучено ${k} из ${L.length}`;
   $('.tools').innerHTML = L.length ? `<button class="btn" id="hide">${open.size ? 'Спрятать всё' : 'Открыть всё'}</button>${SIZE}` : SIZE;
-  $('#list').innerHTML = (L.length ? `<div class="meter ez"><i style="width:${k / L.length * 100}%"></i></div>` : '<p class="soon">Аяты для заучивания скоро появятся.</p>') + L.map(a => {
+  const head = L.length ? `<div class="a b"><div class="t ar" lang="ar">${ayah(s, -1)}</div></div>${hasBism(s) ? `<div class="a b"><div class="t ar" lang="ar">${ayah(s, 0)}</div></div>` : ''}` : '';
+  $('#list').innerHTML = (L.length ? `<div class="meter ez"><i style="width:${k / L.length * 100}%"></i></div>` : '<p class="soon">Аяты для заучивания скоро появятся.</p>') + head + L.map(a => {
     const kn = EZ.has(`${s}-${a}`), op = open.has(a);
     return `<div class="a ${has(s, a) ? 'has' : ''} ${P.s === s && P.a === a && !P.k ? 'on' : ''}" data-a="${a}">${has(s, a) ? `<button class="num" aria-label="Слушать аят ${a}">${a}</button>` : `<span class="num">${a}</span>`}<div class="t ar" lang="ar">${op ? ayah(s, a) : ayah(s, a).replace('<canvas ', '<canvas data-h="1" ')}</div>
       <div class="ed two">${has(s, a) ? '<button class="btn line ls">Слушать</button>' : ''}<button class="btn line see">${op ? 'Спрятать' : 'Открыть'}</button><button class="btn ${kn ? '' : 'line'} know" aria-pressed="${kn}">${kn ? 'Знаю ✓' : 'Знаю'}</button></div></div>`;
@@ -374,10 +380,10 @@ function drawRead() {
   $('#cnt').textContent = n === t.length ? ayat(n) : `озвучено ${n} из ${t.length}`;
   const row = (a, x) => {
     const h = has(s, a), on = P.s === s && P.a === a && !P.k;
-    return `<div class="a ${h ? 'has' : ''} ${a ? '' : 'b'} ${on ? 'on' : ''}" data-a="${a}">${a ? (h ? `<button class="num" aria-label="Слушать аят ${a}">${a}</button>` : `<span class="num">${a}</span>`) : ''}
-      <div class="t ar" lang="ar">${ayah(s, a)}</div>${ed ? `<div class="ed"><span>${h ? `Звук есть${S.audio[`${s}-${a}`][1] ? ', ' + time(S.audio[`${s}-${a}`][1]) : ''}` : 'Без звука'}</span><button class="btn line set">${h ? 'Изменить' : 'Поставить звук'}</button></div>` : ''}</div>`;
+    return `<div class="a ${h ? 'has' : ''} ${a > 0 ? '' : 'b'} ${on ? 'on' : ''}" data-a="${a}">${a > 0 ? (h ? `<button class="num" aria-label="Слушать аят ${a}">${a}</button>` : `<span class="num">${a}</span>`) : ''}
+      <div class="t ar" lang="ar">${ayah(s, a)}</div>${ed ? `<div class="ed"><span>${h ? (a < 0 || (!a && akey(s, a) === '1-1') ? 'Звук общий' : `Звук есть${S.audio[akey(s, a)][1] ? ', ' + time(S.audio[akey(s, a)][1]) : ''}`) : a < 0 ? 'Запишите один раз' : a ? 'Без звука' : 'Возьмётся из Фатихи'}</span><button class="btn line set">${h ? 'Изменить' : 'Поставить звук'}</button></div>` : ''}</div>`;
   };
-  let h = hasBism(s) ? row(0, BISM) : '', g = 0;
+  let h = row(-1) + (hasBism(s) ? row(0, BISM) : ''), g = 0;
   const gap = to => { if (!g) return; h += `<p class="gap">${g === to ? `Аят ${g} скоро появится` : `Аяты ${g}–${to} скоро появятся`}</p>`; g = 0; };
   t.forEach((x, i) => {
     const a = i + 1;
@@ -472,7 +478,8 @@ async function leaf(el) {
   if (!el.isConnected || el.textContent !== 'Открываю страницу…') return;
   if (tr ? ss.some(s => !TRS[s]) : !GL || ss.some(s => !HAND[s])) { el.innerHTML = '<p class="wait">Страница не загрузилась. Проверьте интернет и перелистните ещё раз.</p>'; return; }
   if (!tr) { el.innerHTML = `<div class="page"><canvas role="img" aria-label="Страница ${n}"></canvas></div>`; const c = el.querySelector('canvas'); c.n = n; drawPage(c);
-    if (!n) el.firstChild.insertAdjacentHTML('beforeend', '<div class="bef"><b>Перед чтением</b><p class="ar" lang="ar">أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ</p><p>Прибегаю к Аллаху от шайтана, побиваемого камнями.</p></div>');
+    if (!isKh(n)) { const v = ss.includes(9) || PGS.p[n].some(l => l[0] === 'b') || !n ? -1 : -2, i = document.createElement('button'); i.className = 'ist'; i.innerHTML = ayah(0, v); el.prepend(i); paint(el);
+      i.onclick = () => { const g = PGS.p[n].find(l => l[0] === 'w')[1].find(g => !g[2]) || PGS.p[n].find(l => l[0] === 'w')[1][0]; if (has(1, -1)) play(g[0], -1, true); else toast('Аузу ещё не озвучено'); }; }
     return; }
   if (isKh(n)) { el.innerHTML = `<div class="page"><div class="tr" dir="ltr"><h3>Дуа хатма</h3>${KHT[n - PGS.n - 1].split('\n').map(t => `<p>${t}</p>`).join('')}<p class="src">Дуа из Мусхафа издания Diyanet. Перевод сделан для этого сайта</p></div></div>`; return; }
   // Перевод аята стоит на той странице, где аят начинается.
@@ -487,7 +494,7 @@ async function leaf(el) {
   el.innerHTML = `<div class="page"><div class="tr" dir="ltr">${h}${fn ? `<div class="fn">${fn}</div>` : ''}<p class="src">${TSRC}</p></div></div>`;
 }
 function drawPage(c) {
-  const box = c.parentElement, L = PGS.p[c.n], W = box.clientWidth - 30, H0 = box.parentElement.clientHeight - 18 - 16;
+  const box = c.parentElement, L = PGS.p[c.n], W = box.clientWidth - 30, H0 = box.parentElement.clientHeight - 18 - 16 - (box.previousElementSibling ? box.previousElementSibling.offsetHeight + 6 : 0);
   if (W <= 0) return;
   const tall = l => l[0] === 'h' || l[0] === 'k', units = L.reduce((t, l) => t + (tall(l) ? 2 : 1), 0), few = units < 14;
   const em = Math.min(W / 15.6, few ? 99 : H0 / units / 1.55), lh = few ? em * 2.1 : Math.max(em * 1.72, Math.min(em * 2.1, H0 / units));
@@ -524,19 +531,19 @@ function drawPage(c) {
 
 /* ---------- плеер ---------- */
 const au = new Audio(); au.preload = 'auto';
-const P = { s: 0, a: -1, k: '', left: 0, rep: +mem.get('rep', 1), speed: +mem.get('speed', 1) };
+const P = { s: 0, a: -9, k: '', left: 0, rep: +mem.get('rep', 1), speed: +mem.get('speed', 1) };
 const REPS = [1, 3, 5, 10, 0], SPEEDS = [1, .85, .7];
 function play(s, a, toggle, k = '') {
   if (toggle && P.s === s && P.a === a && P.k === k && au.src.startsWith('blob:')) return au.paused ? au.play().catch(noPlay) : au.pause();
   P.s = s; P.a = a; P.k = k; P.left = k ? 1 : P.rep;
-  start(`${s}-${a}${k}`);
-  if (a && !k) mem.set('last', `${s}-${a}`);
+  start(akey(s, a, k), s, a, k);
+  if (a > 0 && !k) mem.set('last', `${s}-${a}`);
   mark(true); drawBar();
 }
 // Звук сначала скачивается и расшифровывается. Айфон разрешает играть только по нажатию,
 // поэтому в момент нажатия плеер «открывается» тишиной, а потом получает настоящий звук.
 let turn = 0, opened = false;
-async function start(k) {
+async function start(k, s, a, kd) {
   const my = ++turn, got = BACK.ready(k), run = u => { au.src = u; au.defaultPlaybackRate = au.playbackRate = P.speed; au.play().then(() => { opened = true; }, noPlay); };
   if (got) run(got);
   else {
@@ -545,12 +552,11 @@ async function start(k) {
     catch (e) { if (my === turn) { au.pause(); toast(e.message); drawBar(); } return; }
   }
   // Следующий аят готовится заранее, чтобы не было паузы.
-  if (/[a-z]$/.test(k)) return;
-  const [s, a] = k.split('-').map(Number);
-  for (let n = a + 1; n <= IDX[s - 1][2]; n++) if (has(s, n)) { BACK.url(`${s}-${n}`).catch(() => {}); break; }
+  if (kd) return;
+  for (let n = a + 1; n <= IDX[s - 1][2]; n++) if (has(s, n)) { BACK.url(akey(s, n)).catch(() => {}); break; }
 }
 function noPlay(e) { if (e && e.name === 'AbortError') return; toast('Звук не запустился. Нажмите ещё раз или проверьте интернет.'); drawBar(); }
-function stop() { turn++; au.pause(); au.removeAttribute('src'); P.s = 0; P.a = -1; bar.hidden = true; document.body.classList.remove('pl'); }
+function stop() { turn++; au.pause(); au.removeAttribute('src'); P.s = 0; P.a = -9; bar.hidden = true; document.body.classList.remove('pl'); }
 function mark(scroll) {
   document.querySelectorAll('.a.on').forEach(x => x.classList.remove('on'));
   if ($('#leafs')) { // в книге страница перелистывается вслед за чтением
@@ -563,9 +569,9 @@ function mark(scroll) {
   const r = el.getBoundingClientRect();
   if (scroll && (r.top < 80 || r.bottom > innerHeight - 110)) el.scrollIntoView({ block: r.height > innerHeight * .6 ? 'start' : 'center', behavior: 'smooth' });
 }
-function step(d) { if (!P.s) return false; for (let a = P.a + d; a >= 0 && a <= IDX[P.s - 1][2]; a += d) if (has(P.s, a, P.k)) { play(P.s, a, false, P.k); return true; } return false; }
+function step(d) { if (!P.s) return false; for (let a = P.a + d; a >= (P.k ? 0 : -1) && a <= IDX[P.s - 1][2]; a += d) if (has(P.s, a, P.k)) { play(P.s, a, false, P.k); return true; } return false; }
 function drawBar() {
-  if (P.a < 0) return;
+  if (!P.s) return;
   bar.hidden = false; document.body.classList.add('pl');
   bar.innerHTML = `<div class="in"><div class="line"><i></i></div><button class="opt" id="rep">Повтор<b>${P.rep ? P.rep + ' ' + plural(P.rep, 'раз', 'раза', 'раз') : '∞'}</b></button>
     <div class="mid"><button class="ic" id="pv" aria-label="Предыдущий аят">${IC.prev}</button><button class="play" id="pp" aria-label="${au.paused ? 'Слушать' : 'Пауза'}">${au.paused ? IC.play : IC.pause}</button><button class="ic" id="nx" aria-label="Следующий аят">${IC.next}</button></div>
@@ -651,7 +657,7 @@ function write(s, a, kd) {
 }
 function one(s, a, kd = '') {
   const k = `${s}-${a}${kd}`, has = (x, y) => !!S.audio[`${x}-${y}${kd}`];
-  openSheet(`${headHtml(`${S.voice === 'm' ? 'Мужской голос. ' : ''}${FOLD[kd] ? esc(NOTES[0][kd][a].h) : `${kd ? TABS[kd] : IDX[s - 1][0]}, ${a ? 'аят ' + a : kd ? 'о суре' : 'Бисмиллях'}`}`)}${(a || !kd) && !FOLD[kd] ? `<div class="t ar" lang="ar">${ayah(s, a)}</div>` : ''}<div id="w"></div><input type="file" id="file" accept="${ACC}" hidden>`);
+  openSheet(`${headHtml(`${S.voice === 'm' ? 'Мужской голос. ' : ''}${FOLD[kd] ? esc(NOTES[0][kd][a].h) : !a && !kd && s === 1 ? 'Аузу, один раз для всех сур' : `${kd ? TABS[kd] : IDX[s - 1][0]}, ${a ? 'аят ' + a : kd ? 'о суре' : 'Бисмиллях'}`}`)}${(a || !kd) && !FOLD[kd] ? `<div class="t ar" lang="ar">${ayah(s, !a && s === 1 ? -1 : a)}</div>` : ''}<div id="w"></div><input type="file" id="file" accept="${ACC}" hidden>`);
   paint(sheet);
   const w = $('#w');
   const start = msg => {
@@ -703,7 +709,7 @@ function refresh(s, a) { if (!s) return $('.les') && drawFolder(); if (cur === s
 // Несколько файлов сразу. Номер аята берётся из имени (5.mp3, 002005.mp3), иначе по порядку на пустые места.
 function many(s) {
   openSheet(`${headHtml(`${IDX[s - 1][0]}: ${S.voice === 'm' ? 'мужской' : 'женский'} голос`)}<p class="hint">Выберите один или несколько файлов. Если назвать их номером аята (1, 2, 3), они сами встанут на место.</p><div id="w"><div class="stack"><button class="btn" id="pick">Выбрать файлы</button></div></div><input type="file" id="file" accept="${ACC}" multiple hidden>`);
-  const w = $('#w'), max = text[s].length, lo = hasBism(s) ? 0 : 1;
+  const w = $('#w'), max = text[s].length, lo = s === 9 ? 1 : 0, zero = s === 1 ? 'Аузу' : 'Бисмиллях', has = (x, y) => !!S.audio[`${x}-${y}`];
   $('#pick').onclick = () => $('#file').click();
   $('#file').onchange = e => {
     const fs = [...e.target.files].sort((a, b) => a.name.localeCompare(b.name, 'ru', { numeric: true })); if (!fs.length) return;
@@ -716,7 +722,7 @@ function many(s) {
       return a;
     });
     let nx = 1; at.forEach((a, i) => { if (a !== -1) return; while (nx <= max && (used.has(nx) || has(s, nx))) nx++; at[i] = nx <= max ? nx : -2; used.add(nx); });
-    const opts = v => `<option value="-2">Не ставить</option>` + Array.from({ length: max - lo + 1 }, (_, i) => i + lo).map(a => `<option value="${a}" ${a === v ? 'selected' : ''}>${a ? 'Аят ' + a : 'Бисмиллях'}${has(s, a) ? ' (заменить)' : ''}</option>`).join('');
+    const opts = v => `<option value="-2">Не ставить</option>` + Array.from({ length: max - lo + 1 }, (_, i) => i + lo).map(a => `<option value="${a}" ${a === v ? 'selected' : ''}>${a ? 'Аят ' + a : zero}${has(s, a) ? ' (заменить)' : ''}</option>`).join('');
     w.innerHTML = `<div class="files">${fs.map((f, i) => `<div><span>${esc(f.name)}</span><select aria-label="Аят для ${esc(f.name)}">${opts(at[i])}</select></div>`).join('')}</div><p class="err" role="alert"></p><div class="stack"><button class="btn" id="go">Поставить на сайт</button></div>`;
     $('#go').onclick = async () => {
       const rows = [...w.querySelectorAll('.files>div')], er = w.querySelector('.err'), jobs = rows.map((r, i) => ({ r, f: fs[i], a: r.querySelector('select') ? +r.querySelector('select').value : -2 })).filter(j => j.a >= 0);
@@ -732,7 +738,7 @@ function many(s) {
       }
       if (done.length) {
         b.textContent = 'Сохраняю…';
-        try { await put(s, done.map(j => j.x)); done.forEach(j => { j.r.children[1].outerHTML = `<span class="ok">${j.a ? 'Аят ' + j.a : 'Бисмиллях'}: готово</span>`; }); }
+        try { await put(s, done.map(j => j.x)); done.forEach(j => { j.r.children[1].outerHTML = `<span class="ok">${j.a ? 'Аят ' + j.a : zero}: готово</span>`; }); }
         catch (x) { busy = false; w.querySelectorAll('select').forEach(y => y.disabled = false); b.disabled = false; b.textContent = 'Попробовать ещё раз'; er.textContent = x.message; return; }
       }
       busy = false; refresh(s);
