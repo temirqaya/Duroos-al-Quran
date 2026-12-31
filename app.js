@@ -152,7 +152,7 @@ function home() {
   app.innerHTML = `<div class="crown">${orn(TITLE)}</div><header class="top"><div class="in"><div class="row"><h1>${esc(S.title)}</h1><button class="link" id="menu">${ed ? 'Настройки' : 'Выйти'}</button></div>
     <p class="sum">${ed ? `Озвучено ${all} из 6236 аятов` : all ? `Можно слушать: ${ayat(all)}` : ''}</p>
     ${ed ? `<div class="meter"><i style="width:${all ? Math.max(1, all / 62.36) : 0}%"></i></div>` : ''}</div></header>
-  <main>${tab === 'read' ? '<div id="today"></div>' : ''}${tabs(tab)}${ed && tab === 'read' ? '<button class="bookc" id="kab"><svg viewBox="0 0 60 46" aria-hidden="true"><rect x="8" y="4" width="44" height="38" rx="6" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5"/><path d="M8 15h44M8 24h44M8 33h44M24 4v38M34 15v27M43 15v27" stroke="#816c4c" stroke-width="1.8"/></svg><span><b>Ученики и табель</b><small>Видите только вы</small></span></button>' : ''}${tab === 'read' && last[1] && has(last[0], last[1]) ? `<h2>Продолжить</h2><div class="fresh"><button data-s="${last[0]}" data-a="${last[1]}"><b>${IDX[last[0] - 1][0]}</b><span>аят ${last[1]}</span></button></div>` : ''}
+  <main>${tab === 'read' ? '<div id="today"></div>' : ''}${!ed && tab === 'read' ? '<div id="rpt"></div>' : ''}${tabs(tab)}${!ed && tab === 'ez' ? '<div id="rpt"></div>' : ''}${ed && tab === 'read' ? '<button class="bookc" id="kab"><svg viewBox="0 0 60 46" aria-hidden="true"><rect x="8" y="4" width="44" height="38" rx="6" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5"/><path d="M8 15h44M8 24h44M8 33h44M24 4v38M34 15v27M43 15v27" stroke="#816c4c" stroke-width="1.8"/></svg><span><b>Ученики и табель</b><small>Видите только вы</small></span></button>' : ''}${tab === 'read' && last[1] && has(last[0], last[1]) ? `<h2>Продолжить</h2><div class="fresh"><button data-s="${last[0]}" data-a="${last[1]}"><b>${IDX[last[0] - 1][0]}</b><span>аят ${last[1]}</span></button></div>` : ''}
     ${tab === 'read' && fresh.length && few > 2 ? `<h2>Новые аяты</h2><div class="fresh">${fresh.map(f => { f.a.sort((x, y) => x - y); return `<button data-s="${f.s}" data-a="${f.a[0]}"><b>${IDX[f.s - 1][0]}</b><span>${f.a.length > 1 ? `${ayat(f.a.length)}, с ${f.a[0]}-го` : `аят ${f.a[0]}`}</span></button>`; }).join('')}</div>` : ''}
     ${tab === 'read' ? `<button class="bookc" id="obook"><svg viewBox="0 0 60 46" aria-hidden="true"><path d="M30 8C22 2 11 2 3 5v33c8-3 19-3 27 3 8-6 19-6 27-3V5C49 2 38 2 30 8z" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5"/><path d="M30 8v33" stroke="#816c4c" stroke-width="2"/><path d="M36 13c5-2 10-2 15-1M36 20c5-2 10-2 15-1M36 27c5-2 10-2 15-1M9 12c5-1 10-1 15 1M9 19c5-1 10-1 15 1M9 26c5-1 10-1 15 1" stroke="#b59c6c" stroke-width="2" fill="none"/></svg><span><b>Коран книгой</b><small>${+mem.get('page', 0) ? `Продолжить: ${pageName(+mem.get('page', 0))}` : 'Весь Коран и перевод'}</small></span></button>` : ''}
     <h2>${tab === 't' ? 'Тафсир всех сур' : tab === 'p' ? 'Перевод всех сур' : tab === 'ez' ? 'Заучивание сур' : 'Суры'}</h2><input id="find" type="search" ${seek ? '' : 'hidden'} placeholder="Название или номер" aria-label="Найти суру" value="${esc(find)}">
@@ -171,7 +171,7 @@ function home() {
   list();
   $('#find').oninput = e => { find = e.target.value; list(); };
   if ($('#obook')) $('#obook').onclick = () => { location.hash = 'p-' + (+mem.get('page', 0) || 0); };
-  if (tab === 'read') today();
+  rvw = null; if (tab === 'read') today(); rpCard();
   if ($('#kab')) $('#kab').onclick = () => { location.hash = 'u'; };
   $('#menu').onclick = () => ed ? settings() : logout();
   $('main').onclick = e => {
@@ -218,7 +218,7 @@ async function sura(s) {
     if (e.target.closest('.set')) return a < 0 && !k ? one(1, 0) : one(s, a, k);
     if (e.target.closest('.wr')) return write(s, a, k);
     if (e.target.closest('.see')) { open.has(a) ? open.delete(a) : open.add(a); return refresh(s); }
-    if (e.target.closest('.know')) { const id = `${s}-${a}`; if (EZ.has(id)) EZ.delete(id); else { EZ.add(id); snd(soft); } mem.set('ez', JSON.stringify([...EZ])); return refresh(s); }
+    if (e.target.closest('.know')) { const id = `${s}-${a}`; if (EZ.has(id)) EZ.delete(id); else { EZ.add(id); snd(soft); } mem.set('ez', JSON.stringify([...EZ])); learn(s, a, EZ.has(id)); return refresh(s); }
     if (k) { if (e.target.closest('.ls')) play(s, a, true, k); else if (a && has(s, a) && !e.target.closest('.tx,.ed')) play(s, a, true); return; }
     if (tab === 'ez' && !e.target.closest('.ls,.num')) return;
     if (has(s, a)) play(s, a, true);
@@ -499,17 +499,69 @@ function drawNotes(k) {
   if (k === 't' && S.src && (ed || got.length)) $('#list').insertAdjacentHTML('beforeend', `<p class="src">${esc(S.src)}</p>`);
   paint($('#list'));
 }
+/* ---------- повторение выученного ---------- */
+// Выученное возвращается: завтра, через 3 дня, неделю и месяц. Короткая сура повторяется целиком, длинная по 10 аятов.
+const STEP = [1, 3, 7, 30], today0 = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
+let RP = (() => { try { return JSON.parse(mem.get('rp', '{}')) || {}; } catch { return {}; } })(), rvw = null;
+const rpSave = () => mem.set('rp', JSON.stringify(RP));
+const unitOf = (s, a) => IDX[s - 1][2] <= 15 ? `${s}` : `${s}:${(a - 1) / 10 | 0}`;
+const unitAy = u => [...EZ].filter(k => { const [s, a] = k.split('-').map(Number); return unitOf(s, a) === u; }).map(k => +k.split('-')[1]).sort((x, y) => x - y);
+function learn(s, a, on) { // новый аят: повторить завтра
+  const u = unitOf(s, a); if (on) RP[u] = { n: 0, d: today0() + 1 }; else if (!unitAy(u).length) delete RP[u]; rpSave();
+}
+function units() { // то, что выучили до появления повторения, приходит сегодня
+  const all = new Set([...EZ].map(k => unitOf(...k.split('-').map(Number)))); let ch = false;
+  for (const u of all) if (!RP[u]) { RP[u] = { n: 0, d: today0() }; ch = true; }
+  for (const u in RP) if (!all.has(u)) { delete RP[u]; ch = true; }
+  if (ch) rpSave(); return Object.entries(RP).sort((x, y) => x[1].d - y[1].d);
+}
+const due = () => units().filter(([, r]) => r.d <= today0()).map(([u]) => u);
+const uName = u => IDX[parseInt(u) - 1][0], uSpan = u => { const A = unitAy(u), n = IDX[parseInt(u) - 1][2]; if (A.length === n) return 'вся сура'; const g = []; A.forEach(a => { const l = g[g.length - 1]; l && a === l[1] + 1 ? l[1] = a : g.push([a, a]); }); return `${A.length > 1 ? 'аяты' : 'аят'} ${g.map(([x, y]) => x === y ? x : `${x}–${y}`).join(', ')}`; };
+const when = d => { const n = d - today0(); return n <= 0 ? 'сегодня' : n === 1 ? 'завтра' : `через ${n} ${plural(n, 'день', 'дня', 'дней')}`; };
+function rpCard() {
+  const el = $('#rpt'); if (!el) return; const D = due(), all = units();
+  el.innerHTML = D.length ? `<section class="td rp"><h2>Повторение</h2>${D.slice(0, 5).map(u => `<button class="rpu" data-u="${u}"><b>${uName(u)}</b><small>${uSpan(u)}</small></button>`).join('')}${D.length > 5 ? `<p>И ещё ${D.length - 5}. Хватит и пяти в день.</p>` : ''}</section>`
+    : tab !== 'ez' ? '' : `<section class="td rp"><h2>Повторение</h2><p>${all.length ? `На сегодня всё. ${when(all[0][1].d)[0].toUpperCase() + when(all[0][1].d).slice(1)}: ${uName(all[0][0])}, ${uSpan(all[0][0])}.` : 'Выучили аят? Нажмите «Знаю», и завтра он придёт сюда на повторение.'}</p></section>`;
+  el.onclick = e => { const b = e.target.closest('[data-u]'); if (b) review(b.dataset.u); };
+}
+function review(u) { stop(); rvw = u; tab = 'ez'; const h = 's-' + parseInt(u); if (location.hash === '#' + h) { open = new Set; drawList(); scrollTo(0, 0); } else location.hash = h; }
+function answer(ok) {
+  const u = rvw, r = RP[u] || { n: 0 }; r.n = ok ? Math.min(r.n + 1, STEP.length - 1) : 0; r.d = today0() + STEP[r.n]; RP[u] = r; rpSave(); if (ok) { stop(); snd(soft); }
+  toast(`${uName(u)}: снова ${when(r.d)}`); const n = due()[0]; if (n) review(n); else { rvw = null; stop(); location.hash = ''; }
+}
+document.addEventListener('click', e => { if (e.target.closest('.tabs button')) rvw = null; }, true);
+
+/* ---------- ежедневное напоминание через календарь телефона ---------- */
+// Сайт без сервера не может сам присылать уведомления, поэтому напоминает календарь.
+function remind() {
+  const T = []; for (let h = 4; h < 24; h++) for (const m of ['00', '30']) T.push(`${String(h).padStart(2, '0')}:${m}`);
+  openSheet(`${headHtml('Напоминание')}<p class="hint">Каждый день в это время телефон напомнит открыть Коран.</p><label for="rt">Во сколько</label><select id="rt">${T.map(t => `<option ${t === mem.get('rt', '20:00') ? 'selected' : ''}>${t}</option>`).join('')}</select><div class="stack"><a class="btn" id="r1" target="_blank" rel="noopener"></a><a class="btn line" id="r2" target="_blank" rel="noopener"></a></div><p class="hint">Откроется календарь, нажмите «Добавить» или «Сохранить». Чтобы отменить, удалите это событие в календаре.</p>`);
+  const set = () => {
+    const t = $('#rt').value.replace(':', ''), d = new Date(), z = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}T`; mem.set('rt', $('#rt').value);
+    const end = `${t.slice(0, 2)}${String(+t.slice(2) + 10).padStart(2, '0')}`, here = location.origin + location.pathname;
+    const L = [['Календарь iPhone', `napominanie/${t}.ics`], ['Google Календарь', `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('Уроки Корана')}&dates=${z}${t}00/${z}${end}00&recur=RRULE:FREQ=DAILY&details=${encodeURIComponent('Время для Корана: ' + here)}`]];
+    if (!IOS) L.reverse(); [$('#r1'), $('#r2')].forEach((x, i) => { x.textContent = L[i][0]; x.href = L[i][1]; });
+  };
+  set(); $('#rt').onchange = set;
+  if (window.DEMO) [$('#r1'), $('#r2')].forEach(x => { x.onclick = e => { e.preventDefault(); toast('Напоминание работает на настоящем сайте'); }; });
+}
+document.addEventListener('click', e => { if (e.target.closest('.rmd')) remind(); });
+// Сайт мог остаться открытым с вечера: утром карточка обновляется сама.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) rpCard(); });
+
 // Заучивание: аят спрятан, видно только первое слово. Выученное помнит телефон ученика.
 function drawEz() {
-  const s = cur, L = text[s].map((_, i) => i + 1).filter(a => editor() || has(s, a)), k = L.filter(a => EZ.has(`${s}-${a}`)).length;
-  $('#cnt').textContent = `выучено ${k} из ${L.length}`;
+  if (rvw && parseInt(rvw) !== cur) rvw = null;
+  const s = cur, L = rvw ? unitAy(rvw) : text[s].map((_, i) => i + 1).filter(a => editor() || has(s, a)), k = L.filter(a => EZ.has(`${s}-${a}`)).length;
+  $('#cnt').textContent = rvw ? `Повторение: ${uSpan(rvw)}` : `выучено ${k} из ${L.length}`;
   $('.tools').innerHTML = L.length ? `<button class="btn" id="hide">${open.size ? 'Спрятать всё' : 'Открыть всё'}</button>${SIZE}` : SIZE;
   const head = L.length ? `<div class="a b"><div class="t ar" lang="ar">${ayah(s, -1)}</div></div>${hasBism(s) ? `<div class="a b"><div class="t ar" lang="ar">${ayah(s, 0)}</div></div>` : ''}` : '';
-  $('#list').innerHTML = (L.length ? `<div class="meter ez"><i style="width:${k / L.length * 100}%"></i></div>` : '<p class="soon">Аяты для заучивания скоро появятся.</p>') + head + L.map(a => {
+  $('#list').innerHTML = (rvw ? '<p class="rph">Прочитайте по памяти, потом откройте и сверьте.</p>' : L.length ? `<div class="meter ez"><i style="width:${k / L.length * 100}%"></i></div>` : '<p class="soon">Аяты для заучивания скоро появятся.</p>') + head + L.map(a => {
     const kn = EZ.has(`${s}-${a}`), op = open.has(a);
     return `<div class="a ${has(s, a) ? 'has' : ''} ${P.s === s && P.a === a && !P.k ? 'on' : ''}" data-a="${a}">${has(s, a) ? `<button class="num" aria-label="Слушать аят ${a}">${a}</button>` : `<span class="num">${a}</span>`}<div class="t ar" lang="ar">${op ? ayah(s, a) : ayah(s, a).replace('<canvas ', '<canvas data-h="1" ')}</div>
-      <div class="ed two">${has(s, a) ? '<button class="btn line ls">Слушать</button>' : ''}<button class="btn line see">${op ? 'Спрятать' : 'Открыть'}</button><button class="btn ${kn ? '' : 'line'} know" aria-pressed="${kn}">${kn ? 'Знаю ✓' : 'Знаю'}</button></div></div>`;
-  }).join('');
+      <div class="ed two">${has(s, a) ? '<button class="btn line ls">Слушать</button>' : ''}<button class="btn line see">${op ? 'Спрятать' : 'Открыть'}</button>${rvw ? '' : `<button class="btn ${kn ? '' : 'line'} know" aria-pressed="${kn}">${kn ? 'Знаю ✓' : 'Знаю'}</button>`}</div></div>`;
+  }).join('') + (rvw ? `<div class="rpa"><button class="btn" id="ry">Помню</button><button class="btn line" id="rn">${S.g === 'm' ? 'Забыл' : 'Забыла'}</button></div>` : '');
+  if (rvw) { $('#ry').onclick = () => answer(true); $('#rn').onclick = () => answer(false); }
   paint($('#list'));
 }
 function drawRead() {
@@ -690,7 +742,7 @@ const snd = fn => { if (!sndOn || !au.paused || !SC || SC.state !== 'running') r
 const CRED = '<p class="cred"><span>Идея и задумка</span><b>Умерова Лиля Руштиевна</b><b>Умеров Эмир-Асан Сабриевич</b><span>Дизайн и составление сайта</span><b>Эльмаза Темиркалиева</b></p>';
 // Слова учителей на странице «О приложении». Учитель может заменить их своими: NOTES[0].o[1]
 const ABOUT = "Ассаляму алейкум ва рахматуллахи ва баракятух, дорогие ученики!\nЭтот хизмет, наш труд ради Корана, мы делаем как садака джария. Это доброе дело, награда за которое, ин ша Аллах, продолжается и после смерти человека (хадис у Муслима, 1631).\nЗа каждую прочитанную букву Книги Аллаха даётся награда, и она умножается в десять раз (хадис у ат-Тирмизи, 2910).\nПусть каждая буква, которую вы здесь выучите, станет наградой и для вас, и для всех, кто вложил сюда свой труд.\n# Наше дуа\nرَبَّنَا تَقَبَّلۡ مِنَّآ إِنَّكَ أَنتَ ٱلسَّمِيعُ ٱلۡعَلِيمُ | 2:127 | Господь наш! Прими от нас. Поистине, Ты Слышащий, Знающий.\nО Аллах! Прими этот труд и сделай его искренним, только ради Тебя.\nО Аллах! Сделай Коран светом наших сердец, утешением в печали и спутником на всю жизнь.\nО Аллах! Облегчи чтение тому, кому трудно, и дай терпения тому, кто только начинает.\nО Аллах! Сделай каждую выученную здесь букву садакой джария для наших родителей, наших учителей и всех, кто помогал.\nО Аллах! Сделай Коран нашим заступником в Судный день и собери нас вместе в Раю.\nرَبَّنَا ٱغۡفِرۡ لِي وَلِوَٰلِدَيَّ وَلِلۡمُؤۡمِنِينَ يَوۡمَ يَقُومُ ٱلۡحِسَابُ | 14:41 | Господь наш! Прости меня, моих родителей и верующих в День расчёта.\nАмин.\n# Просьба к вам\nНе забывайте нас в своих дуа. А то, что выучили, передайте дальше: лучший из вас тот, кто изучает Коран и обучает ему других (хадис у аль-Бухари, 5027).\nС любовью к вам, ваши учителя";
-const foot = () => `<p class="foot"><button type="button" id="abt">О нашей работе</button>${alone() ? '' : '<button type="button" class="inst">Установить на экран</button>'}</p>`;
+const foot = () => `<p class="foot"><button type="button" id="abt">О нашей работе</button>${S.role ? '<button type="button" class="rmd">Напоминание</button>' : ''}${alone() ? '' : '<button type="button" class="inst">Установить на экран</button>'}</p>`;
 const srcs = () => `<p class="src">${S.src ? esc(S.src) + '<br>' : ''}${MSRC}<br>${TSRC}${QARI.on && S.g === 'm' ? `<br>Чтение: ${QARI.name}, <a href="${QARI.site}" target="_blank" rel="noopener">${QARI.site.replace(/^https:..(www.)?/, '')}</a>` : ''}<br>Почерк Мусхафа: Süleyman Feyzullahoğlu${S.g === 'm' ? '<br>Время слов: Quran Word Timings, CC BY 4.0' : ''}</p>`;
 async function about() {
   if (!S.role) { openSheet(`${headHtml('О нашей работе')}${CRED}<div class="stack"><button class="btn" onclick="closeSheet()">Закрыть</button></div>`); return; }
@@ -734,7 +786,7 @@ async function today() {
   if (ed) { el.innerHTML = `${ann}<button class="btn line wide" id="nann">Написать объявление</button>`; el.onclick = e => { const o = e.target.closest('[data-o]'); if (o) announce(o.dataset.o); else if (e.target.closest('#nann')) announce(); }; return; }
   const Z = NOTES[0].z, L = Object.keys(Z).map(Number).sort((a, b) => b - a), T = L.filter(a => !DONE.has(a)).slice(0, 2), sent = L.length && !T.length;
   const task = a => { const m = Z[a]; return `<div class="tk" data-a="${a}"><b>${esc(m.h)}</b>${m.x ? `<p>${esc(m.x)}</p>` : ''}<div class="tb">${m.s ? '<button class="btn go">Начать</button>' : ''}<button class="btn line dn">Сделано</button>${m.q || m.u ? '<button class="btn line mr">Подробнее</button>' : ''}</div></div>`; };
-  el.innerHTML = `${ann}<section class="td"><h2>Сегодня</h2>${T.length ? T.map(task).join('') : sent ? `<p>Все задания сделаны. Ма ша Аллах!</p><div class="tb"><button class="btn say">Сообщить учителю</button></div>` : has(1, 1) ? '<p>Послушайте <span style="white-space:nowrap">Аль-Фатиху</span> и повторите за голосом, аят за аятом.</p><div class="tb"><button class="btn fst">Начать</button></div>' : '<p>Первый урок скоро появится, ин ша Аллах.</p>'}</section>${teach().n ? `<section class="tch"><div><span>Ваш учитель</span><b>${esc(teach().n)}</b></div>${teach().tel ? '<button class="btn line wab">Написать</button>' : ''}</section>` : ''}`;
+  el.innerHTML = `${ann}<section class="td"><h2>Сегодня</h2>${T.length ? T.map(task).join('') : sent ? `<p>Все задания сделаны. Ма ша Аллах!</p><div class="tb"><button class="btn say">Сообщить учителю</button></div>` : has(1, 1) ? '<p>Послушайте <span style="white-space:nowrap">Аль-Фатиху</span> и повторите за&nbsp;голосом, аят за&nbsp;аятом.</p><div class="tb"><button class="btn fst">Начать</button></div>' : '<p>Первый урок скоро появится, ин ша Аллах.</p>'}</section>${teach().n ? `<section class="tch"><div><span>Ваш учитель</span><b>${esc(teach().n).split(' ').map(x => `<i>${x}</i>`).join(' ')}</b></div>${teach().tel ? '<button class="btn line wab">Написать</button>' : ''}</section>` : ''}`;
   el.onclick = e => {
     const t = e.target.closest('.tk'), a = t && +t.dataset.a;
     if (e.target.closest('.go')) return goTask(Z[a]);
