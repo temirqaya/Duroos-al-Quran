@@ -575,33 +575,34 @@ function drawKab() {
   const top = `<div class="seg"><button data-v="list" aria-pressed="${kv === 'list'}">Ученики</button><button data-v="tab" aria-pressed="${kv === 'tab'}">Табель</button></div>${both ? `<div class="chips"><button data-g="w" aria-pressed="${kg === 'w'}">Женщины</button><button data-g="m" aria-pressed="${kg === 'm'}">Мужчины</button></div>` : ''}`;
   const act = `<div class="tools"><button class="btn" id="les" ${L.length ? '' : 'disabled'}>Отметить урок</button><button class="btn line" id="newp">Добавить ученика</button></div>`;
   let h = '';
-  if (!all.length) h = '<p class="soon">Добавьте первого ученика: хватит имени и первой буквы фамилии.</p>';
+  const blank = n => Array.from({ length: Math.max(1, 5 - n) }, (_, i) => `<button class="pc bl" data-new="1"><span class="av">${n + i + 1}</span><span class="pn"><b>Впишите имя</b></span><span class="pa2"><strong>–</strong></span></button>`).join('');
+  if (!all.length && kv === 'tab') h = `<div class="mn"><span></span><b>${MON[mo.getMonth()]} ${mo.getFullYear()}</b><span></span></div><div class="tw"><table><thead><tr><th>Имя</th>${'<th></th>'.repeat(5)}<th>Ср.</th></tr></thead><tbody>${`<tr data-new="1"><th scope="row" class="bl">Имя</th>${'<td></td>'.repeat(5)}<td class="av2"></td></tr>`.repeat(5)}</tbody></table></div>`;
   else if (kv === 'list') h = L.map(p => {
     const M = ofP(p.id), g = M.find(m => m.g), w = M.find(m => m.w && (m.k2 === 'r' || m.k2 === 'e')), [a, b] = visits(M), days = g ? Math.floor((new Date(day()) - new Date(g.d)) / 864e5) : -1;
-    return `<button class="pc" data-p="${p.id}"><span class="av">${esc(p.n[0])}</span><span class="pn"><b>${esc(p.n)}</b><small>${w ? esc(w.w) : 'Ещё нет отметок'}</small>${days > 7 ? `<em>Без оценок ${days} ${plural(days, 'день', 'дня', 'дней')}</em>` : ''}</span><span class="pa2"><strong>${num1(avg(M))}</strong><small>${b ? `был ${a} из ${b}` : ''}</small></span></button>`.replace('был ', kg === 'w' ? 'была ' : 'был ');
-  }).join('');
+    return `<button class="pc" data-p="${p.id}"><span class="av">${esc(p.n[0])}</span><span class="pn"><b>${esc(p.n)}</b><small>${w ? esc(w.w) : g ? `${WHAT[g.k2]}, ${dm2(g.d)}` : 'Ещё нет оценок'}</small>${days > 7 ? `<em>Без оценок ${days} ${plural(days, 'день', 'дня', 'дней')}</em>` : ''}</span><span class="pa2"><strong>${num1(avg(M))}</strong><small>${b ? `был ${a} из ${b}` : ''}</small></span></button>`.replace('был ', kg === 'w' ? 'была ' : 'был ');
+  }).join('') + blank(L.length);
   else {
     const ds = [...new Set(Object.values(TB.m).filter(m => m.d.startsWith(mon) && L.some(p => p.id === m.p)).map(m => m.d))].sort();
     const cell = (p, q) => { const M = ofP(p.id, q); if (!M.length) return '<td></td>'; const g = M.filter(m => m.g).map(m => m.g); return `<td class="${g.length ? 'g' + Math.min(...g) : 'gn'}">${g.length ? g.reverse().join(' ') : M.some(m => m.v === 0) ? 'н' : '•'}</td>`; };
     h = `<div class="mn"><button class="ic" data-m="-1" aria-label="Прошлый месяц">${IC.back}</button><b>${MON[mo.getMonth()]} ${mo.getFullYear()}</b><button class="ic nxm" data-m="1" aria-label="Следующий месяц" ${km >= 0 ? 'disabled' : ''}>${IC.back}</button></div>` +
       (ds.length ? `<div class="tw"><table><thead><tr><th>Имя</th>${ds.map(q => `<th>${+q.slice(8)}</th>`).join('')}<th>Ср.</th></tr></thead><tbody>${L.map(p => `<tr data-p="${p.id}"><th scope="row">${esc(p.n)}</th>${ds.map(q => cell(p, q)).join('')}<td class="av2">${num1(avg(ofP(p.id, mon)))}</td></tr>`).join('')}</tbody></table></div><p class="hint lg">н: не было на уроке. Точка: урок без оценки.</p>` : '<p class="soon">В этом месяце уроков пока нет.</p>');
   }
-  $('#km').innerHTML = top + act + (window.DEMO ? '<p class="hint dm">Имена и оценки выдуманы, для примера.</p>' : '') + `<div id="kl">${h}</div>`;
+  $('#km').innerHTML = top + act + (window.DEMO ? '<p class="hint dm">Пробная версия: записи хранятся только на этом телефоне.</p>' : '') + `<div id="kl">${h}</div>`;
   const tw = $('.tw'); if (tw) tw.scrollLeft = 9999;
   $('#km').onclick = e => {
     const q = x => e.target.closest(x), v = q('[data-v]'), g = q('[data-g]'), m = q('[data-m]'), p = q('[data-p]');
     if (v) { kv = v.dataset.v; return drawKab(); }
     if (g) { kg = g.dataset.g; return drawKab(); }
     if (m) { km = Math.min(0, km + +m.dataset.m); return drawKab(); }
-    if (q('#newp')) return pupil();
+    if (q('#newp') || q('[data-new]')) return pupil();
     if (q('#les')) return lessonDay(L);
     if (p) card(p.dataset.p);
   };
 }
 function pupil(id) {
   const p = id ? TB.p[id] : { n: '', g: kg, o: '' };
-  openSheet(`${headHtml(id ? 'Изменить' : 'Новый ученик')}<form><label for="pn">Имя<small>Хватит имени и первой буквы фамилии.</small></label><input id="pn" name="pn" maxlength="40" autocomplete="off" value="${esc(p.n)}" required><label for="pg">Группа</label><select id="pg" name="pg"><option value="w">Женщины</option><option value="m" ${p.g === 'm' ? 'selected' : ''}>Мужчины</option></select><label for="po">Заметка для себя</label><textarea id="po" name="po" rows="3" maxlength="500">${esc(p.o || '')}</textarea><p class="err" role="alert"></p><div class="stack"><button class="btn">Сохранить</button>${id ? '<button type="button" class="btn lineRed" id="del">Удалить вместе с оценками</button>' : ''}</div></form>`);
-  submit($('#sheet form'), async f => { const n = f.pn.value.trim(); if (!n) throw Error('Напишите имя.'); await tSave([['p', id || nid(), { n, g: f.pg.value, o: f.po.value.trim() }]]); kg = f.pg.value; closeSheet(); drawKab(); toast('Сохранено'); });
+  openSheet(`${headHtml(id ? 'Изменить' : 'Новый ученик')}<form><label for="pn">Имя<small>${id ? 'Хватит имени и первой буквы фамилии.' : 'Можно сразу несколько, каждое с новой строки.'}</small></label>${id ? `<input id="pn" name="pn" maxlength="40" autocomplete="off" value="${esc(p.n)}" required>` : '<textarea id="pn" name="pn" rows="4" maxlength="2000" required></textarea>'}<label for="pg">Группа</label><select id="pg" name="pg"><option value="w">Женщины</option><option value="m" ${p.g === 'm' ? 'selected' : ''}>Мужчины</option></select><label for="po">Заметка для себя</label><textarea id="po" name="po" rows="3" maxlength="500">${esc(p.o || '')}</textarea><p class="err" role="alert"></p><div class="stack"><button class="btn">Сохранить</button>${id ? '<button type="button" class="btn lineRed" id="del">Удалить вместе с оценками</button>' : ''}</div></form>`);
+  submit($('#sheet form'), async f => { const n = f.pn.value.split('\n').map(x => x.trim().slice(0, 40)).filter(Boolean); if (!n.length) throw Error('Напишите имя.'); await tSave(n.map(x => ['p', id || nid(), { n: x, g: f.pg.value, o: f.po.value.trim() }])); kg = f.pg.value; closeSheet(); drawKab(); toast('Сохранено'); });
   const b = $('#del'); if (b) b.onclick = async () => {
     if (!b.dataset.sure) { b.dataset.sure = 1; b.className = 'btn red'; b.textContent = 'Точно удалить? Нажмите ещё раз'; return; }
     b.disabled = true; try { await tSave([['p', id, null], ...ofP(id).map(m => ['m', m.k, null])]); closeSheet(); drawKab(); toast('Удалено'); } catch (x) { b.disabled = false; $('#sheet .err').textContent = x.message; }

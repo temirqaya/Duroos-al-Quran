@@ -272,3 +272,4 @@ textarea.ar{font-size:25px;line-height:1.9;text-align:right}
 .hs{margin-top:14px}.hs button{display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:center;width:100%;text-align:left;padding:10px 0;border-bottom:1px solid var(--line)}.hs b,.hs small{display:block}.hs b{font-size:17px;font-weight:500}.hs small{color:var(--soft);font-size:15px}.gb{width:38px;height:38px;border-radius:10px;background:#fbecc4;display:grid;place-items:center;font-weight:700;font-size:19px}
 .tp{padding:12px 0}.kabn main{padding-bottom:40px}
 #rt{width:100%}
+.pc.bl .av{background:none;border:1.5px dashed #a98d5a;color:var(--soft)}.pc.bl b{color:var(--soft);font-weight:500}.pc.bl strong,.tw th.bl{color:#b59c6c}
