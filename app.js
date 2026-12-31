@@ -18,7 +18,7 @@ const api = (a, body, q = '') => BACK.api(a, body, q);
 let tt;
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3500); }
 const editor = () => S.role === 'editor';
-const has = (s, a) => !!S.audio[`${s}-${a}`];
+const has = (s, a, k = '') => !!S.audio[`${s}-${a}${k}`]; // k: '' чтение, t тафсир, j таджвид
 const hasBism = s => s !== 1 && s !== 9;
 function voiced(s) { let n = 0; for (let a = 1; a <= IDX[s - 1][2]; a++) if (has(s, a)) n++; return n; }
 
@@ -53,7 +53,11 @@ function draw(c) {
   const g = c.getContext('2d'), st = getComputedStyle(document.documentElement), ink = st.getPropertyValue('--ink'), red = st.getPropertyValue('--red');
   c.L.forEach((ln, i) => {
     const y = em * (1.25 + i * 1.85), last = ln[ln.length - 1], full = last[0] + last[1][0] / 1000 * em, off = c.mid ? (c.W - full) / 2 : em * .06;
-    for (const [x, w] of ln) {
+    for (const [j, [x, w]] of ln.entries()) {
+      if (c.dataset.h && (i || j)) { // спрятанное слово: видна только его ширина
+        g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = '#e8cf97'; g.beginPath();
+        const wd = w[0] / 1000 * em, X = c.W - off - x - wd; g.roundRect ? g.roundRect(X, y - em * .42, wd, em * .5, em * .12) : g.rect(X, y - em * .42, wd, em * .5); g.fill(); continue;
+      }
       const left = c.W - off - x - w[0] / 1000 * em;
       for (const [id, gx, gy, k, r] of w[1]) {
         const z = k / 1000 * em / 1000 * d;
@@ -119,10 +123,10 @@ function submit(f, fn) {
 /* ---------- список сур ---------- */
 function home() {
   document.title = S.title;
-  const all = Object.keys(S.audio).filter(k => !k.endsWith('-0')).length, ed = editor();
+  const all = Object.keys(S.audio).filter(k => /-[1-9]\d*$/.test(k)).length, ed = editor();
   // Свежие аяты: последние записи, собранные по сурам.
   const fresh = [], seen = {};
-  Object.entries(S.audio).sort((a, b) => b[1][0] - a[1][0]).slice(0, 40).forEach(([k]) => {
+  Object.entries(S.audio).filter(([k]) => /\d$/.test(k)).sort((a, b) => b[1][0] - a[1][0]).slice(0, 40).forEach(([k]) => {
     const [s, a] = k.split('-').map(Number);
     if (!a) return;
     if (!seen[s]) { if (fresh.length === 3) return; fresh.push(seen[s] = { s, a: [] }); }
@@ -140,7 +144,7 @@ function home() {
   const list = () => {
     const q = find.trim().toLowerCase().replace(/ё/g, 'е');
     const rows = IDX.map((x, i) => ({ s: i + 1, x, n: voiced(i + 1) })).filter(r =>
-      (ed ? filter === 'all' || filter === 'part' && r.n && r.n < r.x[2] || filter === 'full' && r.n === r.x[2] : r.n) &&
+      (ed ? filter === 'all' || filter === 'part' && r.n && r.n < r.x[2] || filter === 'full' && r.n === r.x[2] : r.n || (S.notes || {})[r.s]) &&
       (!q || String(r.s) === q || r.x[0].toLowerCase().replace(/[- ]/g, '').includes(q.replace(/[- ]/g, ''))));
     $('.suras').innerHTML = rows.map(({ s, x, n }) => `<li><button data-s="${s}"><span class="num ${n === x[2] ? 'full' : ''}">${s}</span><span><b>${x[0]}</b><small>${n === x[2] ? `${ayat(n)}, вся сура` : n || !ed ? `${n} из ${x[2]} ${plural(x[2], 'аята', 'аятов', 'аятов')}` : ayat(x[2])}</small></span><span class="ar" lang="ar">${x[1]}</span></button></li>`).join('')
       || `<li class="empty">${q ? 'Такой суры в списке нет.' : ed ? 'Здесь пока пусто.' : 'Первые аяты скоро появятся. Загляните позже, ин ша Аллах.'}</li>`;
@@ -151,13 +155,15 @@ function home() {
   $('main').onclick = e => {
     const f = e.target.closest('[data-f]'), b = e.target.closest('[data-s]');
     if (f) { filter = f.dataset.f; document.querySelectorAll('.chips button').forEach(x => x.setAttribute('aria-pressed', x === f)); list(); }
-    if (b) { jump = b.dataset.a ? +b.dataset.a : 0; location.hash = 's-' + b.dataset.s; }
+    if (b) { jump = b.dataset.a ? +b.dataset.a : 0; if (jump) tab = 'read'; location.hash = 's-' + b.dataset.s; }
   };
 }
 async function logout() { try { await api('logout', {}); } catch {} S.role = ''; mem.set('last', ''); location.hash = ''; route(); }
 
 /* ---------- сура ---------- */
-let jump = 0, cur = 0;
+let jump = 0, cur = 0, tab = 'read', open = new Set;
+const TABS = { read: 'Чтение', t: 'Тафсир', j: 'Таджвид', ez: 'Эзбер' }, NOTES = {};
+const EZ = (() => { try { return new Set(JSON.parse(mem.get('ez', '[]'))); } catch { return new Set; } })();
 async function sura(s) {
   if (!text[s]) {
     app.innerHTML = '<p class="wait">Открываю суру…</p>';
@@ -169,26 +175,74 @@ async function sura(s) {
   cur = s;
   document.title = `${IDX[s - 1][0]} · ${S.title}`;
   app.innerHTML = `<div class="sura"><header class="top"><div class="in row"><button class="ic" id="back" aria-label="К списку сур">${IC.back}</button><div><h1>${IDX[s - 1][0]}</h1><p class="sum" id="cnt"></p></div><span class="ic"></span></div></header>
-    <main><div class="tools">${editor() ? '<button class="btn" id="many">Загрузить файлы</button>' : '<p class="hint">Нажмите на аят</p>'}<div class="size"><button id="less" aria-label="Мельче текст">А−</button><button id="more" aria-label="Крупнее текст">А+</button></div></div>
+    <main><div class="tabs" role="tablist">${Object.entries(TABS).map(([k, n]) => `<button role="tab" data-t="${k}">${n}</button>`).join('')}</div><div class="tools"></div>
     <div class="page">${orn(`<span class="ar big" lang="ar">سُورَةُ ${IDX[s - 1][1]}</span>`)}<div id="list"></div></div><div class="nav"></div></main></div>`;
+  open = new Set;
+  $('.tabs').onclick = async e => { const b = e.target.closest('[data-t]'); if (!b || b.dataset.t === tab) return; tab = b.dataset.t; stop(); await notes(s); if (cur === s) drawList(); };
+  await notes(s); if (cur !== s || location.hash !== '#s-' + s) return;
   drawList();
   $('#back').onclick = () => { location.hash = ''; };
   const size = d => { const v = Math.max(24, Math.min(56, parseInt(getComputedStyle(document.documentElement).getPropertyValue('--ar')) + d)); document.documentElement.style.setProperty('--ar', v + 'px'); mem.set('size', v); paint(document); };
-  $('#less').onclick = () => size(-4); $('#more').onclick = () => size(4);
-  if (editor()) $('#many').onclick = () => many(s);
+  $('.tools').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'less') size(-4); if (b.id === 'more') size(4); if (b.id === 'many') many(s);
+    if (b.id === 'hide') { const all = [...document.querySelectorAll('#list .a')].map(x => +x.dataset.a); open = open.size ? new Set : new Set(all); refresh(s); }
+  };
   $('#list').onclick = e => {
     const el = e.target.closest('.a'); if (!el) return;
     const a = +el.dataset.a;
-    if (e.target.closest('.set')) return one(s, a);
+    const k = tab === 't' || tab === 'j' ? tab : '';
+    if (e.target.closest('.set')) return one(s, a, k);
+    if (e.target.closest('.wr')) return write(s, a, k);
+    if (e.target.closest('.see')) { open.has(a) ? open.delete(a) : open.add(a); return refresh(s); }
+    if (e.target.closest('.know')) { const id = `${s}-${a}`; EZ.has(id) ? EZ.delete(id) : EZ.add(id); mem.set('ez', JSON.stringify([...EZ])); return refresh(s); }
+    if (k) { if (e.target.closest('.ls')) play(s, a, true, k); return; }
+    if (tab === 'ez' && !e.target.closest('.ls,.num')) return;
     if (has(s, a)) play(s, a, true);
   };
   if (jump) { const el = $(`.a[data-a="${jump}"]`); jump = 0; if (el) el.scrollIntoView({ block: 'center' }); } else scrollTo(0, 0);
 }
+async function notes(s) {
+  if (tab !== 't' && tab !== 'j') return;
+  const v = (S.notes || {})[s] || 0;
+  if (NOTES[s] && NOTES[s].v === v) return;
+  try { NOTES[s] = { v, ...await BACK.notes(s) }; } catch (e) { if (!NOTES[s]) NOTES[s] = { v: -1, t: {}, j: {} }; toast(e.message); }
+}
+const SIZE = '<div class="size"><button id="less" aria-label="Мельче текст">А−</button><button id="more" aria-label="Крупнее текст">А+</button></div>';
 function drawList() {
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === tab));
+  tab === 'read' ? drawRead() : tab === 'ez' ? drawEz() : drawNotes(tab);
+  drawNav();
+}
+// Тафсир и таджвид: пояснения учителя к аятам, текстом и голосом. Строка 0 это слово обо всей суре.
+function drawNotes(k) {
+  const s = cur, ed = editor(), N = (NOTES[s] || {})[k] || {}, L = [0, ...text[s].map((_, i) => i + 1)], got = L.filter(a => N[a] || has(s, a, k));
+  $('#cnt').textContent = TABS[k];
+  $('.tools').innerHTML = `<p class="hint">${ed ? 'Напишите или скажите голосом' : got.length ? 'Пояснения к аятам' : ''}</p>${SIZE}`;
+  $('#list').innerHTML = (ed ? L : got).map(a => `<div class="a nt ${P.s === s && P.a === a && P.k === k ? 'on' : ''}" data-a="${a}">${a ? `<span class="num">${a}</span><div class="t ar" lang="ar">${ayah(s, a)}</div>` : '<h3>О суре</h3>'}
+    ${N[a] ? `<p class="tx">${esc(N[a])}</p>` : ''}${has(s, a, k) ? '<button class="btn ls">Слушать пояснение</button>' : ''}
+    ${ed ? `<div class="ed two"><button class="btn line wr">${N[a] ? 'Изменить текст' : 'Написать'}</button><button class="btn line set">${has(s, a, k) ? 'Изменить голос' : 'Голос'}</button></div>` : ''}</div>`).join('')
+    || `<p class="soon">${k === 't' ? 'Тафсир' : 'Таджвид'} этой суры скоро появится, ин ша Аллах.</p>`;
+  paint($('#list'));
+}
+// Эзбер: аят спрятан, видно только первое слово. Выученное помнит телефон ученика.
+function drawEz() {
+  const s = cur, L = text[s].map((_, i) => i + 1).filter(a => editor() || has(s, a)), k = L.filter(a => EZ.has(`${s}-${a}`)).length;
+  $('#cnt').textContent = `выучено ${k} из ${L.length}`;
+  $('.tools').innerHTML = L.length ? `<button class="btn" id="hide">${open.size ? 'Спрятать всё' : 'Открыть всё'}</button>${SIZE}` : SIZE;
+  $('#list').innerHTML = (L.length ? `<div class="meter ez"><i style="width:${k / L.length * 100}%"></i></div>` : '<p class="soon">Аяты для заучивания скоро появятся.</p>') + L.map(a => {
+    const kn = EZ.has(`${s}-${a}`), op = open.has(a);
+    return `<div class="a ${has(s, a) ? 'has' : ''} ${P.s === s && P.a === a && !P.k ? 'on' : ''}" data-a="${a}">${has(s, a) ? `<button class="num" aria-label="Слушать аят ${a}">${a}</button>` : `<span class="num">${a}</span>`}<div class="t ar" lang="ar">${op ? ayah(s, a) : ayah(s, a).replace('<canvas ', '<canvas data-h="1" ')}</div>
+      <div class="ed two">${has(s, a) ? '<button class="btn line ls">Слушать</button>' : ''}<button class="btn line see">${op ? 'Спрятать' : 'Открыть'}</button><button class="btn ${kn ? '' : 'line'} know" aria-pressed="${kn}">${kn ? 'Знаю ✓' : 'Знаю'}</button></div></div>`;
+  }).join('');
+  paint($('#list'));
+}
+function drawRead() {
   const s = cur, ed = editor(), t = text[s], n = voiced(s);
+  $('.tools').innerHTML = `${ed ? '<button class="btn" id="many">Загрузить файлы</button>' : '<p class="hint">Нажмите на аят</p>'}${SIZE}`;
   $('#cnt').textContent = n === t.length ? ayat(n) : `озвучено ${n} из ${t.length}`;
   const row = (a, x) => {
-    const h = has(s, a), on = P.s === s && P.a === a;
+    const h = has(s, a), on = P.s === s && P.a === a && !P.k;
     return `<div class="a ${h ? 'has' : ''} ${a ? '' : 'b'} ${on ? 'on' : ''}" data-a="${a}">${a ? (h ? `<button class="num" aria-label="Слушать аят ${a}">${a}</button>` : `<span class="num">${a}</span>`) : ''}
       <div class="t ar" lang="ar">${ayah(s, a)}</div>${ed ? `<div class="ed"><span>${h ? `Звук есть${S.audio[`${s}-${a}`][1] ? ', ' + time(S.audio[`${s}-${a}`][1]) : ''}` : 'Без звука'}</span><button class="btn line set">${h ? 'Изменить' : 'Поставить звук'}</button></div>` : ''}</div>`;
   };
@@ -202,7 +256,9 @@ function drawList() {
   gap(t.length);
   $('#list').innerHTML = h;
   paint($('#list'));
-  const ok = i => i >= 1 && i <= 114 && (ed || voiced(i));
+}
+function drawNav() {
+  const s = cur, ed = editor(), ok = i => i >= 1 && i <= 114 && (ed || voiced(i) || (S.notes || {})[i]);
   let p = s - 1, q = s + 1; while (p > 0 && !ok(p)) p--; while (q < 115 && !ok(q)) q++;
   $('.nav').innerHTML = `${p > 0 ? `<button class="btn line" data-n="${p}">${IDX[p - 1][0]}</button>` : '<span></span>'}${q < 115 ? `<button class="btn line" data-n="${q}">${IDX[q - 1][0]}</button>` : ''}`;
   $('.nav').onclick = e => { const b = e.target.closest('[data-n]'); if (b) location.hash = 's-' + b.dataset.n; };
@@ -211,13 +267,13 @@ const time = d => { d = Math.round(d); return `${Math.floor(d / 60)}:${String(d 
 
 /* ---------- плеер ---------- */
 const au = new Audio(); au.preload = 'auto';
-const P = { s: 0, a: -1, left: 0, rep: +mem.get('rep', 1), speed: +mem.get('speed', 1) };
+const P = { s: 0, a: -1, k: '', left: 0, rep: +mem.get('rep', 1), speed: +mem.get('speed', 1) };
 const REPS = [1, 3, 5, 10, 0], SPEEDS = [1, .85, .7];
-function play(s, a, toggle) {
-  if (toggle && P.s === s && P.a === a && au.src.startsWith('blob:')) return au.paused ? au.play().catch(noPlay) : au.pause();
-  P.s = s; P.a = a; P.left = P.rep;
-  start(`${s}-${a}`);
-  if (a) mem.set('last', `${s}-${a}`);
+function play(s, a, toggle, k = '') {
+  if (toggle && P.s === s && P.a === a && P.k === k && au.src.startsWith('blob:')) return au.paused ? au.play().catch(noPlay) : au.pause();
+  P.s = s; P.a = a; P.k = k; P.left = k ? 1 : P.rep;
+  start(`${s}-${a}${k}`);
+  if (a && !k) mem.set('last', `${s}-${a}`);
   mark(true); drawBar();
 }
 // Звук сначала скачивается и расшифровывается. Айфон разрешает играть только по нажатию,
@@ -232,6 +288,7 @@ async function start(k) {
     catch (e) { if (my === turn) { au.pause(); toast(e.message); drawBar(); } return; }
   }
   // Следующий аят готовится заранее, чтобы не было паузы.
+  if (/[tj]$/.test(k)) return;
   const [s, a] = k.split('-').map(Number);
   for (let n = a + 1; n <= IDX[s - 1][2]; n++) if (has(s, n)) { BACK.url(`${s}-${n}`).catch(() => {}); break; }
 }
@@ -239,20 +296,20 @@ function noPlay(e) { if (e && e.name === 'AbortError') return; toast('Звук �
 function stop() { turn++; au.pause(); au.removeAttribute('src'); P.s = 0; P.a = -1; bar.hidden = true; }
 function mark(scroll) {
   document.querySelectorAll('.a.on').forEach(x => x.classList.remove('on'));
-  const el = cur === P.s && $(`.a[data-a="${P.a}"]`);
+  const el = cur === P.s && (P.k ? tab === P.k : tab === 'read' || tab === 'ez') && $(`.a[data-a="${P.a}"]`);
   if (!el) return;
   el.classList.add('on');
   const r = el.getBoundingClientRect();
   if (scroll && (r.top < 80 || r.bottom > innerHeight - 110)) el.scrollIntoView({ block: r.height > innerHeight * .6 ? 'start' : 'center', behavior: 'smooth' });
 }
-function step(d) { for (let a = P.a + d; a >= 0 && a <= IDX[P.s - 1][2]; a += d) if (has(P.s, a)) { play(P.s, a); return true; } return false; }
+function step(d) { for (let a = P.a + d; a >= 0 && a <= IDX[P.s - 1][2]; a += d) if (has(P.s, a, P.k)) { play(P.s, a, false, P.k); return true; } return false; }
 function drawBar() {
   if (!P.s) return;
   bar.hidden = false;
   bar.innerHTML = `<div class="in"><div class="line"><i></i></div><button class="opt" id="rep">Повтор<b>${P.rep ? P.rep + ' ' + plural(P.rep, 'раз', 'раза', 'раз') : '∞'}</b></button>
     <div class="mid"><button class="ic" id="pv" aria-label="Предыдущий аят">${IC.prev}</button><button class="play" id="pp" aria-label="${au.paused ? 'Слушать' : 'Пауза'}">${au.paused ? IC.play : IC.pause}</button><button class="ic" id="nx" aria-label="Следующий аят">${IC.next}</button></div>
     <button class="opt" id="sp">Скорость<b>${String(P.speed).replace('.', ',')}</b></button></div>`;
-  $('#pp').onclick = () => play(P.s, P.a, true);
+  $('#pp').onclick = () => play(P.s, P.a, true, P.k);
   $('#pv').onclick = () => step(-1); $('#nx').onclick = () => step(1);
   $('#rep').onclick = () => { P.rep = P.left = REPS[(REPS.indexOf(P.rep) + 1) % REPS.length]; mem.set('rep', P.rep); drawBar(); };
   $('#sp').onclick = () => { P.speed = SPEEDS[(SPEEDS.indexOf(P.speed) + 1) % SPEEDS.length]; au.playbackRate = P.speed; mem.set('speed', P.speed); drawBar(); };
@@ -261,6 +318,7 @@ au.onplay = au.onpause = drawBar;
 au.ontimeupdate = () => { const i = $('#bar .line i'); if (i && au.duration && !au.src.endsWith('silent.mp3')) i.style.width = au.currentTime / au.duration * 100 + '%'; };
 au.onended = () => {
   if (au.src.endsWith('silent.mp3')) return;
+  if (P.k) return drawBar(); // пояснение само дальше не идёт
   if (P.rep === 0 || --P.left > 0) { au.currentTime = 0; au.play().catch(noPlay); return; }
   if (!step(1)) drawBar();
 };
@@ -301,10 +359,10 @@ async function prepare(file) {
 }
 async function put(s, list) {
   const n = await BACK.put(list);
-  if (P.s === s && list.some(x => x.k === `${s}-${P.a}`)) stop();
+  if (P.s === s && list.some(x => x.k === `${s}-${P.a}${P.k}`)) stop();
   S.audio = n;
 }
-async function save(s, a, r) { await put(s, [await BACK.stage(`${s}-${a}`, r)]); }
+async function save(s, a, r, kd = '') { await put(s, [await BACK.stage(`${s}-${a}${kd}`, r)]); }
 
 /* ---------- окна учителя ---------- */
 let rec = null, tmpUrl = '', busy = false;
@@ -315,14 +373,24 @@ function closeSheet() {
   if (tmpUrl) { URL.revokeObjectURL(tmpUrl); tmpUrl = ''; }
   sheet.hidden = true; sheet.innerHTML = ''; document.body.style.overflow = '';
 }
-sheet.onclick = e => { if (e.target === sheet && !rec && !tmpUrl && !busy) closeSheet(); };
+sheet.onclick = e => { if (e.target === sheet && !$('#nt') && !rec && !tmpUrl && !busy) closeSheet(); };
 addEventListener('keydown', e => { if (e.key === 'Escape' && !sheet.hidden) closeSheet(); });
 const headHtml = t => `<div class="hd"><h2>${t}</h2><button class="ic" id="x" aria-label="Закрыть">${IC.close}</button></div>`;
 const ACC = 'audio/*,video/mp4,.mp3,.m4a,.ogg,.oga,.opus,.wav,.aac';
 
-function one(s, a) {
-  const k = `${s}-${a}`;
-  openSheet(`${headHtml(`${IDX[s - 1][0]}, ${a ? 'аят ' + a : 'Бисмиллях'}`)}<div class="t ar" lang="ar">${ayah(s, a)}</div><div id="w"></div><input type="file" id="file" accept="${ACC}" hidden>`);
+function write(s, a, kd) {
+  const N = NOTES[s][kd];
+  openSheet(`${headHtml(`${TABS[kd]}: ${a ? 'аят ' + a : 'о суре'}`)}${a ? `<div class="t ar" lang="ar">${ayah(s, a)}</div>` : ''}<form><textarea id="nt" name="nt" rows="9" maxlength="20000" aria-label="Текст пояснения" placeholder="Напишите пояснение">${esc(N[a] || '')}</textarea><p class="err" role="alert"></p><div class="stack"><button class="btn">Сохранить</button></div></form>`);
+  paint(sheet);
+  submit($('#sheet form'), async f => {
+    busy = true;
+    try { S.notes = await BACK.note(s, kd, a, f.nt.value.trim()); } finally { busy = false; }
+    closeSheet(); await notes(s); refresh(s); toast('Сохранено. У учеников через 1–2 минуты');
+  });
+}
+function one(s, a, kd = '') {
+  const k = `${s}-${a}${kd}`, has = (x, y) => !!S.audio[`${x}-${y}${kd}`];
+  openSheet(`${headHtml(`${kd ? TABS[kd] : IDX[s - 1][0]}, ${a ? 'аят ' + a : kd ? 'о суре' : 'Бисмиллях'}`)}${a || !kd ? `<div class="t ar" lang="ar">${ayah(s, a)}</div>` : ''}<div id="w"></div><input type="file" id="file" accept="${ACC}" hidden>`);
   paint(sheet);
   const w = $('#w');
   const start = msg => {
@@ -333,7 +401,7 @@ function one(s, a) {
     const d = $('#del'); if (d) d.onclick = async () => {
       if (!d.dataset.sure) { d.dataset.sure = 1; d.textContent = 'Точно удалить? Нажмите ещё раз'; d.className = 'btn red'; return; }
       d.disabled = true;
-      try { await api('delete', {}, `&k=${k}`); if (P.s === s && P.a === a) stop(); delete S.audio[k]; closeSheet(); refresh(s, a); toast('Звук удалён'); } catch (x) { start(x.message); }
+      try { await api('delete', {}, `&k=${k}`); if (P.s === s && P.a === a && P.k === kd) stop(); delete S.audio[k]; closeSheet(); refresh(s, a); toast('Звук удалён'); } catch (x) { start(x.message); }
     };
   };
   const use = async file => {
@@ -346,8 +414,9 @@ function one(s, a) {
     $('#no').onclick = () => { URL.revokeObjectURL(tmpUrl); tmpUrl = ''; start(); };
     $('#ok').onclick = async () => {
       const b = $('#ok'); b.disabled = $('#no').disabled = true; b.textContent = 'Сохраняю…'; busy = true;
-      try { await save(s, a, r); } catch (x) { busy = false; b.disabled = $('#no').disabled = false; b.textContent = 'Сохранить'; w.querySelector('.err').textContent = x.message; return; }
+      try { await save(s, a, r, kd); } catch (x) { busy = false; b.disabled = $('#no').disabled = false; b.textContent = 'Сохранить'; w.querySelector('.err').textContent = x.message; return; }
       busy = false; closeSheet(); refresh(s, a);
+      if (kd) return toast('Сохранено. У учеников через 1–2 минуты');
       let nx = a + 1; while (nx <= text[s].length && has(s, nx)) nx++;
       if (nx <= text[s].length) { toast(`Сохранено. Дальше аят ${nx}`); one(s, nx); } else toast('Сохранено. У учеников через 1–2 минуты');
     };
@@ -434,7 +503,7 @@ addEventListener('hashchange', () => { if (!sheet.hidden) { if (busy) return; cl
 // Новые аяты подтягиваются, когда ученик возвращается на страницу.
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden || !S.role || !sheet.hidden) return;
-  try { const n = await api('state'); if (JSON.stringify(n) === JSON.stringify(S) || !sheet.hidden) return; S = n; if (!S.role) route(); else if (cur) refresh(cur); else if (document.activeElement !== $('#find')) home(); } catch {}
+  try { const n = await api('state'); if (JSON.stringify(n) === JSON.stringify(S) || !sheet.hidden) return; S = n; if (!S.role) route(); else if (cur) { await notes(cur); refresh(cur); } else if (document.activeElement !== $('#find')) home(); } catch {}
 });
 (async () => {
   const z = mem.get('size'); if (z) document.documentElement.style.setProperty('--ar', z + 'px');

@@ -163,3 +163,17 @@ header.top{padding:16px 20px 18px}
 main h2,#sheet h2{font-size:24px}.suras b{font-size:20px}
 .suras small,.ed span,.fresh span,label small,.hint,.gap{font-size:16.5px}
 .gate .under{font-size:21px}.btn{font-size:18px}.ed .btn{font-size:17px}
+
+/* вкладки внутри суры */
+.tabs{display:grid;grid-template-columns:repeat(4,auto);gap:4px;background:#f8e3b4;border-radius:14px;padding:4px;margin-bottom:12px}
+.tabs button{border-radius:11px;font-size:17px;font-weight:500;min-height:46px;padding:0 4px}
+.tabs button[aria-selected=true]{background:var(--gold);color:#fff}
+.a h3{grid-column:1/-1;direction:ltr;margin:0;font-size:22px;text-align:left}
+.a .tx{grid-column:1/-1;direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:break-word;font-size:18.5px;line-height:1.5}
+.a.nt .btn.ls{grid-column:1/-1;direction:ltr;min-height:48px}
+.a.nt.on .num{background:var(--red);border-color:var(--red);color:#fff}
+.ed.two{gap:8px;justify-content:stretch}.ed.two .btn{flex:1 1 auto;padding:8px 6px}
+.soon{padding:26px 6px;text-align:center;text-wrap:balance}
+.meter.ez{background:#f0d9a4;margin:14px 0 2px}.meter.ez i{background:var(--gold)}
+textarea{width:100%;font:inherit;color:inherit;font-size:18px;line-height:1.45;border:1.5px solid #b59c6c;border-radius:12px;background:#fffaf0;padding:12px 14px;margin-top:8px;resize:vertical}
+@media(max-width:350px){.tabs button{font-size:15px}}
