@@ -726,11 +726,20 @@ function drawPage(c) {
 let SC = null, sndOn = mem.get('snd', '1') !== '0';
 const wake = () => { if (!sndOn) return; try { const A = window.AudioContext || window.webkitAudioContext; SC = SC || new A(); if (SC.state !== 'running') SC.resume().catch(() => {}); } catch {} };
 ['touchend', 'click', 'keydown'].forEach(e => document.addEventListener(e, wake, { capture: true, passive: true }));
-function rustle(c, t) { // бумага: мягкий шум, две волны
-  const n = c.sampleRate * .42 | 0, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); let p = 0;
-  for (let i = 0; i < n; i++) { const x = i / n, env = Math.exp(-(((x - .28) / .13) ** 2)) * .75 + Math.exp(-(((x - .62) / .15) ** 2)); p = p * .55 + (Math.random() * 2 - 1) * .45; d[i] = p * env * (.75 + .25 * Math.sin(i / 190 + Math.sin(i / 730) * 3)) * Math.min(1, x * 12, (1 - x) * 12); }
-  const s = c.createBufferSource(), f = c.createBiquadFilter(), h = c.createBiquadFilter(), g = c.createGain(); s.buffer = b; f.type = 'lowpass'; f.frequency.setValueAtTime(2300, t); f.frequency.linearRampToValueAtTime(4200, t + .4); h.type = 'highpass'; h.frequency.value = 500; g.gain.value = .13;
+// Страница: длинный мягкий взмах, редкие тихие складки бумаги и лёгкое касание в конце.
+const PAPER = { hi: 1500, lo: 260, len: .72, fold: .35, pat: .014, v: .085 };
+function rustle(c, t, o = PAPER) {
+  const R = c.sampleRate, n = R * o.len | 0, b = c.createBuffer(1, n, R), d = b.getChannelData(0); let p = 0, q = 0, k = 0;
+  const F = Array.from({ length: 9 }, () => [.15 + Math.random() * .6, .006 + Math.random() * .014, .4 + Math.random() * .6]);
+  for (let i = 0; i < n; i++) {
+    const x = i / n, w = Math.random() * 2 - 1; p = p * .86 + w * .14; q = q * .5 + w * .5;
+    const env = Math.pow(Math.sin(Math.PI * Math.pow(x, .75)), 2); k = 0; for (const [m, z, a] of F) k += a * Math.exp(-(((x - m) / z) ** 2));
+    d[i] = (p * 1.7 + q * k * o.fold) * env;
+  }
+  const s = c.createBufferSource(), f = c.createBiquadFilter(), h = c.createBiquadFilter(), g = c.createGain(); s.buffer = b;
+  f.type = 'lowpass'; f.Q.value = .3; f.frequency.setValueAtTime(o.hi * .6, t); f.frequency.linearRampToValueAtTime(o.hi * 1.5, t + o.len * .55); f.frequency.linearRampToValueAtTime(o.hi * .7, t + o.len); h.type = 'highpass'; h.Q.value = .3; h.frequency.value = o.lo; g.gain.value = o.v;
   s.connect(f).connect(h).connect(g).connect(c.destination); s.start(t);
+  if (o.pat) { const u = c.createOscillator(), e = c.createGain(), a = t + o.len * .8; u.frequency.setValueAtTime(190, a); u.frequency.exponentialRampToValueAtTime(110, a + .12); e.gain.setValueAtTime(0, a); e.gain.linearRampToValueAtTime(o.pat, a + .015); e.gain.exponentialRampToValueAtTime(.0001, a + .16); u.connect(e).connect(c.destination); u.start(a); u.stop(a + .18); }
 }
 function soft(c, t) { // один короткий тон, не мелодия
   for (const [hz, v, len] of [[440, .055, .8], [880, .012, .45]]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = hz; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .03); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(c.destination); o.start(t); o.stop(t + len + .02); }
