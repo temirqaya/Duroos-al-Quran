@@ -294,6 +294,7 @@ function drawFolder() {
     + (dr.length ? `<h3 class="drh">${k === 'v' ? (ed ? 'Ответы на проверку' : 'Вопросы к оджа') : 'Черновики'}</h3><p class="hint">${k === 'v' ? (ed ? 'Нажмите вопрос, прочитайте ответ, поправьте и сохраните. Ученики увидят его после сохранения. Голос можно добавить потом.' : 'Ответ учительницы появится здесь, текстом или голосом.') : 'Ученики их не видят. Проверьте и сохраните.'}</p>${dr.length > 2 && dr.every(([x]) => x.x) ? `<button class="btn line" id="alld">Открыть все ученикам: ${dr.length}</button>` : ''}${dr.map(([x, i], j) => `${j ? '' : (last = '', '')}${cat(x.c)}${ed ? `<button class="drb" data-dr="${i}"><b>${esc(x.h)}</b><span>${k === 'v' && !x.x ? 'Ответить' : 'Проверить'}</span></button>` : `<div class="drb wq"><b>${esc(x.h)}</b><span>Скоро ответ</span></div>`}`).join('')}` : '');
   if (k === 'j' && L.length) $('#list').insertAdjacentHTML('beforeend', '<p class="src">Уроки сверены с книгой «‘Ильм таджвид. Шарх таджвид Карабаши», Казань, Хузур, 2021. Рисунок органов речи: учительница.</p>');
   if (window.DEMO && !ed && 'jfdv'.includes(k)) $('#list').insertAdjacentHTML('afterbegin', `<p class="hint dm">${k === 'v' ? 'Ответы даны по ханафитскому мазхабу. ' : ''}Пробная версия: учительница эти тексты ещё не проверила.</p>`);
+  if (k === 'v' && !ed && teach().tel) $('#list').insertAdjacentHTML('afterbegin', `<div class="askt"><p>Не нашли свой вопрос? Спросите учителя.</p>${waBtn(teach(), 'Ассаляму алейкум! У меня вопрос: ')}</div>`);
   if ('jf'.includes(k)) paint($('#list'));
 }
 // Урок таджвида: подзаголовки, пункты, примеры почерком Мусхафа и вопросы с ответом.
@@ -568,7 +569,7 @@ async function today() {
   if (ed) { el.innerHTML = `${ann}<button class="btn line wide" id="nann">Написать объявление</button>`; el.onclick = e => { const o = e.target.closest('[data-o]'); if (o) announce(o.dataset.o); else if (e.target.closest('#nann')) announce(); }; return; }
   const Z = NOTES[0].z, L = Object.keys(Z).map(Number).sort((a, b) => b - a), T = L.filter(a => !DONE.has(a)).slice(0, 2), sent = L.length && !T.length;
   const task = a => { const m = Z[a]; return `<div class="tk" data-a="${a}"><b>${esc(m.h)}</b>${m.x ? `<p>${esc(m.x)}</p>` : ''}<div class="tb">${m.s ? '<button class="btn go">Начать</button>' : ''}<button class="btn line dn">Сделано</button></div></div>`; };
-  el.innerHTML = `${ann}<section class="td"><h2>Сегодня</h2>${T.length ? T.map(task).join('') : sent ? `<p>Все задания сделаны. Ма ша Аллах!</p><div class="tb"><button class="btn say">Сообщить учителю</button></div>` : has(1, 1) ? '<p>Послушайте Аль-Фатиху и повторите за голосом, аят за аятом.</p><div class="tb"><button class="btn fst">Начать</button></div>' : '<p>Первый урок скоро появится, ин ша Аллах.</p>'}</section>`;
+  el.innerHTML = `${ann}<section class="td"><h2>Сегодня</h2>${T.length ? T.map(task).join('') : sent ? `<p>Все задания сделаны. Ма ша Аллах!</p><div class="tb"><button class="btn say">Сообщить учителю</button></div>` : has(1, 1) ? '<p>Послушайте Аль-Фатиху и повторите за голосом, аят за аятом.</p><div class="tb"><button class="btn fst">Начать</button></div>' : '<p>Первый урок скоро появится, ин ша Аллах.</p>'}</section>${teach().n ? `<section class="tch"><span>Ваш учитель</span><b>${esc(teach().n)}</b>${waBtn(teach(), 'Ассаляму алейкум! ')}</section>` : ''}`;
   el.onclick = e => {
     const t = e.target.closest('.tk'), a = t && +t.dataset.a;
     if (e.target.closest('.go')) return goTask(Z[a]);
@@ -585,11 +586,14 @@ function announce(id) {
   const b = $('#del'); if (b) b.onclick = async () => { b.disabled = true; try { await go(''); toast('Удалено'); } catch (x) { b.disabled = false; $('#sheet .err').textContent = x.message; } };
 }
 // Ученик сообщает о сделанном обычным сообщением: сайт сам ничего о нём не отправляет.
+const teach = () => (NOTES[0].o[0] || {})[S.g === 'm' ? 'm' : 'w'] || {};
+const waUrl = (tel, t) => `https://wa.me/${(tel || '').replace(/\D/g, '')}?text=${encodeURIComponent(t)}`;
+const waBtn = (t, txt) => t.tel ? `<a class="btn line wab" href="${esc(waUrl(t.tel, txt))}" target="_blank" rel="noopener">Написать в WhatsApp</a>` : '';
 function tell(a) {
-  const m = NOTES[0].z[a] || {}, tel = (NOTES[0].o[0] || {}).tel || '', me = mem.get('me', '');
+  const m = NOTES[0].z[a] || {}, { tel, n: tn } = teach(), me = mem.get('me', '');
   const txt = n => `Ассаляму алейкум! ${n ? 'Это ' + n + (n.endsWith('.') ? ' ' : '. ') : ''}Я ${S.g === 'm' ? 'сделал' : 'сделала'} задание «${m.h || ''}»${span(m) ? ' (' + span(m) + ')' : ''}.`;
-  openSheet(`${headHtml('Сообщить учителю')}<label for="mn">Ваше имя</label><input id="mn" maxlength="40" autocomplete="off" value="${esc(me)}" placeholder="Амина К."><label for="mt">Сообщение</label><textarea id="mt" rows="4">${esc(txt(me))}</textarea><div class="stack"><a class="btn" id="wa" target="_blank" rel="noopener">Открыть WhatsApp</a><button class="btn line" id="cpy">Скопировать</button><button class="t2" id="lat">Позже</button></div>`);
-  const upd = () => { $('#wa').href = `https://wa.me/${tel.replace(/\D/g, '')}?text=${encodeURIComponent($('#mt').value)}`; }; upd();
+  openSheet(`${headHtml('Сообщить учителю')}${tn ? `<p class="hint">Кому: ${esc(tn)}</p>` : ''}<label for="mn">Ваше имя</label><input id="mn" maxlength="40" autocomplete="off" value="${esc(me)}" placeholder="Амина К."><label for="mt">Сообщение</label><textarea id="mt" rows="4">${esc(txt(me))}</textarea><div class="stack"><a class="btn" id="wa" target="_blank" rel="noopener">Открыть WhatsApp</a><button class="btn line" id="cpy">Скопировать</button><button class="t2" id="lat">Позже</button></div>`);
+  const upd = () => { $('#wa').href = waUrl(tel, $('#mt').value); }; upd();
   $('#mn').oninput = e => { const n = e.target.value.trim(); mem.set('me', n); $('#mt').value = txt(n); upd(); };
   $('#mt').oninput = upd; $('#lat').onclick = closeSheet; $('#wa').onclick = () => setTimeout(closeSheet, 300);
   $('#cpy').onclick = async () => { const x = $('#mt'); try { await navigator.clipboard.writeText(x.value); } catch { x.select(); document.execCommand('copy'); } toast('Скопировано'); };
@@ -952,13 +956,13 @@ function settings() {
     <label for="t2">Код для женщин<small>Слышат учительницу. Если поменять, войти нужно будет заново.</small></label><input id="t2" name="code" maxlength="40" autocomplete="off" autocapitalize="none" value="${esc(S.code)}" required>
     <label for="t5">Код для мужчин<small>Слышат только мужской голос. Пусто: мужчины не входят.</small></label><input id="t5" name="codeM" maxlength="40" autocomplete="off" autocapitalize="none" value="${esc(S.codeM || '')}">
     <label for="t4">Подпись к своему тафсиру<small>Это увидят ученики.</small></label><input id="t4" name="src" maxlength="200" autocomplete="off" value="${esc(S.src || '')}">
-    <label for="t6">Телефон для сообщений<small>WhatsApp, с кодом страны. Его увидят ученики. Пусто: ученик сам выберет, кому отправить.</small></label><input id="t6" name="tel" type="tel" maxlength="20" autocomplete="off" value="${esc((NOTES[0] && NOTES[0].o[0] || {}).tel || '')}">
+    ${[['w', 'женщин'], ['m', 'мужчин']].map(([g, n]) => { const t = (NOTES[0] && NOTES[0].o[0] || {})[g] || {}; return `<label for="n${g}">Учитель для ${n}<small>Имя и WhatsApp с кодом страны. Показываем только этой группе.</small></label><input id="n${g}" name="n${g}" maxlength="60" autocomplete="off" placeholder="Имя" value="${esc(t.n || '')}"><input name="t${g}" type="tel" maxlength="20" autocomplete="off" aria-label="WhatsApp" placeholder="+7…" value="${esc(t.tel || '')}">`; }).join('')}
     <label for="t3">Новый пин-код для этого телефона<small>Оставьте пустым, если менять не нужно.</small></label><input id="t3" name="pin" inputmode="numeric" maxlength="12" autocomplete="off">
     <p class="err" role="alert"></p><div class="stack"><button class="btn">Сохранить</button><button type="button" class="btn line" id="lo">Выйти</button></div></form>`);
   submit($('#sheet form'), async f => {
-    const tel = f.tel.value.trim(), n = tel.replace(/\D/g, ''); if (tel && (n.length < 10 || n.length > 15)) throw Error('Проверьте номер телефона: нужен полный, с кодом страны.');
+    const T = {}; for (const g of ['w', 'm']) { const n = f['n' + g].value.trim(), tel = f['t' + g].value.trim(), q = tel.replace(/\D/g, ''); if (tel && (q.length < 10 || q.length > 15)) throw Error('Проверьте номер WhatsApp: нужен полный, с кодом страны.'); if (n || tel) T[g] = { n, tel }; }
     S = await api('settings', { title: f.title.value, code: f.code.value.trim(), pin: f.pin.value.trim(), src: f.src.value.trim(), codeM: f.codeM.value.trim() });
-    await notes(0); if (tel !== ((NOTES[0].o[0] || {}).tel || '')) { const r = await BACK.note(0, 'o', 0, tel ? { tel } : ''); S.notes = r.notes; S.kinds = r.kinds; }
+    await notes(0); if (JSON.stringify(T) !== JSON.stringify(NOTES[0].o[0] || {})) { const r = await BACK.note(0, 'o', 0, T.w || T.m ? T : ''); S.notes = r.notes; S.kinds = r.kinds; }
     closeSheet(); home(); toast('Сохранено'); });
   $('#lo').onclick = () => { closeSheet(); logout(); };
 }
