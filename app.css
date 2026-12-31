@@ -223,3 +223,4 @@ textarea.ar{font-size:25px;line-height:1.9;text-align:right}
 .a .fnt{grid-column:1/-1;direction:ltr;text-align:left;font-size:16px;line-height:1.4;color:var(--soft);white-space:pre-wrap;text-wrap:pretty}
 @media(min-width:760px){#leafs section{width:50%}#leafs section.pt{scroll-snap-align:none}}
 .pl .book{padding-bottom:calc(98px + env(safe-area-inset-bottom))}
+.voc{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px;align-items:center;margin:-4px 0 14px;padding:0 4px}.voc span{font-weight:600;padding-right:4px}.voc button{border:1.5px solid #b59c6c;border-radius:11px;min-height:44px;font-size:17px}.voc button[aria-pressed=true]{background:#1d4577;border-color:#1d4577;color:#fff}

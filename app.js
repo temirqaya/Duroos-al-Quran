@@ -104,11 +104,12 @@ function gate() {
 function keyForm(isNew) {
   app.innerHTML = `<div class="gate setup"><div class="page"><form><h1>${isNew ? 'Первая настройка' : 'Телефон учителя'}</h1><p>${isNew ? 'Это окно откроется один раз. Запишите оба кода.' : 'Подключите телефон один раз, дальше только пин-код.'}</p>
     ${isNew ? '<label for="st">Название сайта</label><input id="st" name="title" maxlength="60" value="Уроки Корана" required>' : ''}
-    <label for="sc">Код учеников<small>${isNew ? 'От 8 знаков, лучше слово и цифры.' : 'Тот, по которому входят ученики.'}</small></label><input id="sc" name="code" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+    <label for="sc">Код для женщин<small>${isNew ? 'Слышат учительницу. От 8 знаков, слово и цифры.' : 'Тот, по которому входят ученицы.'}</small></label><input id="sc" name="code" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+    ${isNew ? '<label for="sm">Код для мужчин<small>Слышат только мужской голос. Можно добавить потом.</small></label><input id="sm" name="codeM" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false">' : ''}
     <label for="sp">Ваш пин-код<small>Придумайте, от 6 цифр.</small></label><input id="sp" name="pin" inputmode="numeric" maxlength="12" autocomplete="off" required>
     <label for="sk">Ключ GitHub<small>Длинная строка, начинается с github_pat_</small></label><input id="sk" name="token" type="password" autocomplete="off" required>
     <button class="btn">Готово</button><p class="err" role="alert"></p>${isNew ? '' : '<button type="button" class="t2" id="bk">Назад</button>'}${BACK.hint || ''}</form></div></div>`;
-  submit($('form'), async f => { S = await api(isNew ? 'setup' : 'device', { title: f.title ? f.title.value : '', pin: f.pin.value.trim(), code: f.code.value.trim(), token: f.token.value }); route(); });
+  submit($('form'), async f => { S = await api(isNew ? 'setup' : 'device', { title: f.title ? f.title.value : '', pin: f.pin.value.trim(), code: f.code.value.trim(), codeM: f.codeM ? f.codeM.value.trim() : '', token: f.token.value }); route(); });
   const b = $('#bk'); if (b) b.onclick = gate;
 }
 function submit(f, fn) {
@@ -271,7 +272,7 @@ function lesson(a, d) {
 }
 // Один и тот же ряд вкладок на всех страницах.
 let from = 0; // сура, из которой ушли в папку
-const tabs = on => `<div class="tabs" role="tablist">${Object.entries(TABS).map(([k, n]) => `<button role="tab" data-t="${k}" aria-selected="${k === on}">${n}</button>`).join('')}</div>`;
+const tabs = on => `<div class="tabs" role="tablist">${Object.entries(TABS).map(([k, n]) => `<button role="tab" data-t="${k}" aria-selected="${k === on}">${n}</button>`).join('')}</div>${editor() ? `<div class="voc" role="group" aria-label="Чей голос"><span>Голос</span>${[['w', 'Женский'], ['m', 'Мужской']].map(([v, n]) => `<button data-vo="${v}" aria-pressed="${S.voice === v}">${n}</button>`).join('')}</div>` : ''}`;
 async function goTab(k) {
   stop();
   if (FOLD[k]) { if (cur) from = cur; else if (!$('.les')) from = 0; location.hash = 'f-' + k; return; }
@@ -280,7 +281,7 @@ async function goTab(k) {
   if (!cur) { const y = scrollY; if (k === 't' || k === 'p') await drafts(); home(); scrollTo(0, y); return; }
   const s = cur; await notes(s); if (cur === s) drawList();
 }
-document.addEventListener('click', e => { const b = e.target.closest('.tabs [data-t]'); if (b && b.getAttribute('aria-selected') !== 'true') goTab(b.dataset.t); });
+document.addEventListener('click', async e => { const v = e.target.closest('[data-vo]'); if (v && v.dataset.vo !== S.voice) { stop(); S = await BACK.voice(v.dataset.vo); const y = scrollY; route(); setTimeout(() => scrollTo(0, y), 60); toast(S.voice === 'm' ? 'Теперь вы ставите мужской голос' : 'Теперь вы ставите женский голос'); return; } const b = e.target.closest('.tabs [data-t]'); if (b && b.getAttribute('aria-selected') !== 'true') goTab(b.dataset.t); });
 const EMPTY = { t: {}, p: {}, j: {}, z: {}, d: {}, v: {} };
 async function notes(s) {
   if (s && tab !== 't' && tab !== 'p') return;
@@ -583,7 +584,7 @@ function write(s, a, kd) {
 }
 function one(s, a, kd = '') {
   const k = `${s}-${a}${kd}`, has = (x, y) => !!S.audio[`${x}-${y}${kd}`];
-  openSheet(`${headHtml(`${FOLD[kd] ? esc(NOTES[0][kd][a].h) : `${kd ? TABS[kd] : IDX[s - 1][0]}, ${a ? 'аят ' + a : kd ? 'о суре' : 'Бисмиллях'}`}`)}${(a || !kd) && !FOLD[kd] ? `<div class="t ar" lang="ar">${ayah(s, a)}</div>` : ''}<div id="w"></div><input type="file" id="file" accept="${ACC}" hidden>`);
+  openSheet(`${headHtml(`${S.voice === 'm' ? 'Мужской голос. ' : ''}${FOLD[kd] ? esc(NOTES[0][kd][a].h) : `${kd ? TABS[kd] : IDX[s - 1][0]}, ${a ? 'аят ' + a : kd ? 'о суре' : 'Бисмиллях'}`}`)}${(a || !kd) && !FOLD[kd] ? `<div class="t ar" lang="ar">${ayah(s, a)}</div>` : ''}<div id="w"></div><input type="file" id="file" accept="${ACC}" hidden>`);
   paint(sheet);
   const w = $('#w');
   const start = msg => {
@@ -634,7 +635,7 @@ function refresh(s, a) { if (!s) return $('.les') && drawFolder(); if (cur === s
 
 // Несколько файлов сразу. Номер аята берётся из имени (5.mp3, 002005.mp3), иначе по порядку на пустые места.
 function many(s) {
-  openSheet(`${headHtml(`${IDX[s - 1][0]}: загрузить файлы`)}<p class="hint">Выберите один или несколько файлов. Если назвать их номером аята (1, 2, 3), они сами встанут на место.</p><div id="w"><div class="stack"><button class="btn" id="pick">Выбрать файлы</button></div></div><input type="file" id="file" accept="${ACC}" multiple hidden>`);
+  openSheet(`${headHtml(`${IDX[s - 1][0]}: ${S.voice === 'm' ? 'мужской' : 'женский'} голос`)}<p class="hint">Выберите один или несколько файлов. Если назвать их номером аята (1, 2, 3), они сами встанут на место.</p><div id="w"><div class="stack"><button class="btn" id="pick">Выбрать файлы</button></div></div><input type="file" id="file" accept="${ACC}" multiple hidden>`);
   const w = $('#w'), max = text[s].length, lo = hasBism(s) ? 0 : 1;
   $('#pick').onclick = () => $('#file').click();
   $('#file').onchange = e => {
@@ -676,11 +677,12 @@ function many(s) {
 
 function settings() {
   openSheet(`${headHtml('Настройки')}<form><label for="t1">Название сайта</label><input id="t1" name="title" maxlength="60" value="${esc(S.title)}" required>
-    <label for="t2">Код учеников<small>От 8 знаков. Если поменять, всем ученикам нужно будет войти заново.</small></label><input id="t2" name="code" maxlength="40" autocomplete="off" autocapitalize="none" value="${esc(S.code)}" required>
+    <label for="t2">Код для женщин<small>Слышат учительницу. Если поменять, войти нужно будет заново.</small></label><input id="t2" name="code" maxlength="40" autocomplete="off" autocapitalize="none" value="${esc(S.code)}" required>
+    <label for="t5">Код для мужчин<small>Слышат только мужской голос. Пусто: мужчины не входят.</small></label><input id="t5" name="codeM" maxlength="40" autocomplete="off" autocapitalize="none" value="${esc(S.codeM || '')}">
     <label for="t4">Подпись к своему тафсиру<small>Это увидят ученики.</small></label><input id="t4" name="src" maxlength="200" autocomplete="off" value="${esc(S.src || '')}">
     <label for="t3">Новый пин-код для этого телефона<small>Оставьте пустым, если менять не нужно.</small></label><input id="t3" name="pin" inputmode="numeric" maxlength="12" autocomplete="off">
     <p class="err" role="alert"></p><div class="stack"><button class="btn">Сохранить</button><button type="button" class="btn line" id="lo">Выйти</button></div></form>`);
-  submit($('#sheet form'), async f => { S = await api('settings', { title: f.title.value, code: f.code.value.trim(), pin: f.pin.value.trim(), src: f.src.value.trim() }); closeSheet(); home(); toast('Сохранено'); });
+  submit($('#sheet form'), async f => { S = await api('settings', { title: f.title.value, code: f.code.value.trim(), pin: f.pin.value.trim(), src: f.src.value.trim(), codeM: f.codeM.value.trim() }); closeSheet(); home(); toast('Сохранено'); });
   $('#lo').onclick = () => { closeSheet(); logout(); };
 }
 
