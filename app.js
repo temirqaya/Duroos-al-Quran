@@ -105,7 +105,7 @@ function gate() {
   stop();
   app.innerHTML = `<div class="gate"><div class="page">${orn(TITLE)}<form><h1>${esc(S.title)}</h1><p class="under">${SUB}</p>
     <label for="code">Введите ваш код</label><input id="code" name="code" autocomplete="current-password" autocapitalize="none" spellcheck="false" maxlength="40" required>
-    <button class="btn">Войти</button><p class="err" role="alert"></p>${BACK.known() ? '' : '<button type="button" class="t2" id="dev">Я учитель</button>'}${BACK.hint || ''}</form></div></div>`;
+    <button class="btn">Войти</button><p class="err" role="alert"></p>${BACK.known() ? '' : '<button type="button" class="t2" id="dev">Я учитель</button>'}${BACK.hint || ''}${instBtn()}</form>${CRED}</div></div>`;
   submit($('form'), async f => { S = await api('login', { code: f.code.value.trim() }); route(); });
   const d = $('#dev'); if (d) d.onclick = () => keyForm(false);
 }
@@ -152,7 +152,7 @@ function home() {
     ${tab === 'read' ? `<button class="bookc" id="obook"><svg viewBox="0 0 60 46" aria-hidden="true"><path d="M30 8C22 2 11 2 3 5v33c8-3 19-3 27 3 8-6 19-6 27-3V5C49 2 38 2 30 8z" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5"/><path d="M30 8v33" stroke="#816c4c" stroke-width="2"/><path d="M36 13c5-2 10-2 15-1M36 20c5-2 10-2 15-1M36 27c5-2 10-2 15-1M9 12c5-1 10-1 15 1M9 19c5-1 10-1 15 1M9 26c5-1 10-1 15 1" stroke="#b59c6c" stroke-width="2" fill="none"/></svg><span><b>Коран книгой</b><small>${+mem.get('page', 0) ? `Продолжить: ${pageName(+mem.get('page', 0))}` : 'Весь Коран и перевод'}</small></span></button>` : ''}
     <h2>${tab === 't' ? 'Тафсир всех сур' : tab === 'p' ? 'Перевод всех сур' : tab === 'ez' ? 'Заучивание сур' : 'Суры'}</h2><input id="find" type="search" placeholder="Название или номер" aria-label="Найти суру" value="${esc(find)}">
     ${ed && tab === 'read' ? `<div class="chips">${[['all', 'Все'], ['part', 'Начатые'], ['full', 'Готовые']].map(([k, n]) => `<button data-f="${k}" aria-pressed="${filter === k}">${n}</button>`).join('')}</div>` : ''}
-    <ul class="suras"></ul><p class="src">${S.src ? esc(S.src) + '<br>' : ''}${MSRC}<br>${TSRC}${QARI.on && S.g === 'm' ? `<br>Чтение: ${QARI.name}, <a href="${QARI.site}" target="_blank" rel="noopener">${QARI.site.replace(/^https:..(www.)?/, '')}</a>` : ''}<br>Почерк Мусхафа: Süleyman Feyzullahoğlu</p></main>`;
+    <ul class="suras"></ul><p class="src">${S.src ? esc(S.src) + '<br>' : ''}${MSRC}<br>${TSRC}${QARI.on && S.g === 'm' ? `<br>Чтение: ${QARI.name}, <a href="${QARI.site}" target="_blank" rel="noopener">${QARI.site.replace(/^https:..(www.)?/, '')}</a>` : ''}<br>Почерк Мусхафа: Süleyman Feyzullahoğlu</p>${instBtn()}${CRED}</main>`;
   const nt = tab === 't' || tab === 'p', okT = () => true;
   const sub = (s, x, n) => nt ? ayat(x[2]) : tab === 'ez' ? `выучено ${x[2] && [...EZ].filter(k => k.startsWith(s + '-')).length} из ${ed ? x[2] : n}` : '';
   const list = () => {
@@ -550,6 +550,21 @@ function drawPage(c) {
     }
   }
 }
+
+/* ---------- авторы и значок на экране ---------- */
+const CRED = '<p class="cred"><span>Идея и задумка</span><b>Умерова Лиля Руштиевна</b><b>Умеров Эмир-Асан Сабриевич</b><span>Дизайн и составление сайта</span><b>Эльмаза Темиркалиева</b></p>';
+const alone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+let ask1 = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask1 = e; });
+addEventListener('appinstalled', () => { document.querySelectorAll('.inst').forEach(x => x.remove()); toast('Готово! Ищите значок «Уроки Корана» на экране'); });
+const instBtn = () => alone() ? '' : '<button type="button" class="inst"><img src="icon-192.png" alt="" width="44" height="44"><span><b>Установить на экран</b><small>Откроется как приложение</small></span></button>';
+document.addEventListener('click', async e => {
+  if (!e.target.closest('.inst')) return;
+  if (ask1) { const q = ask1; ask1 = null; q.prompt(); return; }
+  const li = IOS ? ['Откройте этот сайт в <b>Safari</b>.', 'Нажмите <b>Поделиться</b>: квадрат со стрелкой вверх.', 'Выберите <b>На экран «Домой»</b>.', 'Нажмите <b>Добавить</b>.'] : ['Откройте этот сайт в <b>Chrome</b>.', 'Нажмите <b>три точки</b> справа вверху.', 'Выберите <b>Добавить на главный экран</b> или <b>Установить приложение</b>.', 'Нажмите <b>Установить</b>.'];
+  openSheet(`${headHtml('Установить на экран')}<div class="ip"><img src="icon-192.png" alt="" width="88" height="88"><b>Уроки Корана</b></div><ol class="il">${li.map(x => `<li>${x}</li>`).join('')}</ol><p class="hint">${window.DEMO ? 'Это пробная версия: такой значок появится на настоящем сайте.' : 'Потом откройте значок и один раз введите свой код.'}</p><div class="stack"><button class="btn" onclick="closeSheet()">Понятно</button></div>`);
+});
 
 /* ---------- сегодня: объявления и задание ---------- */
 const span = m => m.s ? `${IDX[m.s - 1][0]}${m.a1 ? `, ${m.a1}${m.a2 > m.a1 ? '–' + m.a2 : ''}` : ''}` : '';
