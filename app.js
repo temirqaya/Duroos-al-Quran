@@ -139,11 +139,11 @@ function home() {
     ${ed ? `<div class="meter"><i style="width:${all ? Math.max(1, all / 62.36) : 0}%"></i></div>` : ''}</div></header>
   <main>${tabs(tab)}${tab === 'read' && last[1] && has(last[0], last[1]) ? `<h2>Продолжить</h2><div class="fresh"><button data-s="${last[0]}" data-a="${last[1]}"><b>${IDX[last[0] - 1][0]}</b><span>аят ${last[1]}</span></button></div>` : ''}
     ${tab === 'read' && fresh.length ? `<h2>Новые аяты</h2><div class="fresh">${fresh.map(f => { f.a.sort((x, y) => x - y); return `<button data-s="${f.s}" data-a="${f.a[0]}"><b>${IDX[f.s - 1][0]}</b><span>${f.a.length > 1 ? `${ayat(f.a.length)}, с ${f.a[0]}-го` : `аят ${f.a[0]}`}</span></button>`; }).join('')}</div>` : ''}
-    <h2>${tab === 't' ? 'Тафсир Ибн Касира' : tab === 'p' ? 'Перевод смыслов' : tab === 'ez' ? 'Заучивание сур' : 'Суры'}</h2><input id="find" type="search" placeholder="Название или номер" aria-label="Найти суру" value="${esc(find)}">
+    <h2>${tab === 't' ? 'Тафсир всех сур' : tab === 'p' ? 'Перевод смыслов' : tab === 'ez' ? 'Заучивание сур' : 'Суры'}</h2><input id="find" type="search" placeholder="Название или номер" aria-label="Найти суру" value="${esc(find)}">
     ${ed && tab === 'read' ? `<div class="chips">${[['all', 'Все'], ['part', 'Начатые'], ['full', 'Готовые']].map(([k, n]) => `<button data-f="${k}" aria-pressed="${filter === k}">${n}</button>`).join('')}</div>` : ''}
-    <ul class="suras"></ul><p class="src">${S.src ? esc(S.src) + '<br>' : ''}Почерк Мусхафа: Süleyman Feyzullahoğlu</p></main>`;
-  const nt = tab === 't' || tab === 'p', okT = s => kinds(s, tab);
-  const sub = (s, x, n) => nt ? (okT(s) ? (tab === 't' ? 'есть пояснения' : 'есть перевод') : ed && DR && DR[tab][s] ? 'есть черновик' : 'пока пусто') : tab === 'ez' ? `выучено ${x[2] && [...EZ].filter(k => k.startsWith(s + '-')).length} из ${ed ? x[2] : n}` : '';
+    <ul class="suras"></ul><p class="src">${S.src ? esc(S.src) + '<br>' : ''}${MSRC}<br>Почерк Мусхафа: Süleyman Feyzullahoğlu</p></main>`;
+  const nt = tab === 't' || tab === 'p', okT = s => tab === 't' || kinds(s, tab);
+  const sub = (s, x, n) => nt ? (tab === 't' ? ayat(x[2]) : okT(s) ? 'есть перевод' : ed && DR && DR[tab][s] ? 'есть черновик' : 'пока пусто') : tab === 'ez' ? `выучено ${x[2] && [...EZ].filter(k => k.startsWith(s + '-')).length} из ${ed ? x[2] : n}` : '';
   const list = () => {
     const q = find.trim().toLowerCase().replace(/ё/g, 'е');
     const rows = IDX.map((x, i) => ({ s: i + 1, x, n: voiced(i + 1) })).filter(r =>
@@ -215,6 +215,9 @@ const unf = new Set; let fk = '', DR = null;
 const DONE = (() => { try { return new Set(JSON.parse(mem.get('done', '[]'))); } catch { return new Set; } })();
 // Черновики видит только учитель. Ученикам текст открывается после того, как учитель его проверил и сохранил.
 async function drafts() { if (DR || !editor()) return; try { DR = await (await fetch('quran/drafts.json')).json(); } catch { DR = null; } }
+// Готовый тафсир «Аль-Мухтасар» на весь Коран. По условиям QuranEnc.com текст менять нельзя.
+const MUH = {}, MSRC = 'Тафсир «Аль-Мухтасар», Центр тафсира. Источник: QuranEnc.com';
+async function muh(s) { if (MUH[s]) return; try { const r = await fetch(`quran/m${s}.json`); if (r.ok) MUH[s] = await r.json(); } catch {} }
 const draft = (k, s, a) => editor() && DR && DR[k] && DR[k][s] && DR[k][s][a] || '';
 async function folder(k) {
   fk = k; const F = FOLD[k];
@@ -278,7 +281,7 @@ document.addEventListener('click', e => { const b = e.target.closest('.tabs [dat
 const EMPTY = { t: {}, p: {}, j: {}, z: {}, d: {}, v: {} };
 async function notes(s) {
   if (s && tab !== 't' && tab !== 'p') return;
-  if (s) await drafts();
+  if (s) await Promise.all([drafts(), tab === 't' && muh(s)]);
   const v = (S.notes || {})[s] || 0;
   if (NOTES[s] && NOTES[s].ver === v) return;
   try { NOTES[s] = { ...EMPTY, ver: v, ...await BACK.notes(s) }; } catch (e) { if (!NOTES[s]) NOTES[s] = { ...EMPTY, ver: -1 }; toast(e.message); }
@@ -291,13 +294,14 @@ function drawList() {
 }
 // Тафсир: пояснения к аятам, текстом и голосом. Строка 0 это слово обо всей суре.
 function drawNotes(k) {
-  const s = cur, ed = editor(), N = (NOTES[s] || {})[k] || {}, L = [...(k === 't' ? [0] : []), ...text[s].map((_, i) => i + 1)], got = L.filter(a => N[a] || has(s, a, k));
-  $('#cnt').textContent = k === 't' ? 'Тафсир Ибн Касира' : 'Перевод смыслов';
+  const s = cur, ed = editor(), N = (NOTES[s] || {})[k] || {}, L = [...(k === 't' ? [0] : []), ...text[s].map((_, i) => i + 1)], M = k === 't' && MUH[s] || [], got = L.filter(a => N[a] || M[a - 1] || has(s, a, k));
+  $('#cnt').textContent = k === 't' ? 'Тафсир' : 'Перевод смыслов';
   $('.tools').innerHTML = `<p class="hint">${ed ? 'Текстом или голосом' : got.length ? (k === 't' ? 'Пояснения к аятам' : 'Нажмите на аят') : ''}</p>${SIZE}`;
   $('#list').innerHTML = (ed ? L : got).map(a => `<div class="a nt ${P.s === s && P.a === a && (P.k === k || k === 'p' && !P.k) ? 'on' : ''}" data-a="${a}">${a ? `<span class="num">${a}</span><div class="t ar" lang="ar">${ayah(s, a)}</div>` : '<h3>О суре</h3>'}
-    ${N[a] ? `<p class="tx">${esc(N[a])}</p>` : ''}${has(s, a, k) ? '<button class="btn ls">Слушать пояснение</button>' : ''}
+    ${N[a] ? `${k === 't' ? '<p class="who">Кратко по Ибн Касиру</p>' : ''}<p class="tx">${esc(N[a])}</p>` : ''}${M[a - 1] ? `<p class="who">Аль-Мухтасар</p><p class="tx">${esc(M[a - 1])}</p>` : ''}${has(s, a, k) ? '<button class="btn ls">Слушать пояснение</button>' : ''}
     ${ed ? `<div class="ed two"><button class="btn ${!N[a] && draft(k, s, a) ? '' : 'line'} wr">${N[a] ? 'Изменить текст' : draft(k, s, a) ? 'Проверить черновик' : 'Написать'}</button><button class="btn line set">${has(s, a, k) ? 'Изменить голос' : 'Голос'}</button></div>` : ''}</div>`).join('')
     || `<p class="soon">${k === 't' ? 'Тафсир' : 'Перевод'} этой суры скоро появится, ин ша Аллах.</p>`;
+  if (k === 't' && M.length) $('#list').insertAdjacentHTML('beforeend', `<p class="src">${MSRC}</p>`);
   if (S.src && (ed || got.length)) $('#list').insertAdjacentHTML('beforeend', `<p class="src">${esc(S.src)}</p>`);
   paint($('#list'));
 }
@@ -334,7 +338,7 @@ function drawRead() {
   paint($('#list'));
 }
 function drawNav() {
-  const s = cur, ed = editor(), ok = i => i >= 1 && i <= 114 && (ed || (tab === 't' || tab === 'p' ? kinds(i, tab) : voiced(i)));
+  const s = cur, ed = editor(), ok = i => i >= 1 && i <= 114 && (ed || (tab === 't' ? true : tab === 'p' ? kinds(i, tab) : voiced(i)));
   let p = s - 1, q = s + 1; while (p > 0 && !ok(p)) p--; while (q < 115 && !ok(q)) q++;
   $('.nav').innerHTML = `${p > 0 ? `<button class="btn line" data-n="${p}">${IDX[p - 1][0]}</button>` : '<span></span>'}${q < 115 ? `<button class="btn line" data-n="${q}">${IDX[q - 1][0]}</button>` : ''}`;
   $('.nav').onclick = e => { const b = e.target.closest('[data-n]'); if (b) location.hash = 's-' + b.dataset.n; };
