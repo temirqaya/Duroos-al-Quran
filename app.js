@@ -113,10 +113,10 @@ function gate() {
 function keyForm(isNew) {
   app.innerHTML = `<div class="gate setup"><div class="page"><form><h1>${isNew ? 'Первая настройка' : 'Телефон учителя'}</h1><p>${isNew ? 'Это окно откроется один раз. Запишите оба кода.' : 'Подключите телефон один раз, дальше только пин-код.'}</p>
     ${isNew ? '<label for="st">Название сайта</label><input id="st" name="title" maxlength="60" value="Уроки Корана" required>' : ''}
-    <label for="sc">Код для женщин<small>${isNew ? 'Слышат учительницу. От 8 знаков, слово и цифры.' : 'Тот, по которому входят ученицы.'}</small></label><input id="sc" name="code" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" required>
-    ${isNew ? '<label for="sm">Код для мужчин<small>Слышат только мужской голос. Можно добавить потом.</small></label><input id="sm" name="codeM" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false">' : ''}
-    <label for="sp">Ваш пин-код<small>Придумайте, от 6 цифр.</small></label><input id="sp" name="pin" inputmode="numeric" maxlength="12" autocomplete="off" required>
-    <label for="sk">Ключ GitHub<small>Длинная строка, начинается с github_pat_</small></label><input id="sk" name="token" type="password" autocomplete="off" required>
+    <label for="sc">${isNew ? 'Для женщин' : 'Код для женщин'}<small>${isNew ? 'Код от 8 знаков' : 'По нему входят ученицы'}</small></label><input id="sc" name="code" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+    ${isNew ? '<label for="sm">Для мужчин<small>Код от 8 знаков</small></label><input id="sm" name="codeM" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false">' : ''}
+    <label for="sp">Пин-код учителя<small>От 6 цифр</small></label><input id="sp" name="pin" inputmode="numeric" maxlength="12" autocomplete="off" required>
+    <label for="sk">Ключ GitHub<small>Начинается с github_pat_</small></label><input id="sk" name="token" type="password" autocomplete="off" required>
     <button class="btn">Готово</button><p class="err" role="alert"></p>${isNew ? '' : '<button type="button" class="t2" id="bk">Назад</button>'}${BACK.hint || ''}</form></div></div>`;
   submit($('form'), async f => { S = await api(isNew ? 'setup' : 'device', { title: f.title ? f.title.value : '', pin: f.pin.value.trim(), code: f.code.value.trim(), codeM: f.codeM ? f.codeM.value.trim() : '', token: f.token.value }); route(); });
   const b = $('#bk'); if (b) b.onclick = gate;
@@ -990,8 +990,8 @@ function many(s) {
 
 function settings() {
   openSheet(`${headHtml('Настройки')}<form><label for="t1">Название сайта</label><input id="t1" name="title" maxlength="60" value="${esc(S.title)}" required>
-    <label for="t2">Код для женщин<small>Слышат учительницу. Если поменять, войти нужно будет заново.</small></label><input id="t2" name="code" maxlength="40" autocomplete="off" autocapitalize="none" value="${esc(S.code)}" required>
-    <label for="t5">Код для мужчин<small>Слышат только мужской голос. Пусто: мужчины не входят.</small></label><input id="t5" name="codeM" maxlength="40" autocomplete="off" autocapitalize="none" value="${esc(S.codeM || '')}">
+    <label for="t2">Для женщин<small>Поменяете код, и ученицам нужно войти заново.</small></label><input id="t2" name="code" maxlength="40" autocomplete="off" autocapitalize="none" value="${esc(S.code)}" required>
+    <label for="t5">Для мужчин<small>Если пусто, мужчины не входят.</small></label><input id="t5" name="codeM" maxlength="40" autocomplete="off" autocapitalize="none" value="${esc(S.codeM || '')}">
     <label for="t4">Подпись к своему тафсиру<small>Это увидят ученики.</small></label><input id="t4" name="src" maxlength="200" autocomplete="off" value="${esc(S.src || '')}">
     ${[['w', 'женщин'], ['m', 'мужчин']].map(([g, n]) => { const t = (NOTES[0] && NOTES[0].o[0] || {})[g] || {}; return `<label for="n${g}">Учитель для ${n}<small>Имя и WhatsApp с кодом страны. Показываем только этой группе.</small></label><input id="n${g}" name="n${g}" maxlength="60" autocomplete="off" placeholder="Имя" value="${esc(t.n || '')}"><input name="t${g}" type="tel" maxlength="20" autocomplete="off" aria-label="WhatsApp" placeholder="+7…" value="${esc(t.tel || '')}">`; }).join('')}
     <label for="t3">Новый пин-код для этого телефона<small>Оставьте пустым, если менять не нужно.</small></label><input id="t3" name="pin" inputmode="numeric" maxlength="12" autocomplete="off">
