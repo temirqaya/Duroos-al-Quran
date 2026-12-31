@@ -84,7 +84,7 @@ window.BACK = (() => {
   }
   // Пока вкладка открыта, пин-код повторно не спрашиваем.
   function session(on) { try { on ? sessionStorage.setItem(LS + 's', JSON.stringify({ token, branch, ...pack() })) : sessionStorage.removeItem(LS + 's'); } catch {} }
-  function clear() { role = ''; ring = null; keys = {}; voice = 'w'; token = ''; for (const k in cache) { URL.revokeObjectURL(cache[k]); delete cache[k]; } }
+  function clear() { role = ''; tk = null; ring = null; keys = {}; voice = 'w'; token = ''; for (const k in cache) { URL.revokeObjectURL(cache[k]); delete cache[k]; } }
 
   const cache = {}, going = {};
   function url(k) {
@@ -114,8 +114,39 @@ window.BACK = (() => {
     else throw Error('Пояснения не загрузились. Попробуйте через пару минут.');
     return { ...o, ...JSON.parse(td.decode(await open(key, new Uint8Array(buf)))) };
   }
+  // Табель видит только учитель: у него свой случайный ключ, закрытый паролем табеля.
+  // На телефоне учителя ключ хранится под ключом GitHub, который открывается только пин-кодом.
+  let tk = null;
+  const tLock = async () => aes(await crypto.subtle.digest('SHA-256', te.encode('tabel' + token)));
+  async function tKey() {
+    if (tk) return tk;
+    const x = ls.get('tk'); if (!x || !site.tb) return null;
+    try { return tk = await aes(new Uint8Array(await open(await tLock(), un64(x)))); } catch { return null; }
+  }
+  async function readT(v) { return v ? { p: {}, m: {}, ...JSON.parse(td.decode(await open(tk, new Uint8Array(await gh(`/contents/data/tabel_${v}.bin?ref=${branch}`, null, 'GET', true))))) } : { p: {}, m: {} }; }
   let first = true;
   return {
+    tabelState: async () => { await load(); return !site.tb ? 'new' : await tKey() ? 'ok' : 'ask'; },
+    async tabelOpen(pass) {
+      if (norm(pass).length < 10) throw Error('Пароль табеля: от 10 знаков.');
+      let raw;
+      if (!site.tb) { raw = rnd(32); const l = await lock(pass, raw); await commit('Создан табель', now => { if (now.tb) throw Error('Табель уже создан. Обновите страницу.'); now.tb = { ...l, t: 0 }; }); }
+      else { raw = await unlock(pass, site.tb); if (!raw) throw Error('Пароль табеля не подошёл.'); }
+      tk = await aes(raw); ls.set('tk', b64(await seal(await tLock(), raw)));
+    },
+    async tabel() { await load(); return readT(site.tb.t); },
+    // ops: [вид 'p' или 'm', номер, запись или null]
+    async tabelSave(ops) {
+      const t = Date.now(); let r;
+      await commit('Табель', async now => {
+        const old = now.tb.t; r = await readT(old);
+        for (const [k, id, v] of ops) if (v) r[k][id] = v; else delete r[k][id];
+        const u = await seal(tk, te.encode(JSON.stringify(r)));
+        now.tb.t = t;
+        return [{ path: `data/tabel_${t}.bin`, sha: (await gh('/git/blobs', { content: b64(u), encoding: 'base64' })).sha }, ...(old ? [{ path: `data/tabel_${old}.bin`, sha: null }] : [])];
+      });
+      return r;
+    },
     known: () => !!ls.get('ed'), url,
     voice(v) { voice = v; try { localStorage.setItem(LS + 'voice', v); } catch {} return view(); },
     ready: k => { const p = A()[k] && path(k); return p && cache[p]; },

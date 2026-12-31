@@ -147,7 +147,7 @@ function home() {
   app.innerHTML = `<div class="crown">${orn(TITLE)}</div><header class="top"><div class="in"><div class="row"><h1>${esc(S.title)}</h1><button class="link" id="menu">${ed ? 'Настройки' : 'Выйти'}</button></div>
     <p class="sum">${ed ? `Озвучено ${all} из 6236 аятов` : all ? `Можно слушать: ${ayat(all)}` : ''}</p>
     ${ed ? `<div class="meter"><i style="width:${all ? Math.max(1, all / 62.36) : 0}%"></i></div>` : ''}</div></header>
-  <main>${tabs(tab)}${tab === 'read' && last[1] && has(last[0], last[1]) ? `<h2>Продолжить</h2><div class="fresh"><button data-s="${last[0]}" data-a="${last[1]}"><b>${IDX[last[0] - 1][0]}</b><span>аят ${last[1]}</span></button></div>` : ''}
+  <main>${tabs(tab)}${ed && tab === 'read' ? '<button class="bookc" id="kab"><svg viewBox="0 0 60 46" aria-hidden="true"><rect x="8" y="4" width="44" height="38" rx="6" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5"/><path d="M8 15h44M8 24h44M8 33h44M24 4v38M34 15v27M43 15v27" stroke="#816c4c" stroke-width="1.8"/></svg><span><b>Ученики и табель</b><small>Видите только вы</small></span></button>' : ''}${tab === 'read' && last[1] && has(last[0], last[1]) ? `<h2>Продолжить</h2><div class="fresh"><button data-s="${last[0]}" data-a="${last[1]}"><b>${IDX[last[0] - 1][0]}</b><span>аят ${last[1]}</span></button></div>` : ''}
     ${tab === 'read' && fresh.length ? `<h2>Новые аяты</h2><div class="fresh">${fresh.map(f => { f.a.sort((x, y) => x - y); return `<button data-s="${f.s}" data-a="${f.a[0]}"><b>${IDX[f.s - 1][0]}</b><span>${f.a.length > 1 ? `${ayat(f.a.length)}, с ${f.a[0]}-го` : `аят ${f.a[0]}`}</span></button>`; }).join('')}</div>` : ''}
     ${tab === 'read' ? `<button class="bookc" id="obook"><svg viewBox="0 0 60 46" aria-hidden="true"><path d="M30 8C22 2 11 2 3 5v33c8-3 19-3 27 3 8-6 19-6 27-3V5C49 2 38 2 30 8z" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5"/><path d="M30 8v33" stroke="#816c4c" stroke-width="2"/><path d="M36 13c5-2 10-2 15-1M36 20c5-2 10-2 15-1M36 27c5-2 10-2 15-1M9 12c5-1 10-1 15 1M9 19c5-1 10-1 15 1M9 26c5-1 10-1 15 1" stroke="#b59c6c" stroke-width="2" fill="none"/></svg><span><b>Коран книгой</b><small>${+mem.get('page', 0) ? `Продолжить: ${pageName(+mem.get('page', 0))}` : 'Весь Коран и перевод'}</small></span></button>` : ''}
     <h2>${tab === 't' ? 'Тафсир всех сур' : tab === 'p' ? 'Перевод всех сур' : tab === 'ez' ? 'Заучивание сур' : 'Суры'}</h2><input id="find" type="search" placeholder="Название или номер" aria-label="Найти суру" value="${esc(find)}">
@@ -166,6 +166,7 @@ function home() {
   list();
   $('#find').oninput = e => { find = e.target.value; list(); };
   if ($('#obook')) $('#obook').onclick = () => { location.hash = 'p-' + (+mem.get('page', 0) || 0); };
+  if ($('#kab')) $('#kab').onclick = () => { location.hash = 'u'; };
   $('#menu').onclick = () => ed ? settings() : logout();
   $('main').onclick = e => {
     const f = e.target.closest('[data-f]'), b = e.target.closest('[data-s]');
@@ -537,6 +538,114 @@ function drawPage(c) {
   }
 }
 
+/* ---------- кабинет учителя ---------- */
+let TB = null, kv = 'list', km = 0, kg = 'w';
+const WHAT = { r: 'Чтение', e: 'Наизусть', j: 'Таджвид', z: 'Задание' };
+const day = (x = new Date) => new Date(x.getTime() - x.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+const dm2 = q => `${+q.slice(8)}.${q.slice(5, 7)}`;
+const MON = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
+const ofP = (id, mon) => Object.entries(TB.m).filter(([, m]) => m.p === id && (!mon || m.d.startsWith(mon))).map(([k, m]) => ({ k, ...m })).sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : a.k < b.k ? 1 : -1);
+const avg = L => { const g = L.filter(m => m.g); return g.length ? g.reduce((t, m) => t + m.g, 0) / g.length : 0; };
+const num1 = x => x ? x.toFixed(1).replace('.', ',') : '–';
+const visits = L => { const o = {}; L.forEach(m => { o[m.d] = o[m.d] || m.v !== 0; }); const v = Object.values(o); return [v.filter(Boolean).length, v.length]; };
+const nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+async function tSave(ops) { busy = true; try { TB = await BACK.tabelSave(ops); } finally { busy = false; } }
+async function cabinet() {
+  document.title = 'Ученики · ' + S.title;
+  app.innerHTML = `<div class="sura kabn"><header class="top"><div class="in row"><button class="ic" id="back" aria-label="На главную">${IC.back}</button><div><h1>Ученики</h1><p class="sum" id="cnt"></p></div><span class="ic"></span></div></header><main id="km"><p class="wait">Открываю табель…</p></main></div>`;
+  $('#back').onclick = () => { location.hash = ''; }; scrollTo(0, 0);
+  try {
+    const st = await BACK.tabelState(); if (location.hash !== '#u') return;
+    if (st !== 'ok') return tPass(st === 'new');
+    TB = await BACK.tabel();
+    // Открываем месяц последнего урока: в начале месяца табель не выглядит пустым.
+    const ld = Object.values(TB.m).map(m => m.d).sort().pop(), nw = day(); km = ld ? Math.min(0, (+ld.slice(0, 4) - +nw.slice(0, 4)) * 12 + +ld.slice(5, 7) - +nw.slice(5, 7)) : 0;
+    if (location.hash === '#u') drawKab();
+  } catch (x) { if ($('#km')) $('#km').innerHTML = `<p class="wait">${esc(x.message)}</p>`; }
+}
+function tPass(isNew) {
+  $('#km').innerHTML = `<form class="tp"><h2>${isNew ? 'Придумайте пароль табеля' : 'Пароль табеля'}</h2><p class="hint">${isNew ? 'Имена и оценки будут закрыты этим паролем. Ученики их не увидят. Запишите его: восстановить пароль нельзя.' : 'Введите его один раз на этом телефоне.'}</p><input name="pw" autocomplete="off" aria-label="Пароль табеля" placeholder="От 10 знаков" required><p class="err" role="alert"></p><div class="stack"><button class="btn">${isNew ? 'Создать табель' : 'Открыть'}</button></div></form>`;
+  submit($('#km form'), async f => { await BACK.tabelOpen(f.pw.value); await cabinet(); });
+}
+function drawKab() {
+  const all = Object.entries(TB.p).map(([id, p]) => ({ id, ...p })).sort((a, b) => a.n.localeCompare(b.n, 'ru')), both = all.some(p => p.g === 'm') && all.some(p => p.g !== 'm');
+  if (!both) kg = all.length && all[0].g === 'm' ? 'm' : 'w';
+  const L = all.filter(p => (p.g === 'm' ? 'm' : 'w') === kg), now = new Date, mo = new Date(now.getFullYear(), now.getMonth() + km, 1), mon = day(mo).slice(0, 7);
+  $('#cnt').textContent = all.length ? `${all.length} ${plural(all.length, 'ученик', 'ученика', 'учеников')}` : 'пока пусто';
+  const top = `<div class="seg"><button data-v="list" aria-pressed="${kv === 'list'}">Ученики</button><button data-v="tab" aria-pressed="${kv === 'tab'}">Табель</button></div>${both ? `<div class="chips"><button data-g="w" aria-pressed="${kg === 'w'}">Женщины</button><button data-g="m" aria-pressed="${kg === 'm'}">Мужчины</button></div>` : ''}`;
+  const act = `<div class="tools"><button class="btn" id="les" ${L.length ? '' : 'disabled'}>Отметить урок</button><button class="btn line" id="newp">Добавить ученика</button></div>`;
+  let h = '';
+  if (!all.length) h = '<p class="soon">Добавьте первого ученика: хватит имени и первой буквы фамилии.</p>';
+  else if (kv === 'list') h = L.map(p => {
+    const M = ofP(p.id), g = M.find(m => m.g), w = M.find(m => m.w && (m.k2 === 'r' || m.k2 === 'e')), [a, b] = visits(M), days = g ? Math.floor((new Date(day()) - new Date(g.d)) / 864e5) : -1;
+    return `<button class="pc" data-p="${p.id}"><span class="av">${esc(p.n[0])}</span><span class="pn"><b>${esc(p.n)}</b><small>${w ? esc(w.w) : 'Ещё нет отметок'}</small>${days > 7 ? `<em>Без оценок ${days} ${plural(days, 'день', 'дня', 'дней')}</em>` : ''}</span><span class="pa2"><strong>${num1(avg(M))}</strong><small>${b ? `был ${a} из ${b}` : ''}</small></span></button>`.replace('был ', kg === 'w' ? 'была ' : 'был ');
+  }).join('');
+  else {
+    const ds = [...new Set(Object.values(TB.m).filter(m => m.d.startsWith(mon) && L.some(p => p.id === m.p)).map(m => m.d))].sort();
+    const cell = (p, q) => { const M = ofP(p.id, q); if (!M.length) return '<td></td>'; const g = M.filter(m => m.g).map(m => m.g); return `<td class="${g.length ? 'g' + Math.min(...g) : 'gn'}">${g.length ? g.reverse().join(' ') : M.some(m => m.v === 0) ? 'н' : '•'}</td>`; };
+    h = `<div class="mn"><button class="ic" data-m="-1" aria-label="Прошлый месяц">${IC.back}</button><b>${MON[mo.getMonth()]} ${mo.getFullYear()}</b><button class="ic nxm" data-m="1" aria-label="Следующий месяц" ${km >= 0 ? 'disabled' : ''}>${IC.back}</button></div>` +
+      (ds.length ? `<div class="tw"><table><thead><tr><th>Имя</th>${ds.map(q => `<th>${+q.slice(8)}</th>`).join('')}<th>Ср.</th></tr></thead><tbody>${L.map(p => `<tr data-p="${p.id}"><th scope="row">${esc(p.n)}</th>${ds.map(q => cell(p, q)).join('')}<td class="av2">${num1(avg(ofP(p.id, mon)))}</td></tr>`).join('')}</tbody></table></div><p class="hint lg">н: не было на уроке. Точка: урок без оценки.</p>` : '<p class="soon">В этом месяце уроков пока нет.</p>');
+  }
+  $('#km').innerHTML = top + act + (window.DEMO ? '<p class="hint dm">Имена и оценки выдуманы, для примера.</p>' : '') + `<div id="kl">${h}</div>`;
+  const tw = $('.tw'); if (tw) tw.scrollLeft = 9999;
+  $('#km').onclick = e => {
+    const q = x => e.target.closest(x), v = q('[data-v]'), g = q('[data-g]'), m = q('[data-m]'), p = q('[data-p]');
+    if (v) { kv = v.dataset.v; return drawKab(); }
+    if (g) { kg = g.dataset.g; return drawKab(); }
+    if (m) { km = Math.min(0, km + +m.dataset.m); return drawKab(); }
+    if (q('#newp')) return pupil();
+    if (q('#les')) return lessonDay(L);
+    if (p) card(p.dataset.p);
+  };
+}
+function pupil(id) {
+  const p = id ? TB.p[id] : { n: '', g: kg, o: '' };
+  openSheet(`${headHtml(id ? 'Изменить' : 'Новый ученик')}<form><label for="pn">Имя<small>Хватит имени и первой буквы фамилии.</small></label><input id="pn" name="pn" maxlength="40" autocomplete="off" value="${esc(p.n)}" required><label for="pg">Группа</label><select id="pg" name="pg"><option value="w">Женщины</option><option value="m" ${p.g === 'm' ? 'selected' : ''}>Мужчины</option></select><label for="po">Заметка для себя</label><textarea id="po" name="po" rows="3" maxlength="500">${esc(p.o || '')}</textarea><p class="err" role="alert"></p><div class="stack"><button class="btn">Сохранить</button>${id ? '<button type="button" class="btn lineRed" id="del">Удалить вместе с оценками</button>' : ''}</div></form>`);
+  submit($('#sheet form'), async f => { const n = f.pn.value.trim(); if (!n) throw Error('Напишите имя.'); await tSave([['p', id || nid(), { n, g: f.pg.value, o: f.po.value.trim() }]]); kg = f.pg.value; closeSheet(); drawKab(); toast('Сохранено'); });
+  const b = $('#del'); if (b) b.onclick = async () => {
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.className = 'btn red'; b.textContent = 'Точно удалить? Нажмите ещё раз'; return; }
+    b.disabled = true; try { await tSave([['p', id, null], ...ofP(id).map(m => ['m', m.k, null])]); closeSheet(); drawKab(); toast('Удалено'); } catch (x) { b.disabled = false; $('#sheet .err').textContent = x.message; }
+  };
+}
+const GR = [[5, '5'], [4, '4'], [3, '3'], [2, '2'], [0, 'н']];
+const grs = `<div class="gr" role="group">${GR.map(([v, t]) => `<button type="button" data-gr="${v}" aria-pressed="false" aria-label="${v ? 'Оценка ' + v : 'Не было'}">${t}</button>`).join('')}</div>`;
+const pick = root => { root.addEventListener('click', e => { const b = e.target.closest('[data-gr]'); if (!b) return; const on = b.getAttribute('aria-pressed') === 'true'; b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b && !on)); }); };
+const got = el => { const b = el.querySelector('[data-gr][aria-pressed=true]'); return b ? +b.dataset.gr : null; };
+const whatSel = `<select id="wk" name="wk">${Object.entries(WHAT).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select>`;
+// Весь урок одним экраном: дата, что сдавали и оценка напротив каждого имени.
+function lessonDay(L) {
+  openSheet(`${headHtml('Отметить урок')}<form><div class="two2"><div><label for="ld">Дата</label><input id="ld" name="ld" type="date" value="${day()}" max="${day()}" required></div><div><label for="wk">Что сдавали</label>${whatSel}</div></div><label for="lw">Что именно</label><input id="lw" name="lw" maxlength="80" autocomplete="off" placeholder="Аль-Мульк, 1–5"><div class="ll">${L.map(p => `<div data-p="${p.id}"><b>${esc(p.n)}</b>${grs}</div>`).join('')}</div><p class="hint">н: не было. Кого не отметили, тот в табель не попадёт.</p><p class="err" role="alert"></p><div class="stack"><button class="btn">Сохранить урок</button></div></form>`);
+  pick(sheet.firstChild);
+  submit($('#sheet form'), async f => {
+    const ops = [...document.querySelectorAll('.ll>div')].map(x => [x.dataset.p, got(x)]).filter(x => x[1] !== null).map(([p, g]) => ['m', nid(), { p, d: f.ld.value, k2: f.wk.value, w: g ? f.lw.value.trim() : '', g, v: g ? 1 : 0, c: '' }]);
+    if (!ops.length) throw Error('Поставьте отметку хотя бы одному ученику.');
+    await tSave(ops); closeSheet(); drawKab(); toast(`Урок сохранён: ${ops.length} ${plural(ops.length, 'отметка', 'отметки', 'отметок')}`);
+  });
+}
+function card(id) {
+  const p = TB.p[id], M = ofP(id), [a, b] = visits(M), n = M.filter(m => m.g).length;
+  openSheet(`${headHtml(esc(p.n))}<div class="st"><div><strong>${num1(avg(M))}</strong><span>средняя</span></div><div><strong>${a}<i>/${b}</i></strong><span>уроков</span></div><div><strong>${n}</strong><span>${plural(n, 'оценка', 'оценки', 'оценок')}</span></div></div>${p.o ? `<p class="nt">${esc(p.o)}</p>` : ''}<div class="stack"><button class="btn" id="add1">Поставить оценку</button><button class="btn line" id="rep1">Отправить отчёт</button></div><div class="hs">${M.map(m => `<button data-k="${m.k}"><span class="gb g${m.g || 'n'}">${m.g || 'н'}</span><span><b>${m.v === 0 ? 'Не было на уроке' : `${WHAT[m.k2] || ''}${m.w ? ': ' + esc(m.w) : ''}`}</b><small>${dm2(m.d)}${m.c ? ' · ' + esc(m.c) : ''}</small></span></button>`).join('') || '<p class="soon">Оценок пока нет.</p>'}</div><button class="t2" id="edp">Изменить имя или заметку</button>`);
+  $('#add1').onclick = () => mark1(id); $('#rep1').onclick = () => report(id); $('#edp').onclick = () => pupil(id);
+  $('.hs').onclick = e => { const x = e.target.closest('[data-k]'); if (x) mark1(id, x.dataset.k); };
+}
+function mark1(id, k) {
+  const m = k ? TB.m[k] : { d: day(), k2: 'r', w: '', c: '', g: null, v: 1 };
+  openSheet(`${headHtml(esc(TB.p[id].n))}<form>${grs}<div class="two2"><div><label for="ld">Дата</label><input id="ld" name="ld" type="date" value="${m.d}" max="${day()}" required></div><div><label for="wk">Что сдали</label>${whatSel}</div></div><label for="lw">Что именно</label><input id="lw" name="lw" maxlength="80" autocomplete="off" placeholder="Аль-Мульк, 1–5" value="${esc(m.w)}"><label for="lc">Над чем поработать</label><textarea id="lc" name="lc" rows="3" maxlength="300">${esc(m.c || '')}</textarea><p class="err" role="alert"></p><div class="stack"><button class="btn">Сохранить</button>${k ? '<button type="button" class="btn lineRed" id="del">Удалить оценку</button>' : ''}</div></form>`);
+  pick(sheet.firstChild); $('#wk').value = m.k2 || 'r';
+  if (k) { const b = $(`.gr [data-gr="${m.g || 0}"]`); if (b) b.setAttribute('aria-pressed', true); }
+  const back = () => { drawKab(); card(id); };
+  submit($('#sheet form'), async f => { const g = got(sheet); if (g === null) throw Error('Выберите оценку или «н», если не было.'); await tSave([['m', k || nid(), { p: id, d: f.ld.value, k2: f.wk.value, w: f.lw.value.trim(), g, v: g ? 1 : 0, c: f.lc.value.trim() }]]); back(); toast('Сохранено'); });
+  const b = $('#del'); if (b) b.onclick = async () => { b.disabled = true; try { await tSave([['m', k, null]]); back(); toast('Удалено'); } catch (x) { b.disabled = false; $('#sheet .err').textContent = x.message; } };
+}
+// Отчёт уходит обычным сообщением: сайт учеников табель не показывает.
+function report(id) {
+  const p = TB.p[id], mon = day().slice(0, 7), M = ofP(id, mon), [a, b] = visits(M), g = M.filter(m => m.g), l = g.find(m => m.w), c = M.find(m => m.c);
+  const t = [`Ассаляму алейкум! ${p.n}, итоги за ${MON[+mon.slice(5) - 1]}:`, '', `Уроки: ${a} из ${b}`, `Средняя оценка: ${num1(avg(M))}`, l ? `Последнее: ${WHAT[l.k2].toLowerCase()}, ${l.w}, оценка ${l.g}` : '', c ? `Над чем поработать: ${c.c}` : '', '', 'Пусть Аллах облегчит учёбу и примет старания!'].filter((x, i, A) => x || (i && A[i - 1])).join('\n');
+  openSheet(`${headHtml('Отчёт')}<label for="rt">Можно поправить перед отправкой</label><textarea id="rt" rows="12">${esc(t)}</textarea><div class="stack"><button class="btn" id="snd">Отправить</button><button class="btn line" id="cpy">Скопировать</button></div>`);
+  const cp = async () => { const x = $('#rt'); try { await navigator.clipboard.writeText(x.value); } catch { x.select(); document.execCommand('copy'); } toast('Скопировано. Вставьте в WhatsApp или Telegram'); };
+  $('#cpy').onclick = cp; $('#snd').onclick = async () => { if (!navigator.share) return cp(); try { await navigator.share({ text: $('#rt').value }); } catch (e) { if (e.name !== 'AbortError') cp(); } };
+}
+
 /* ---------- плеер ---------- */
 const au = new Audio(), pre = new Audio(); au.preload = pre.preload = 'auto';
 let dm = false;
@@ -682,16 +791,18 @@ function write(s, a, kd) {
     closeSheet(); await notes(s); refresh(s); toast('Сохранено. У учеников через 1–2 минуты');
   });
 }
+let mic0 = false; const ANDR = /Android/i.test(navigator.userAgent);
 function one(s, a, kd = '') {
   const k = `${s}-${a}${kd}`, has = (x, y) => !!S.audio[`${x}-${y}${kd}`];
   openSheet(`${headHtml(`${S.voice === 'm' ? 'Мужской голос. ' : ''}${FOLD[kd] ? esc(NOTES[0][kd][a].h) : !a && !kd && s === 1 ? 'Аузу, один раз для всех сур' : `${kd ? TABS[kd] : IDX[s - 1][0]}, ${a ? 'аят ' + a : kd ? 'о суре' : 'Бисмиллях'}`}`)}${(a || !kd) && !FOLD[kd] ? `<div class="t ar" lang="ar">${ayah(s, !a && s === 1 ? -1 : a)}</div>` : ''}<div id="w"></div><input type="file" id="file" accept="${ACC}" hidden>`);
   paint(sheet);
   const w = $('#w');
   const start = msg => {
-    w.innerHTML = `${msg ? `<p class="err">${esc(msg)}</p>` : ''}${has(s, a) ? `<audio controls id="old"></audio>` : ''}<div class="stack"><button class="btn" id="pick">${has(s, a) ? 'Заменить файлом' : 'Выбрать файл'}</button><button class="btn line" id="mic">Записать голос сейчас</button>${has(s, a) ? '<button class="btn lineRed" id="del">Удалить звук</button>' : ''}</div>`;
+    w.innerHTML = `${msg ? `<p class="err">${esc(msg)}</p>` : ''}${has(s, a) ? `<audio controls id="old"></audio>` : ''}<div class="stack"><button class="btn" id="pick">${has(s, a) ? 'Заменить файлом' : 'Выбрать файл'}</button><button class="btn line" id="mic">Записать голос сейчас</button>${mic0 && ANDR ? '<button class="btn line" id="dic">Записать диктофоном телефона</button><input type="file" id="dcf" accept="audio/*" capture hidden>' : ''}${has(s, a) ? '<button class="btn lineRed" id="del">Удалить звук</button>' : ''}</div>`;
     const o = $('#old'); if (o) BACK.url(k).then(u => { o.src = u; }, () => {});
     $('#pick').onclick = () => $('#file').click();
     $('#mic').onclick = record;
+    if ($('#dic')) { $('#dic').onclick = () => $('#dcf').click(); $('#dcf').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) use(f); }; }
     const d = $('#del'); if (d) d.onclick = async () => {
       if (!d.dataset.sure) { d.dataset.sure = 1; d.textContent = 'Точно удалить? Нажмите ещё раз'; d.className = 'btn red'; return; }
       d.disabled = true;
@@ -717,7 +828,10 @@ function one(s, a, kd = '') {
   };
   const record = async () => {
     if (!navigator.mediaDevices || !window.MediaRecorder) return start(isSecureContext ? 'Этот браузер не умеет записывать. Выберите готовый файл.' : 'Запись работает только по адресу с https. Включите SSL на хостинге.');
-    let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); } catch { return start('Нет доступа к микрофону. Разрешите его в настройках браузера или выберите файл.'); }
+    let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); } catch (e) {
+      mic0 = true;
+      return start(e && e.name === 'NotFoundError' ? 'Микрофон не найден. Выберите готовый файл.' : (window.DEMO ? 'Если появился вопрос о микрофоне, нажмите «Разрешить» и попробуйте ещё раз.' : 'Микрофон закрыт. Разрешите его для этого сайта: значок слева от адреса, потом «Микрофон».') + (ANDR ? ' Или запишите диктофоном телефона.' : ' Или запишите в приложении «Диктофон», сохраните в «Файлы» и выберите файл.'));
+    }
     if (!w.isConnected) return st.getTracks().forEach(t => t.stop());
     const m = new MediaRecorder(st), parts = [], t0 = Date.now(); let drop = false;
     w.innerHTML = '<p class="rec" id="tm">0:00</p><div class="stack"><button class="btn red" id="end">Закончить запись</button></div>';
@@ -795,13 +909,14 @@ function route() {
   cur = 0;
   if (m && +m[1] >= 1 && +m[1] <= 114) return sura(+m[1]);
   const f = location.hash.match(/^#f-([jzdvf])$/); if (f) return folder(f[1]);
+  if (location.hash === '#u' && editor()) return cabinet();
   home(); scrollTo(0, 0);
 }
 addEventListener('hashchange', () => { if (!sheet.hidden) { if (busy) return; closeSheet(); } route(); });
 // Новые аяты подтягиваются, когда ученик возвращается на страницу.
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden || !S.role || !sheet.hidden) return;
-  try { const n = await api('state'); if (JSON.stringify(n) === JSON.stringify(S) || !sheet.hidden) return; S = n; if (!S.role) route(); else if (cur) { await notes(cur); refresh(cur); } else if ($('.les')) { await notes(0); drawFolder(); } else if (document.activeElement !== $('#find')) home(); } catch {}
+  try { const n = await api('state'); if (JSON.stringify(n) === JSON.stringify(S) || !sheet.hidden) return; S = n; if (!S.role) route(); else if (cur) { await notes(cur); refresh(cur); } else if ($('.les')) { await notes(0); drawFolder(); } else if (location.hash !== '#u' && document.activeElement !== $('#find')) home(); } catch {}
 });
 (async () => {
   const z = mem.get('size'); if (z) document.documentElement.style.setProperty('--ar', z + 'px');
