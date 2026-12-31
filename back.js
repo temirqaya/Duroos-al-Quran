@@ -106,7 +106,7 @@ window.BACK = (() => {
 
   // Пояснения к суре: один зашифрованный файл на суру.
   async function readNotes(s, v, fresh) { const key = keys.c;
-    const o = { t: {}, p: {}, j: {}, z: {}, d: {}, f: {}, v: {}, o: {} }; if (!v) return o;
+    const o = { t: {}, p: {}, j: {}, z: {}, d: {}, f: {}, v: {}, m: {}, o: {} }; if (!v) return o;
     const p = `data/notes/${s}_${v}.bin`; let buf, r = null;
     if (!fresh) try { r = await fetch(p); } catch {}
     if (r && r.ok) buf = await r.arrayBuffer();
@@ -165,7 +165,17 @@ window.BACK = (() => {
       return { ...A() };
     },
     notes: s => readNotes(s, (site.n || {})[s]),
-    async note(s, kind, a, text) {
+    // Фото и PDF к урокам: зашифрованы общим ключом. Файл попадает на сайт вместе с самой записью.
+    async fileUp(blob) { const u = await seal(keys.c, new Uint8Array(await blob.arrayBuffer())); return { i: Date.now().toString(36) + b64(rnd(5)).replace(/\W/g, ''), sha: (await gh('/git/blobs', { content: b64(u), encoding: 'base64' })).sha }; },
+    async file(i) {
+      const p = `data/files/${i}.bin`; let buf, r = null;
+      try { r = await fetch(p); } catch {}
+      if (r && r.ok) buf = await r.arrayBuffer();
+      else if (token) buf = await gh(`/contents/${p}?ref=${branch}`, null, 'GET', true);
+      else throw Error(r ? 'Файл ещё загружается на сайт. Попробуйте через пару минут.' : 'Нет связи. Проверьте интернет.');
+      return open(keys.c, new Uint8Array(buf));
+    },
+    async note(s, kind, a, text, fl) {
       const t = Date.now();
       await commit(`Пояснение: ${s}-${a === null ? 'все' : a}`, async now => {
         now.n = now.n || {};
@@ -177,6 +187,7 @@ window.BACK = (() => {
           const u = await seal(keys.c, te.encode(JSON.stringify(o)));
           f.push({ path: `data/notes/${s}_${t}.bin`, sha: (await gh('/git/blobs', { content: b64(u), encoding: 'base64' })).sha }); now.n[s] = t;
         } else { delete now.n[s]; delete now.k[s]; }
+        if (fl) { for (const x of fl.add) f.push({ path: `data/files/${x.i}.bin`, sha: x.sha }); for (const i of fl.del) f.push({ path: `data/files/${i}.bin`, sha: null }); }
         return f;
       });
       return { notes: { ...site.n }, kinds: { ...site.k } };
@@ -226,7 +237,7 @@ window.BACK = (() => {
       }
       if (a === 'logout') { session(false); ls.set('st', null); clear(); }
       if (a === 'delete') {
-        const k = q.match(/k=([\d-]+[tpjzdvf]?)/)[1];
+        const k = q.match(/k=([\d-]+[tpjzdvfm]?)/)[1];
         await commit('Удалён звук: ' + k, now => { const m = now.aud[voice], o = m[k]; if (!o) return; delete m[k]; return [{ path: `data/audio/${voice}${k}_${o[0]}.bin`, sha: null }]; });
       }
       if (a === 'settings') {
