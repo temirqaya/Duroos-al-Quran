@@ -138,6 +138,7 @@ function home() {
     ${ed ? `<div class="meter"><i style="width:${all ? Math.max(1, all / 62.36) : 0}%"></i></div>` : ''}</div></header>
   <main>${last[1] && has(last[0], last[1]) ? `<h2>Продолжить</h2><div class="fresh"><button data-s="${last[0]}" data-a="${last[1]}"><b>${IDX[last[0] - 1][0]}</b><span>аят ${last[1]}</span></button></div>` : ''}
     ${fresh.length ? `<h2>Новые аяты</h2><div class="fresh">${fresh.map(f => { f.a.sort((x, y) => x - y); return `<button data-s="${f.s}" data-a="${f.a[0]}"><b>${IDX[f.s - 1][0]}</b><span>${f.a.length > 1 ? `${ayat(f.a.length)}, с ${f.a[0]}-го` : `аят ${f.a[0]}`}</span></button>`; }).join('')}</div>` : ''}
+    <button class="fold" id="tj"><svg viewBox="0 0 48 40" aria-hidden="true"><path d="M3 8a5 5 0 0 1 5-5h10l5 6h17a5 5 0 0 1 5 5v18a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z" fill="#816c4c"/><path d="M3 15h42v17a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z" fill="#f0d79c"/></svg><span><b>Таджвид</b><small>Уроки и правила чтения</small></span><i aria-hidden="true">›</i></button>
     <h2>Суры</h2><input id="find" type="search" placeholder="Название или номер" aria-label="Найти суру" value="${esc(find)}">
     ${ed ? `<div class="chips">${[['all', 'Все'], ['part', 'Начатые'], ['full', 'Готовые']].map(([k, n]) => `<button data-f="${k}" aria-pressed="${filter === k}">${n}</button>`).join('')}</div>` : ''}
     <ul class="suras"></ul><p class="src">${S.src ? esc(S.src) + '<br>' : ''}Почерк Мусхафа: Süleyman Feyzullahoğlu</p></main>`;
@@ -151,6 +152,7 @@ function home() {
   };
   list();
   $('#find').oninput = e => { find = e.target.value; list(); };
+  $('#tj').onclick = () => { location.hash = 'tajwid'; };
   $('#menu').onclick = () => ed ? settings() : logout();
   $('main').onclick = e => {
     const f = e.target.closest('[data-f]'), b = e.target.closest('[data-s]');
@@ -162,7 +164,7 @@ async function logout() { try { await api('logout', {}); } catch {} S.role = '';
 
 /* ---------- сура ---------- */
 let jump = 0, cur = 0, tab = 'read', open = new Set;
-const TABS = { read: 'Чтение', t: 'Тафсир', j: 'Таджвид', ez: 'Эзбер' }, NOTES = {};
+const TABS = { read: 'Чтение', t: 'Тафсир', ez: 'Заучивание' }, NOTES = {};
 const EZ = (() => { try { return new Set(JSON.parse(mem.get('ez', '[]'))); } catch { return new Set; } })();
 async function sura(s) {
   if (!text[s]) {
@@ -191,7 +193,7 @@ async function sura(s) {
   $('#list').onclick = e => {
     const el = e.target.closest('.a'); if (!el) return;
     const a = +el.dataset.a;
-    const k = tab === 't' || tab === 'j' ? tab : '';
+    const k = tab === 't' ? 't' : '';
     if (e.target.closest('.set')) return one(s, a, k);
     if (e.target.closest('.wr')) return write(s, a, k);
     if (e.target.closest('.see')) { open.has(a) ? open.delete(a) : open.add(a); return refresh(s); }
@@ -202,8 +204,50 @@ async function sura(s) {
   };
   if (jump) { const el = $(`.a[data-a="${jump}"]`); jump = 0; if (el) el.scrollIntoView({ block: 'center' }); } else scrollTo(0, 0);
 }
+// Папка «Таджвид»: отдельные уроки с названием, текстом и голосом. Хранятся как пояснения к суре 0.
+const unf = new Set;
+async function folder() {
+  app.innerHTML = '<p class="wait">Открываю уроки…</p>';
+  await notes(0); if (location.hash !== '#tajwid') return;
+  document.title = `Таджвид · ${S.title}`;
+  app.innerHTML = `<div class="sura"><header class="top"><div class="in row"><button class="ic" id="back" aria-label="На главную">${IC.back}</button><div><h1>Таджвид</h1><p class="sum" id="cnt"></p></div><span class="ic"></span></div></header>
+    <main>${editor() ? '<div class="tools"><button class="btn" id="add">Добавить урок</button></div>' : ''}<div class="page">${orn('<span class="ar big" lang="ar">التَّجْوِيد</span>')}<div id="list" class="les"></div></div></main></div>`;
+  $('#back').onclick = () => { location.hash = ''; };
+  if (editor()) $('#add').onclick = () => lesson(0);
+  $('#list').onclick = e => {
+    const el = e.target.closest('.le'); if (!el) return; const a = +el.dataset.a;
+    if (e.target.closest('.hd2')) { unf.has(a) ? unf.delete(a) : unf.add(a); drawFolder(); }
+    else if (e.target.closest('.ls')) play(0, a, true, 'j');
+    else if (e.target.closest('.wr')) lesson(a);
+    else if (e.target.closest('.set')) one(0, a, 'j');
+  };
+  drawFolder(); scrollTo(0, 0);
+}
+function drawFolder() {
+  const N = NOTES[0].j, L = Object.keys(N).map(Number).sort((a, b) => a - b), ed = editor();
+  $('#cnt').textContent = L.length ? `${L.length} ${plural(L.length, 'урок', 'урока', 'уроков')}` : 'уроки';
+  $('#list').innerHTML = L.map((a, i) => { const o = unf.has(a), h = has(0, a, 'j'); return `<div class="le" data-a="${a}"><button class="hd2" aria-expanded="${o}"><span class="num">${i + 1}</span><b>${esc(N[a].h)}</b><span class="ar2">${o ? '−' : '+'}</span></button>
+    ${o ? `<div class="bd">${N[a].x ? `<p class="tx">${esc(N[a].x)}</p>` : ''}${h ? '<button class="btn ls">Слушать урок</button>' : ''}${ed ? `<div class="ed two"><button class="btn line wr">Изменить</button><button class="btn line set">${h ? 'Изменить голос' : 'Голос'}</button></div>` : ''}</div>` : ''}</div>`; }).join('')
+    || `<p class="soon">${ed ? 'Здесь пока пусто. Нажмите «Добавить урок».' : 'Уроки таджвида скоро появятся, ин ша Аллах.'}</p>`;
+}
+function lesson(a) {
+  const N = NOTES[0].j, o = N[a] || { h: '', x: '' };
+  openSheet(`${headHtml(a ? 'Изменить урок' : 'Новый урок')}<form><label for="nh">Название</label><input id="nh" name="nh" maxlength="120" autocomplete="off" value="${esc(o.h)}" required><label for="nt">Текст урока</label><textarea id="nt" name="nt" rows="9" maxlength="20000">${esc(o.x)}</textarea><p class="err" role="alert"></p><div class="stack"><button class="btn">Сохранить</button>${a ? '<button type="button" class="btn lineRed" id="del">Удалить урок</button>' : ''}</div></form>`);
+  const go = async (id, v) => { busy = true; try { S.notes = await BACK.note(0, 'j', id, v); } finally { busy = false; } await notes(0); };
+  submit($('#sheet form'), async f => {
+    const h = f.nh.value.trim(); if (!h) throw Error('Напишите название урока.');
+    const id = a || Math.max(0, ...Object.keys(N).map(Number)) + 1;
+    await go(id, { h, x: f.nt.value.trim() }); unf.add(id); closeSheet(); drawFolder(); toast('Урок сохранён');
+  });
+  const d = $('#del'); if (d) d.onclick = async () => {
+    if (!d.dataset.sure) { d.dataset.sure = 1; d.textContent = 'Точно удалить? Нажмите ещё раз'; d.className = 'btn red'; return; }
+    d.disabled = true;
+    try { if (P.k === 'j' && P.a === a) stop(); if (has(0, a, 'j')) { await api('delete', {}, `&k=0-${a}j`); delete S.audio[`0-${a}j`]; } await go(a, ''); closeSheet(); drawFolder(); toast('Урок удалён'); }
+    catch (x) { d.disabled = false; $('#sheet .err').textContent = x.message; }
+  };
+}
 async function notes(s) {
-  if (tab !== 't' && tab !== 'j') return;
+  if (s && tab !== 't') return;
   const v = (S.notes || {})[s] || 0;
   if (NOTES[s] && NOTES[s].v === v) return;
   try { NOTES[s] = { v, ...await BACK.notes(s) }; } catch (e) { if (!NOTES[s]) NOTES[s] = { v: -1, t: {}, j: {} }; toast(e.message); }
@@ -214,19 +258,19 @@ function drawList() {
   tab === 'read' ? drawRead() : tab === 'ez' ? drawEz() : drawNotes(tab);
   drawNav();
 }
-// Тафсир и таджвид: пояснения учителя к аятам, текстом и голосом. Строка 0 это слово обо всей суре.
+// Тафсир: пояснения к аятам, текстом и голосом. Строка 0 это слово обо всей суре.
 function drawNotes(k) {
   const s = cur, ed = editor(), N = (NOTES[s] || {})[k] || {}, L = [0, ...text[s].map((_, i) => i + 1)], got = L.filter(a => N[a] || has(s, a, k));
-  $('#cnt').textContent = k === 't' ? 'Тафсир Ибн Касира' : TABS[k];
+  $('#cnt').textContent = 'Тафсир Ибн Касира';
   $('.tools').innerHTML = `<p class="hint">${ed ? 'Напишите или скажите голосом' : got.length ? 'Пояснения к аятам' : ''}</p>${SIZE}`;
   $('#list').innerHTML = (ed ? L : got).map(a => `<div class="a nt ${P.s === s && P.a === a && P.k === k ? 'on' : ''}" data-a="${a}">${a ? `<span class="num">${a}</span><div class="t ar" lang="ar">${ayah(s, a)}</div>` : '<h3>О суре</h3>'}
     ${N[a] ? `<p class="tx">${esc(N[a])}</p>` : ''}${has(s, a, k) ? '<button class="btn ls">Слушать пояснение</button>' : ''}
     ${ed ? `<div class="ed two"><button class="btn line wr">${N[a] ? 'Изменить текст' : 'Написать'}</button><button class="btn line set">${has(s, a, k) ? 'Изменить голос' : 'Голос'}</button></div>` : ''}</div>`).join('')
-    || `<p class="soon">${k === 't' ? 'Тафсир' : 'Таджвид'} этой суры скоро появится, ин ша Аллах.</p>`;
-  if (k === 't' && S.src && (ed || got.length)) $('#list').insertAdjacentHTML('beforeend', `<p class="src">${esc(S.src)}</p>`);
+    || `<p class="soon">Тафсир этой суры скоро появится, ин ша Аллах.</p>`;
+  if (S.src && (ed || got.length)) $('#list').insertAdjacentHTML('beforeend', `<p class="src">${esc(S.src)}</p>`);
   paint($('#list'));
 }
-// Эзбер: аят спрятан, видно только первое слово. Выученное помнит телефон ученика.
+// Заучивание: аят спрятан, видно только первое слово. Выученное помнит телефон ученика.
 function drawEz() {
   const s = cur, L = text[s].map((_, i) => i + 1).filter(a => editor() || has(s, a)), k = L.filter(a => EZ.has(`${s}-${a}`)).length;
   $('#cnt').textContent = `выучено ${k} из ${L.length}`;
@@ -297,15 +341,15 @@ function noPlay(e) { if (e && e.name === 'AbortError') return; toast('Звук �
 function stop() { turn++; au.pause(); au.removeAttribute('src'); P.s = 0; P.a = -1; bar.hidden = true; }
 function mark(scroll) {
   document.querySelectorAll('.a.on').forEach(x => x.classList.remove('on'));
-  const el = cur === P.s && (P.k ? tab === P.k : tab === 'read' || tab === 'ez') && $(`.a[data-a="${P.a}"]`);
+  const el = cur === P.s && P.s && (P.k ? tab === P.k : tab === 'read' || tab === 'ez') && $(`.a[data-a="${P.a}"]`);
   if (!el) return;
   el.classList.add('on');
   const r = el.getBoundingClientRect();
   if (scroll && (r.top < 80 || r.bottom > innerHeight - 110)) el.scrollIntoView({ block: r.height > innerHeight * .6 ? 'start' : 'center', behavior: 'smooth' });
 }
-function step(d) { for (let a = P.a + d; a >= 0 && a <= IDX[P.s - 1][2]; a += d) if (has(P.s, a, P.k)) { play(P.s, a, false, P.k); return true; } return false; }
+function step(d) { if (!P.s) return false; for (let a = P.a + d; a >= 0 && a <= IDX[P.s - 1][2]; a += d) if (has(P.s, a, P.k)) { play(P.s, a, false, P.k); return true; } return false; }
 function drawBar() {
-  if (!P.s) return;
+  if (P.a < 0) return;
   bar.hidden = false;
   bar.innerHTML = `<div class="in"><div class="line"><i></i></div><button class="opt" id="rep">Повтор<b>${P.rep ? P.rep + ' ' + plural(P.rep, 'раз', 'раза', 'раз') : '∞'}</b></button>
     <div class="mid"><button class="ic" id="pv" aria-label="Предыдущий аят">${IC.prev}</button><button class="play" id="pp" aria-label="${au.paused ? 'Слушать' : 'Пауза'}">${au.paused ? IC.play : IC.pause}</button><button class="ic" id="nx" aria-label="Следующий аят">${IC.next}</button></div>
@@ -391,7 +435,7 @@ function write(s, a, kd) {
 }
 function one(s, a, kd = '') {
   const k = `${s}-${a}${kd}`, has = (x, y) => !!S.audio[`${x}-${y}${kd}`];
-  openSheet(`${headHtml(`${kd ? TABS[kd] : IDX[s - 1][0]}, ${a ? 'аят ' + a : kd ? 'о суре' : 'Бисмиллях'}`)}${a || !kd ? `<div class="t ar" lang="ar">${ayah(s, a)}</div>` : ''}<div id="w"></div><input type="file" id="file" accept="${ACC}" hidden>`);
+  openSheet(`${headHtml(`${kd === 'j' ? esc(NOTES[0].j[a].h) : `${kd ? TABS[kd] : IDX[s - 1][0]}, ${a ? 'аят ' + a : kd ? 'о суре' : 'Бисмиллях'}`}`)}${(a || !kd) && kd !== 'j' ? `<div class="t ar" lang="ar">${ayah(s, a)}</div>` : ''}<div id="w"></div><input type="file" id="file" accept="${ACC}" hidden>`);
   paint(sheet);
   const w = $('#w');
   const start = msg => {
@@ -438,7 +482,7 @@ function one(s, a, kd = '') {
   $('#file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) use(f); };
   start();
 }
-function refresh(s, a) { if (cur === s && $('#list')) { const y = scrollY; drawList(); scrollTo(0, y); } }
+function refresh(s, a) { if (!s) return $('.les') && drawFolder(); if (cur === s && $('#list')) { const y = scrollY; drawList(); scrollTo(0, y); } }
 
 // Несколько файлов сразу. Номер аята берётся из имени (5.mp3, 002005.mp3), иначе по порядку на пустые места.
 function many(s) {
@@ -499,13 +543,14 @@ function route() {
   const m = location.hash.match(/^#s-(\d+)$/);
   cur = 0;
   if (m && +m[1] >= 1 && +m[1] <= 114) return sura(+m[1]);
+  if (location.hash === '#tajwid') return folder();
   home(); scrollTo(0, 0);
 }
 addEventListener('hashchange', () => { if (!sheet.hidden) { if (busy) return; closeSheet(); } route(); });
 // Новые аяты подтягиваются, когда ученик возвращается на страницу.
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden || !S.role || !sheet.hidden) return;
-  try { const n = await api('state'); if (JSON.stringify(n) === JSON.stringify(S) || !sheet.hidden) return; S = n; if (!S.role) route(); else if (cur) { await notes(cur); refresh(cur); } else if (document.activeElement !== $('#find')) home(); } catch {}
+  try { const n = await api('state'); if (JSON.stringify(n) === JSON.stringify(S) || !sheet.hidden) return; S = n; if (!S.role) route(); else if (cur) { await notes(cur); refresh(cur); } else if ($('.les')) { await notes(0); drawFolder(); } else if (document.activeElement !== $('#find')) home(); } catch {}
 });
 (async () => {
   const z = mem.get('size'); if (z) document.documentElement.style.setProperty('--ar', z + 'px');
