@@ -10,3 +10,5 @@
 Шрифты Amiri Quran и El Messiri: SIL OFL. Сжатие звука: lamejs / LAME (https://lame.sourceforge.net), LGPL.
 
 Тафсир `quran/m*.json`: «Аль-Мухтасар» на русском, Центр тафсира (Tafsir Center for Quranic Studies), источник QuranEnc.com. Условия: текст не менять, указывать издателя и источник, рядом не ставить неподобающую рекламу.
+
+Перевод `quran/t*.json`: Центр переводов «Рувад», QuranEnc.com, версия 1.0.1, те же условия. `quran/pages.json`: разбивка Мусхафа по страницам и строкам.
