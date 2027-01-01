@@ -1,6 +1,7 @@
 import { api, kv, tasks, BotApiError } from './sdk.js';
 import { READY } from './texts.js';
 import { DUA, DUAR } from './dua.js';
+import { SURAS } from './suras.js';
 import { pushTask, LOOK } from './push.js';
 
 export const SITE = 'https://temirqaya.github.io/Duroos-al-Quran/';
@@ -33,11 +34,11 @@ function duaDay() {
   const t = dayNo(now().date), d = t - dayNo('2027-02-07'); let z = DUA[t % DUA.length];
   if (d === 1 || d === 11) z = DUAR.find(x => /ифтар/.test(x.h)) || z; if (d === 20 || d === 26) z = DUAR.find(x => /Кадр/.test(x.h)) || z;
   const L = z.x.trim().split('\n'), src = L.pop();
-  return { k: 'card', h: `🤲 Дуа дня. ${z.h}`, x: `${z.r.replace(/\n/g, ' ')}\n\n${L.join('\n').trim()}\n\n${src}`, i: 1, go: ['🤲 Все дуа', 'f-d'] };
+  return { k: 'card', h: `🤲 Дуа дня. ${z.h}`, x: `${z.r.replace(/\n/g, ' ')}\n\n${L.join('\n').trim()}\n\n${src}`, i: 1, cb: ['🤲 Все дуа', 'Ln:d'] };
 }
 export async function sendContent(chat, c) {
   if (c.k === 'dua') c = duaDay();
-  const reply_markup = { inline_keyboard: [[c.go ? go(...c.go) : openBtn]] }, base = { chat_id: chat, reply_markup };
+  const reply_markup = { inline_keyboard: [[c.cb ? btn(...c.cb) : c.go ? go(...c.go) : openBtn]] }, base = { chat_id: chat, reply_markup };
   if (c.k === 'card') {
     const text = pretty(c.h, c.x, c.i);
     if (c.img && (c.h + c.x).length < 950) return api.sendPhoto({ ...base, photo: `${IMG}${c.img}.jpg`, caption: text, parse_mode: 'HTML' });
@@ -151,11 +152,84 @@ const home = (chat, k) => k ? say(chat, `<b>Ярлык на ${k === 'ios' ? 'iPh
   : say(chat, '<b>Уроки как приложение</b> 📲\n\nНа экране телефона появится значок «Уроки Корана», и открывать бота каждый раз не придётся.\n\nКакой у вас телефон?', [[btn(HOME.ios[0], 'home:ios'), btn(HOME.and[0], 'home:and')]]);
 
 /* ---------- кнопки внизу: разделы уроков ---------- */
-const go = (text, k) => ({ text, web_app: { url: `${SITE}?go=${k}` } }), HOMETXT = '📲 Ярлык на экран', HATM = '📖 Общий хатм', DUATXT = '🌸 Дуа дня';
+const go = (text, k) => ({ text, web_app: { url: `${SITE}?go=${k}` } }), HOMETXT = '📲 Ярлык на экран', HATM = '📖 Общий хатм', DUATXT = '🌸 Дуа дня', BOOKTXT = '🕌 Коран книгой';
+const LES = { d: '🤲 Дуа', j: '🎙 Таджвид', f: '🌟 32 фарза' }, TRT = '🌍 Перевод', TFT = '💡 Тафсир';
+// Со значком окошка только то, что открывается в приложении. Остальное прямо в чате и без кода.
 const KEYS = { resize_keyboard: true, input_field_placeholder: 'Выберите раздел', keyboard: [
-  [go('📖 Чтение', 'b-read'), go('🧠 Заучивание', 'b-ez')], [go('🕌 Коран книгой', 'p')], [go('💡 Тафсир', 'b-t'), go('🌍 Перевод', 'b-p')],
-  [go('🎙 Таджвид', 'f-j'), go('📝 Задания', 'f-z')], [go('🤲 Дуа', 'f-d'), go('🌟 32 фарза', 'f-f')], [go('📿 Тасбих', 'tasbih'), go('🌙 Мой Рамадан', 'ramadan')], [HATM, DUATXT], [go('❓ Вопросы', 'f-v'), go('💌 Учителю', 'wrt')], [HOMETXT]] };
+  [BOOKTXT], [TRT, TFT], [LES.d, DUATXT], [LES.j, LES.f], [go('📿 Тасбих', 'tasbih'), go('🌙 Мой Рамадан', 'ramadan')], [HATM, go('🎧 Уроки', 'b-read')], [HOMETXT]] };
 const keys = chat => api.sendMessage({ chat_id: chat, text: 'Выберите раздел внизу 👇', reply_markup: KEYS });
+
+/* ---------- Коран книгой прямо в чате ---------- */
+// Страницы Мусхафа картинками, без звука. Бот помнит, где ученик остановился. Дальше слева, как в арабской книге.
+const LASTP = 604, sura1 = n => { const a = SURAS.findIndex(x => x[1] === n); let q = 0; SURAS.forEach((x, i) => { if (x[1] <= n) q = i; }); return a >= 0 ? a : q; };
+const bkeys = n => ({ inline_keyboard: [[...(n < LASTP ? [btn('⬅️ Дальше', `k:${n + 1}`)] : []), ...(n ? [btn('Назад ➡️', `k:${n - 1}`)] : [])], [btn('📑 Суры', `ks:${n}:${Math.floor(sura1(n) / 30)}`), btn('🔢 Джузы', `kj:${n}`)], [btn('🌍 Перевод', `Tn:p:${n}`), btn('💡 Тафсир', `Tn:m:${n}`)]] });
+const bcap = n => `<b>${SURAS[sura1(n)][0]}</b>\n${n ? `Страница ${n}, джуз ${Math.min(30, Math.floor((n - 1) / 20) + 1)}` : 'Первая страница'}`;
+async function book(chat, id, n, edit) {
+  if (n === undefined) n = await kv.get(`pg:${id}`) || 0;
+  const fid = await kv.get(`im:${n}`), media = fid || `${SITE}mushaf/${n}.png`, rest = { chat_id: chat, reply_markup: bkeys(n) }; let m;
+  try { m = edit ? await api.editMessageMedia({ ...rest, message_id: edit, media: { type: 'photo', media, caption: bcap(n), parse_mode: 'HTML' } }) : await api.sendPhoto({ ...rest, photo: media, caption: bcap(n), parse_mode: 'HTML' }); }
+  catch (e) { if (/not modified/.test(String(e.description))) return true; console.error(String(e)); if (fid) await kv.delete(`im:${n}`); return false; }
+  await kv.set(`pg:${id}`, n); const ph = m && m.photo && m.photo[m.photo.length - 1]; if (ph && !fid) await kv.set(`im:${n}`, ph.file_id);
+  return true;
+}
+async function bnav(chat, mid, a, x, y) {
+  const n = +x, R = [], G = []; let L;
+  if (a === 'kj') L = JUZ.map((p, i) => btn(String(i + 1), `k:${p}`));
+  else { const z = Math.max(0, Math.min(3, +y || 0)); L = SURAS.slice(z * 30, z * 30 + 30).map((q, i) => btn(`${z * 30 + i + 1}. ${q[0]}`, `k:${q[1]}`)); R.push([...(z ? [btn('‹ Раньше', `ks:${n}:${z - 1}`)] : []), ...(z < 3 ? [btn('Дальше ›', `ks:${n}:${z + 1}`)] : [])]); }
+  while (L.length) G.push(L.splice(0, a === 'kj' ? 5 : 2));
+  await api.editMessageReplyMarkup({ chat_id: chat, message_id: mid, reply_markup: a === 'kb' ? bkeys(n) : { inline_keyboard: [...G, ...R, [btn('‹ К странице', `kb:${n}`)]] } }).catch(() => {});
+}
+
+/* ---------- дуа, таджвид, 32 фарза, перевод и тафсир в чате ---------- */
+const FILE = {}; // тексты лежат на сайте, бот берёт их один раз и помнит
+async function file(f) { if (!FILE[f]) { const r = await fetch(`${SITE}quran/${f}.json`, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw Error(`${f} ${r.status}`); FILE[f] = await r.json(); } return FILE[f]; }
+// Разметка уроков сайта: # подзаголовок, - список, ! крупно, ? вопрос | ответ, & рисунок, арабский | сура:аят | перевод.
+function lesson(x) {
+  return String(x || '').split('\n').map(l => l.trim()).filter(Boolean).map(t => {
+    const p = t.split('|').map(y => y.trim());
+    if (t[0] === '#') return `\n<b>${esc(t.slice(1).trim())}</b>`; if (t[0] === '-') return `• ${esc(t.slice(1).trim())}`; if (t[0] === '!') return `<blockquote>${esc(t.slice(1).trim())}</blockquote>`; if (t[0] === '&') return '';
+    if (t[0] === '?' && p.length > 1) return `❓ ${esc(p[0].slice(1).trim())}\n<tg-spoiler>${esc(p.slice(1).join(' '))}</tg-spoiler>`;
+    if (p.length > 2 && /^\d+:\d+$/.test(p[1])) return `<blockquote>${esc(p[0])}</blockquote>${esc(p.slice(2).join(' '))} <i>(${p[1]})</i>`;
+    return esc(t);
+  }).filter(Boolean).join('\n').trim();
+}
+const cats = L => [...new Set(L.map(x => x.c || 'Разное'))];
+async function les(chat, k, edit, c, i) {
+  const L = (await file('drafts'))[k], C = cats(L), nm = LES[k], top = btn(`‹ ${nm.slice(nm.indexOf(' ') + 1)}`, `L:${k}`);
+  if (i !== undefined) {
+    const o = L[i]; if (!o) return les(chat, k, edit); const ci = C.indexOf(o.c || 'Разное'), S1 = L.map((x, q) => [x, q]).filter(([x]) => (x.c || 'Разное') === C[ci]).map(([, q]) => q), at = S1.indexOf(i);
+    let t = `<b>${esc(o.h)}</b>\n\n`;
+    if (k === 'd') { const X = o.x.trim().split('\n'), src = X.pop(), tr = 'tr' in o ? o.tr : (await file('dtr').catch(() => ({})))[o.r]; t += `<blockquote>${esc(o.r)}</blockquote>${tr ? `\n<i>${esc(tr)}</i>\n` : ''}\n${esc(X.join('\n').trim())}\n\n<i>${esc(src)}</i>`; } else t += lesson(o.x);
+    return say(chat, t, [[...(at > 0 ? [btn('‹ Назад', `M:${k}:${S1[at - 1]}`)] : []), ...(at < S1.length - 1 ? [btn('Дальше ›', `M:${k}:${S1[at + 1]}`)] : [])].filter(Boolean), [btn('📑 К списку', `L:${k}:${ci}`), top]].filter(q => q.length), edit);
+  }
+  if (c !== undefined && C[c]) return say(chat, `<b>${nm}</b>\n${esc(C[c])}`, [...L.map((x, q) => [x, q]).filter(([x]) => (x.c || 'Разное') === C[c]).map(([x, q]) => [btn(x.h, `M:${k}:${q}`)]), [top]], edit);
+  const G = C.map((x, q) => btn(x, `L:${k}:${q}`)), R = []; while (G.length) R.push(G.splice(0, 2));
+  return say(chat, `<b>${nm}</b>\n\nВыберите тему.`, R, edit);
+}
+// Перевод (p) и тафсир (m) страницы Мусхафа. Текст QuranEnc.com не меняется, длинный делится на части.
+async function trn(chat, id, k, n, part, edit) {
+  n = Math.max(0, Math.min(LASTP, n)); const pg = (await file('pages')).p[n], A = [], seen = new Set();
+  for (const l of pg) if (l[0] === 'w') for (const g of l[1]) { const q = `${g[0]}:${g[1]}`; if (!seen.has(q)) { seen.add(q); A.push([g[0], g[1]]); } }
+  const D = {}; for (const s of new Set(A.map(a => a[0]))) D[s] = await file(`${k === 'p' ? 't' : 'm'}${s}`);
+  const P = ['']; let last = 0;
+  for (const [s, a] of A) { const t = k === 'p' ? D[s][a - 1][0] : D[s][a - 1], h = (s !== last ? `${P[P.length - 1] ? '\n' : ''}<b>${SURAS[s - 1][0]}</b>\n\n` : '') + `<b>${a}.</b> ${esc(t)}\n${k === 'm' ? '\n' : D[s][a - 1][1] ? `<i>${esc(D[s][a - 1][1])}</i>\n` : ''}`; last = s; if (P[P.length - 1] && P[P.length - 1].length + h.length > 3300) P.push(''); P[P.length - 1] += h; }
+  const z = part < 0 ? P.length - 1 : Math.min(part, P.length - 1); await kv.set(`pg:${id}`, n);
+  const nx = z + 1 < P.length ? `T:${k}:${n}:${z + 1}` : n < LASTP ? `T:${k}:${n + 1}:0` : '', pv = z ? `T:${k}:${n}:${z - 1}` : n ? `T:${k}:${n - 1}:-1` : '';
+  return say(chat, `${k === 'p' ? '🌍 Перевод' : '💡 Тафсир'}, ${n ? `страница ${n}` : 'первая страница'}${P.length > 1 ? `, часть ${z + 1} из ${P.length}` : ''}\n\n${P[z].trim()}\n\n<i>${k === 'p' ? 'Центр переводов «Рувад»' : '«Аль-Мухтасар», Центр тафсира'}, QuranEnc.com</i>`, [[...(pv ? [btn('‹ Назад', pv)] : []), ...(nx ? [btn('Дальше ›', nx)] : [])], [btn('📑 Суры', `TS:${k}:${Math.floor(sura1(n) / 30)}`), btn(k === 'p' ? '💡 Тафсир' : '🌍 Перевод', `T:${k === 'p' ? 'm' : 'p'}:${n}:0`)], [btn('🕌 Открыть страницу', `kn:${n}`)]], edit);
+}
+async function tsur(chat, k, z, edit) {
+  z = Math.max(0, Math.min(3, z || 0)); const L = SURAS.slice(z * 30, z * 30 + 30).map((q, i) => btn(`${z * 30 + i + 1}. ${q[0]}`, `T:${k}:${q[1]}:0`)), G = []; while (L.length) G.push(L.splice(0, 2));
+  return say(chat, `<b>${k === 'p' ? '🌍 Перевод' : '💡 Тафсир'}</b>\n\nВыберите суру.`, [...G, [...(z ? [btn('‹ Раньше', `TS:${k}:${z - 1}`)] : []), ...(z < 3 ? [btn('Дальше ›', `TS:${k}:${z + 1}`)] : [])]], edit);
+}
+// Нажатия: L темы и список, M сам текст, T перевод и тафсир, TS суры, с буквой n новым сообщением
+async function texts(chat, id, mid, a, x, y) {
+  const [u, w] = y.split(':');
+  if (a === 'L' && LES[x]) return les(chat, x, mid, y === '' ? undefined : +y);
+  if (a === 'Ln' && LES[x]) return les(chat, x);
+  if (a === 'M' && LES[x]) return les(chat, x, mid, undefined, +y);
+  const k = x === 'm' ? 'm' : 'p'; if (a === 'TS') return tsur(chat, k, +u, mid);
+  return trn(chat, id, k, +u || 0, +w || 0, a === 'T' ? mid : undefined);
+}
 
 /* ---------- общий хатм ---------- */
 // В Рамадан группа вместе читает один Коран: каждый берёт джуз и отмечает, когда прочитал. Братья и сёстры отдельно, имён никто не видит.
@@ -174,7 +248,7 @@ async function hatm(chat, id, edit) {
   if (!await hopen()) { const d = dayNo(RAM[0]) + 1 - dayNo(now().date), past = d < 0;
     return say(chat, past ? '<b>Общий хатм</b> 🌙\n\nРамадан завершился. Пусть Аллах примет ваше чтение! Следующий общий хатм, ин ша Аллах, в новом Рамадане.' : `<b>Общий хатм в Рамадан</b> 🌙\n\nВсе ${who} вместе прочитают один Коран:\n\n1. Вы берёте один джуз из тридцати.\n2. Читаете и нажимаете «${f ? 'Прочитала' : 'Прочитал'}».\n3. Когда закрыты все тридцать, всем приходит дуа хатма, и начинается новый хатм.\n\nДо Рамадана <b>${d} ${word(d, 'день', 'дня', 'дней')}</b>. Хатм откроется с первым таравихом, ин ша Аллах.`, null, edit); }
   const h = await hload(u.g), mine = Object.keys(h.j).find(k => h.j[k].id === id && !h.j[k].ok), ok = Object.values(h.j).filter(x => x.ok).length, rows = [];
-  if (mine) rows.push([go(`📖 Читать джуз ${mine}`, `p-${JUZ[mine - 1]}`)], [btn(`✅ ${f ? 'Прочитала' : 'Прочитал'}`, `hd:${mine}`), btn('Вернуть джуз', `hf:${mine}`)]);
+  if (mine) rows.push([btn(`📖 Читать джуз ${mine}`, `kn:${JUZ[mine - 1]}`)], [btn(`✅ ${f ? 'Прочитала' : 'Прочитал'}`, `hd:${mine}`), btn('Вернуть джуз', `hf:${mine}`)]);
   for (let i = 1; i <= 30; i += 5) rows.push([0, 1, 2, 3, 4].map(k => { const n = i + k, x = h.j[n]; return btn(x ? x.ok ? '✅' : x.id === id ? `🌙 ${n}` : '⏳' : String(n), `h:${n}`); }));
   const bar = '🟩'.repeat(Math.floor(ok / 3)) + '⬜'.repeat(10 - Math.floor(ok / 3)), won = Object.values(h.j).filter(x => x.ok && x.id === id).length;
   return say(chat, `<b>Общий хатм №${h.n}</b> 🌙\nЧитают ${who}\n\n${bar}\nПрочитано: <b>${ok} из 30</b>${won ? `\nВаших джузов: ${won}` : ''}\n\n${mine ? `Ваш джуз: <b>${mine}</b>. Прочитайте его за три дня, потом он снова станет свободным.` : 'Нажмите на число, чтобы взять джуз.'}\n\n⏳ уже читают   ✅ прочитан`, rows, edit);
@@ -209,6 +283,10 @@ export async function onMessage(m) {
   }
   if (text === '/stop') { await kv.delete(`u:${id}`); return say(chat, 'Напоминания больше не придут. Чтобы вернуть их, откройте ещё раз ссылку, которую дал учитель.', [[openBtn]]); }
   if (text === '/yarlyk' || text === HOMETXT) return home(chat);
+  if (text === BOOKTXT || text === '/koran') { if (!await book(chat, id)) await say(chat, 'Страница не открылась. Нажмите ещё раз через минуту.'); return; }
+  const sec = Object.keys(LES).find(k => LES[k] === text), oops = e => { console.error(String(e)); return say(chat, 'Не открылось. Нажмите ещё раз через минуту.'); };
+  if (sec) return les(chat, sec).catch(oops);
+  if (text === TRT || text === TFT) return trn(chat, id, text === TRT ? 'p' : 'm', await kv.get(`pg:${id}`) || 0, 0).catch(oops);
   if (text === DUATXT) return sendContent(chat, { k: 'dua' });
   if (text === HATM || text === '/hatm') return hatm(chat, id);
   if (/^\/?(uchitel|учитель)[.!]?$/i.test(text)) { // и без косой черты
@@ -255,6 +333,10 @@ export async function onButton(q) {
   const id = q.from.id, chat = q.message && q.message.chat.id, mid = q.message && q.message.message_id, [a, x, ...rest] = (q.data || '').split(':'), y = rest.join(':');
   const done = t => api.answerCallbackQuery({ callback_query_id: q.id, ...(t ? { text: t } : {}) }).catch(() => {});
   if (a === 'home' && chat) { await done(); return home(chat, HOME[x] ? x : ''); }
+  if (chat && a === 'k' && +x >= 0 && +x <= LASTP) return done(await book(chat, id, +x, mid) ? '' : 'Не открылось, нажмите ещё раз');
+  if (chat && /^(Ln?|M|Tn?|TS)$/.test(a)) { await done(); return texts(chat, id, mid, a, x, y).catch(e => { console.error(String(e)); return say(chat, 'Не открылось. Нажмите ещё раз через минуту.'); }); }
+  if (chat && a === 'kn' && +x >= 0 && +x <= LASTP) { await done(); await book(chat, id, +x); return; }
+  if (chat && /^k[bjs]$/.test(a)) { await done(); return bnav(chat, mid, a, x, y); }
   if (chat && (a === 'h' || a === 'hd' || a === 'hf')) { await done(await hact(a, +x, id)); return hatm(chat, id, mid); }
   if (!chat || !await isAdmin(id)) return done('Это меню только для учителя');
   const get = () => kv.get(`b:${x}`, { consistent: true });

@@ -1374,11 +1374,11 @@ function ramadan() {
   const wire = () => { const go = k => { mem.set('rsh', sh + k); ramadan(); }; $('#r-').onclick = () => go(-1); $('#r\\+').onclick = () => go(1); };
   if (dn < 1) {
     const left = 1 - dn;
-    page1('Мой Рамадан', `<section class="rhero">${lamp(1, '')}<p>До Рамадана</p><strong>${left}</strong><p>${plural(left, 'день', 'дня', 'дней')}</p></section>${move}<p class="rh">Точный день зависит от новой луны</p><section class="rcard"><h2>Готовлюсь</h2>${RPR.map((x, k) => `<button class="rck" data-p="${k}" aria-pressed="${A.has(k)}"><i></i>${x}</button>`).join('')}</section><button class="btn line rdu" data-bk="d">Дуа на сухур и ифтар</button>`);
+    page1('Мой Рамадан', `<section class="rhero">${lamp(1, '')}<p>До Рамадана</p><strong>${left}</strong><p>${plural(left, 'день', 'дня', 'дней')}</p></section>${move}<p class="rh">Точный день зависит от новой луны</p><section class="rcard"><h2>Готовлюсь</h2>${RPR.map((x, k) => `<button class="rck" data-p="${k}" aria-pressed="${A.has(k)}"><i></i>${x}</button>`).join('')}</section>${S.role ? '<button class="btn line rdu" data-bk="d">Дуа на сухур и ифтар</button>' : ''}`);
     wire(); $('.rcard').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; const k = +b.dataset.p; A.has(k) ? A.delete(k) : A.add(k); mem.set('rpr', JSON.stringify([...A])); b.setAttribute('aria-pressed', A.has(k)); }; return;
   }
   const over = dn > 30; let sel = Math.min(dn, 30); const key = d => (D[d] = D[d] || {});
-  page1('Мой Рамадан', `<section class="rhero s">${over ? '<p>Рамадан завершился</p><p>Пусть Аллах примет ваш пост, намазы и чтение Корана!</p>' : `<p>День</p><strong>${dn}</strong><p>из 30</p>`}</section><div class="rlm"></div><section class="rcard"></section><p class="rh" id="rown"></p><button class="btn line rdu" data-bk="d">Дуа на сухур и ифтар</button>${move}`);
+  page1('Мой Рамадан', `<section class="rhero s">${over ? '<p>Рамадан завершился</p><p>Пусть Аллах примет ваш пост, намазы и чтение Корана!</p>' : `<p>День</p><strong>${dn}</strong><p>из 30</p>`}</section><div class="rlm"></div><section class="rcard"></section><p class="rh" id="rown"></p>${S.role ? '<button class="btn line rdu" data-bk="d">Дуа на сухур и ифтар</button>' : ''}${move}`);
   wire();
   const draw1 = () => {
     const x = D[sel] || {}, owe = Object.values(D).filter(y => y.x).length, val = d => { const y = D[d] || {}; return RD.filter(([k]) => y[k] || k === 'f' && y.x).length / RD.length; };
@@ -1393,7 +1393,7 @@ function ramadan() {
 
 function route() {
   if (!S.ready) return keyForm(true);
-  if (!S.role) return gate();
+  if (!S.role && !/^#(tasbih|ramadan)$/.test(location.hash)) return gate(); // тасбих и Рамадан открыты всем
   const bm = location.hash.match(/^#p-(\d+)$/); if (bm) return book(+bm[1]);
   const m = location.hash.match(/^#s-(\d+)$/);
   cur = 0;
