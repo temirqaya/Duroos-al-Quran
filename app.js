@@ -61,7 +61,7 @@ function draw(c) {
   const d = Math.min(devicePixelRatio || 1, 3), H = parseFloat(c.style.height), em = c.em;
   c.width = c.W * d; c.height = H * d;
   const g = c.getContext('2d'), st = getComputedStyle(document.documentElement), ink = st.getPropertyValue('--ink'), red = st.getPropertyValue('--red');
-  let num = -1; const cur = c.isConnected && now.i >= 0 && +c.dataset.s === now.s && +c.dataset.v === now.a && c.closest('.a.on') ? now.i : -1;
+  let num = -1; const cur = c.isConnected && now.i >= 0 && +c.dataset.s === now.s && +c.dataset.v === now.a && c.closest('.a.on') ? now.i : -1; c.lit = cur >= 0;
   c.L.forEach((ln, i) => {
     const y = em * (1.25 + i * 1.85), last = ln[ln.length - 1], full = last[0] + last[1][0] / 1000 * em, off = c.mid ? (c.W - full) / 2 : em * .06;
     for (const [j, [x, w]] of ln.entries()) {
@@ -1113,7 +1113,7 @@ async function timing(s, a, k, u) {
 function lightOff() { if (now.i < 0) return; now.i = -1; relight(); }
 function relight() {
   if ($('#leafs')) { const n = document.querySelector(`#leafs .pa[data-p="${bk}"] .page canvas`); if (n) drawPage(n); return; }
-  document.querySelectorAll('.a canvas[data-v]').forEach(c => { if (c.width && (c.lit || +c.dataset.v === now.a && now.i >= 0)) { draw(c); c.lit = now.i >= 0 && +c.dataset.v === now.a; } });
+  document.querySelectorAll('.a canvas[data-v]').forEach(c => { if (c.width && (c.lit || +c.dataset.v === now.a && now.i >= 0)) draw(c); });
 }
 let loop = 0;
 function follow() {
