@@ -24,6 +24,10 @@ window.BACK = (() => {
   async function lock(pass, data) { const salt = rnd(16); return { salt: b64(salt), box: b64(await seal(await derive(pass, salt), data)) }; }
   async function unlock(pass, l) { try { return new Uint8Array(await open(await derive(pass, un64(l.salt)), un64(l.box))); } catch { return null; } }
 
+  // Код ученика можно набрать с любой «i»: I, İ, i, ı. Турецкая İ на русском и английском телефоне не набирается.
+  const forms = p => { const c = norm(p).replace(/\s+/g, ''), i = c.replace(/\u0307/g, '').replace(/ı/g, 'i'); return [...new Set([norm(p), c, i, i.replace(/i/g, 'i\u0307')])]; };
+  async function unlockAny(pass, l) { for (const p of forms(pass)) { const x = await unlock(p, l); if (x) return x; } return null; }
+
   let site = {}, role = '', ring = null, keys = {}, voice = 'w', token = '', branch = 'main';
   const A = () => (site.aud || {})[voice] || {};
   const join = (...a) => { const o = new Uint8Array(a.length * 32); a.forEach((x, i) => o.set(x, i * 32)); return o; };
@@ -219,8 +223,8 @@ window.BACK = (() => {
           if (x) { const o = JSON.parse(td.decode(x)); token = o.token; branch = o.branch; try { await load(); } catch (er) { token = ''; throw er; } await unpack(o); role = 'editor'; try { voice = localStorage.getItem(LS + 'voice') === 'm' ? 'm' : 'w'; } catch {} session(true); return view(); }
         }
         await load();
-        let g = 'w', x = await unlock(b.code, site);
-        if (!x && site.m) { g = 'm'; x = await unlock(b.code, site.m); }
+        let g = 'w', x = await unlockAny(b.code, site);
+        if (!x && site.m) { g = 'm'; x = await unlockAny(b.code, site.m); }
         if (!x) throw Error('Код не подошёл. Проверьте его и попробуйте ещё раз.');
         const c = x.slice(0, 32), y = x.slice(32);
         await setRing(c, g === 'w' ? y : null, g === 'm' ? y : null); voice = g; role = 'student'; ls.set('st', { g, v: g === 'm' ? site.m.v : site.v, ...pack() });
@@ -239,7 +243,7 @@ window.BACK = (() => {
         checkPin(b.pin);
         try {
           await checkToken(b.token); await load();
-          const m = await unlock(b.code, site); if (!m) throw Error('Код учениц не подошёл.');
+          const m = await unlockAny(b.code, site); if (!m) throw Error('Код учениц не подошёл.');
           const w = m.slice(32); await setRing(m.slice(0, 32), w, new Uint8Array(await open(await aes(w), un64(site.ring)))); await become(b.pin);
         } catch (e) { clear(); throw e; }
       }
