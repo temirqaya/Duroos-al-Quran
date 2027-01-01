@@ -332,7 +332,7 @@ const trOf = o => 'tr' in o ? o.tr : DTR && DTR[o.r] || '';
 const trHtml = t => esc(t).replace(/(.)\u0304/gu, '<u>$1</u>').split('\n').map(x => `<span>${x}</span>`).join('');
 async function lessHand() { if (TJ) return; try { const [t] = await Promise.all([fetch('quran/tj.json').then(r => r.json()), loadHand(1)]); TJ = t; HAND[900] = []; text[900] = []; Object.keys(t).forEach((k, i) => { TK[k] = i + 1; HAND[900][i] = t[k]; text[900][i] = k.slice(k.indexOf(' ') + 1); }); } catch { TJ = null; } }
 const PIC = {"m0": [1000, 1289], "m1": [1000, 947], "m2": [1000, 947], "m3": [1000, 868], "m4": [1000, 868], "m5": [1000, 1316], "m6": [1000, 1250], "m7": [1000, 842], "m8": [1000, 1066]}; // рисунки махраджей в папке img
-const mix = t => esc(t).replace(/[\u0600-\u06ff\u0750-\u077f\ufb50-\ufdff]+(?:[ ]+[\u0600-\u06ff]+)*/g, w => `<span class="la" lang="ar" dir="rtl">${w}</span>`);
+const mix = t => esc(LNG.t(t)).replace(/[\u0600-\u06ff\u0750-\u077f\ufb50-\ufdff]+(?:[ ]+[\u0600-\u06ff]+)*/g, w => `<span class="la" lang="ar" dir="rtl">${w}</span>`);
 function less(x) {
   // Таблица правила: =# заголовок, =h названия, =t пояснения, =f формула, =e примеры «текст@сура:аят», столбцы через |
   let o = '', ul = 0, tb = 0; const end = () => { if (ul) { o += '</ul>'; ul = 0; } if (tb) { o += '</div></div>'; tb = 0; } };
