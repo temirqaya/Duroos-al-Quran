@@ -174,7 +174,7 @@ function home() {
   if (lst) list();
   if (lst) $('#find').oninput = e => { find = e.target.value; list(); };
   if ($('#obook')) $('#obook').onclick = () => { location.hash = 'p-' + (+mem.get('page', 0) || 0); };
-  rvw = null; if (!lst) { today(); pushSync(); } rpCard();
+  rvw = null; if (!lst) { today(); pushSync(); notes(0).then(zBook, () => {}); } rpCard();
   if ($('#kab')) $('#kab').onclick = () => { location.hash = 'u'; };
   if ($('#menu')) $('#menu').onclick = () => ed ? settings() : logout();
   $('main').onclick = e => {
@@ -277,6 +277,7 @@ async function folder(k) {
     else if (e.target.closest('.set')) one(0, a, k);
   };
   drawFolder(); scrollTo(0, 0);
+  if (k === 'z' && !editor()) mem.set('zs', tasks().join(','));
 }
 const OPEN = { v: 'Чаще всего спрашивают', d: 'Чтение Корана', j: 'Основы', f: '32 фарза' }; // открытая тема в каждой папке
 const REST = { m: 'Общее', d: 'Другие дуа', j: 'Другие уроки', f: 'Другие темы', z: 'Другие задания', v: 'Другие вопросы' };
@@ -478,7 +479,15 @@ const tabs = (on, w) => `${w === 2 ? '' : `<div class="tabs t4" role="tablist">$
 /* ---------- книжная полка ---------- */
 const BOOKS = ['e', 'read', 'ez', 't', 'p', 'j', 'r', 'z', 'd', 'f', 'v', 'm'];
 const ROSE = `<svg viewBox="0 0 30 30" aria-hidden="true">${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<ellipse cx="23.5" cy="15" rx="6" ry="4.7" transform="rotate(${a} 15 15)" fill="#f0d79c"/>`).join('')}<circle cx="15" cy="15" r="5.6" fill="var(--c)"/><circle cx="15" cy="15" r="2.6" fill="#f0d79c"/></svg>`;
-const shown = k => k !== 'm' || editor() || ((S.kinds || {})[0] || '').includes('m');
+// Книга «Задания» стоит на полке, только когда учитель дал задание, и светится, пока новое не открыли.
+const tasks = () => Object.keys(NOTES[0] && NOTES[0].z || {}).filter(a => { const o = NOTES[0].z[a]; return o && (!o.g || o.g === S.g); });
+const seenZ = () => mem.get('zs', '').split(',');
+function zBook() {
+  const b = $('.shelf [data-bk=z]'); if (!b || editor()) return;
+  const L = tasks(), fresh = L.filter(a => !seenZ().includes(a) && !DONE.has(+a)).length;
+  b.hidden = !L.length; b.classList.toggle('glow', fresh > 0); b.setAttribute('aria-label', fresh ? 'Задания, есть новое' : 'Задания');
+}
+const shown = k => k === 'z' ? editor() || ((S.kinds || {})[0] || '').includes('z') : k !== 'm' || editor() || ((S.kinds || {})[0] || '').includes('m');
 const shelf = () => `<div class="shelf">${BOOKS.filter(shown).map(k => `<button data-bk="${k}" class="c-${k}"><span>${({ e: 'Элифбе', r: 'Таблицы' })[k] || TABS[k]}</span>${ROSE}</button>`).join('')}</div>`;
 document.addEventListener('click', e => { const b = e.target.closest('[data-bk]'), k = b && b.dataset.bk; if (k) { from = 0; location.hash = k === 'e' || k === 'r' ? k : (FOLD[k] ? 'f-' : 'b-') + k; } });
 async function goTab(k) {
@@ -873,7 +882,7 @@ async function today() {
   const lk = $('#lks'); if (lk) lk.outerHTML = lks();
   const ed = editor(), N = news(), ann = N.map(([k, o]) => `<div class="ann"${ed ? ` data-o="${k}"` : ''}><b>${o.g ? (o.g === 'm' ? 'Мужчинам' : 'Женщинам') : 'Объявление'}</b><p>${esc(o.h)}</p>${ed ? '<button class="link2">Изменить</button>' : ''}</div>`).join('');
   if (ed) { el.innerHTML = `${ann}<button class="btn line wide" id="nann">Написать объявление</button>`; el.onclick = e => { const o = e.target.closest('[data-o]'); if (o) announce(o.dataset.o); else if (e.target.closest('#nann')) announce(); }; return; }
-  const Z = NOTES[0].z, L = Object.keys(Z).map(Number).sort((a, b) => b - a), T = L.filter(a => !DONE.has(a)).slice(0, 2), sent = L.length && !T.length;
+  const Z = NOTES[0].z, L = tasks().map(Number).sort((a, b) => b - a), T = L.filter(a => !DONE.has(a)).slice(0, 2), sent = L.length && !T.length;
   const task = a => { const m = Z[a]; return `<div class="tk" data-a="${a}"><b>${esc(m.h)}</b>${m.x ? `<p>${esc(m.x)}</p>` : ''}<div class="tb">${m.s ? '<button class="btn go">Начать</button>' : ''}<button class="btn line dn">Сделано</button>${m.q || m.u ? '<button class="btn line mr">Подробнее</button>' : ''}</div></div>`; };
   el.innerHTML = `${ann}<section class="td"><h2>Сегодня</h2>${T.length ? T.map(task).join('') : sent ? `<p>Все задания сделаны. Ма ша Аллах!</p><div class="tb"><button class="btn say">Сообщить учителю</button></div>` : has(1, 1) ? '<p>Послушайте <span style="white-space:nowrap">Аль-Фатиху</span> и повторите за&nbsp;голосом, аят за&nbsp;аятом.</p><div class="tb"><button class="btn fst">Начать</button></div>' : '<p>Первый урок скоро появится, ин ша Аллах.</p>'}</section>`;
   el.onclick = e => {
