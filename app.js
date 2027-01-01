@@ -50,7 +50,7 @@ function layout(c) {
   for (let i = 0; i < 12 && n > 1; i++) { const m = (lo + hi) / 2; if (brk(m).length > n) lo = m; else hi = m; }
   const rows = brk(hi), len = r => r.reduce((t, w) => t + wd(w), 0) + sp * (r.length - 1), full = n > 1 ? Math.min(max, Math.max(...rows.map(len)) * 1.12) : 0;
   const lines = rows.map(r => { const add = r.length > 1 ? (full - len(r)) / (r.length - 1) : 0, gap = sp + (add > 0 && add < em * .85 ? add : 0); let x = 0; return r.map(w => { const q = [x, w]; x += wd(w) + gap; return q; }); });
-  c.L = lines; c.em = em; c.W = W; c.mid = +c.dataset.v <= 0 || !!c.closest('.abx');
+  c.L = lines; c.em = em; c.W = W; c.mid = +c.dataset.v <= 0 || !!c.closest('.abx,.rtb');
   c.style.cssText = `display:block;width:${W}px;height:${Math.round(lines.length * em * 1.85 + em * .25)}px`;
   c.width = c.height = 0;
 }
@@ -281,7 +281,7 @@ async function folder(k) {
 const OPEN = { v: 'Чаще всего спрашивают', d: 'Чтение Корана', j: 'Основы', f: '32 фарза' }; // открытая тема в каждой папке
 const REST = { m: 'Общее', d: 'Другие дуа', j: 'Другие уроки', f: 'Другие темы', z: 'Другие задания', v: 'Другие вопросы' };
 const CATS = { d: ['Чтение Корана', 'Дуа из Корана', 'Салават и зикр', 'Утро и вечер', 'Сон', 'Намаз и мечеть', 'Дом и еда', 'В трудную минуту', 'Защита', 'За родителей', 'За детей', 'Семья и близкие', 'За умерших', 'Прощение', 'Рамадан', 'Хадж и умра', 'Дорога и погода'],
-    j: ['Основы', 'Махраджи', 'Сифаты', 'Твёрдые и мягкие', 'Нун с сукуном и танвин', 'Мим и гунна', 'Лям', 'Мадды', 'Хамза и соединение слов', 'Остановка', 'Особые места', 'Практика'],
+    j: ['Таблицы правил', 'Основы', 'Махраджи', 'Сифаты', 'Твёрдые и мягкие', 'Нун с сукуном и танвин', 'Мим и гунна', 'Лям', 'Мадды', 'Хамза и соединение слов', 'Остановка', 'Особые места', 'Практика'],
     f: ['32 фарза', 'Иман', 'Ислам', 'Чистота', 'Намаз', 'Пост, закят, хадж'],
     v: ['Чаще всего спрашивают', 'Омовение и чистота', 'Женские вопросы', 'Чтение и ошибки', 'Намаз', 'Аят саджда', 'Заучивание', 'Хатм', 'Дети', 'Душа и дуа', 'Занятия здесь'] };
 // Темы папки: готовые и те, что добавил учитель.
@@ -326,10 +326,15 @@ async function lessHand() { if (TJ) return; try { const [t] = await Promise.all(
 const PIC = {"m0": [1000, 1289], "m1": [1000, 947], "m2": [1000, 947], "m3": [1000, 868], "m4": [1000, 868], "m5": [1000, 1316], "m6": [1000, 1250], "m7": [1000, 842], "m8": [1000, 1066]}; // рисунки махраджей в папке img
 const mix = t => esc(t).replace(/[\u0600-\u06ff\u0750-\u077f\ufb50-\ufdff]+(?:[ ]+[\u0600-\u06ff]+)*/g, w => `<span class="la" lang="ar" dir="rtl">${w}</span>`);
 function less(x) {
-  let o = '', ul = 0; const end = () => { if (ul) { o += '</ul>'; ul = 0; } };
+  // Таблица правила: =# заголовок, =h названия, =t пояснения, =f формула, =e примеры «текст@сура:аят», столбцы через |
+  let o = '', ul = 0, tb = 0; const end = () => { if (ul) { o += '</ul>'; ul = 0; } if (tb) { o += '</div></div>'; tb = 0; } };
+  const cell = (k, t) => { if (!t) return ''; const m = k === 'e' && /^(.+)@(\d+:\d+)$/.exec(t); if (m) { const h = TJ && TK[`${m[2]} ${m[1]}`]; return `<div class="ar" lang="ar">${h ? ayah(900, h) : lafz(m[1])}</div><small>${m[2]}</small>`; }
+    if (k === 'f') return `<div class="ar" lang="ar" dir="rtl">${esc(t).replace(/[0-9]*[ ]?[а-яё]+/gi, w => `<em dir="ltr">${w}</em>`)}</div>`; return mix(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); };
   for (const ln of x.split('\n')) {
     const t = ln.trim(); if (!t) continue;
     const p = t.split('|').map(y => y.trim());
+    if (/^=[#htfe] /.test(t)) { const k = t[1], C = t.slice(3).split('|').map(y => y.trim()); if (ul) { o += '</ul>'; ul = 0; } if (!tb) { o += '<div class="rt1">'; tb = 1; }
+      if (k === '#') o += `<h4>${mix(C[0])}</h4><div class="rtb">`; else o += `<div class="rtr k${k}${k === 'h' && C.length > 2 && C.some(c => c.length > 11) ? ' lng' : ''}">${C.map(c => `<div>${cell(k, c)}</div>`).join('')}</div>`; continue; }
     if (t[0] === '-') { if (!ul) { o += '<ul>'; ul = 1; } o += `<li>${mix(t.slice(1).trim())}</li>`; continue; }
     end();
     if (t[0] === '&' && PIC[p[0].slice(1).trim()]) { const n = p[0].slice(1).trim(), [w, h] = PIC[n]; o += `<figure><img src="img/${n}.webp" width="${w}" height="${h}" loading="lazy" alt="${esc(p[1] || '')}"><figcaption>${mix(p[1] || '')}</figcaption></figure>`; }

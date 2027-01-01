@@ -198,6 +198,9 @@ const FILE = {}; // тексты лежат на сайте, бот берёт �
 async function file(f) { if (!FILE[f]) { const r = await fetch(`${SITE}quran/${f}.json`, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw Error(`${f} ${r.status}`); FILE[f] = await r.json(); } return FILE[f]; }
 // Разметка уроков сайта: # подзаголовок, - список, ! крупно, ? вопрос | ответ, & рисунок, арабский | сура:аят | перевод.
 function lesson(x) {
+  // таблица правила в чате: по столбцу за раз
+  x = String(x || '').replace(/(?:^=[#htfe] .*(?:\n|$))+/gm, m => { const R = m.trim().split('\n').map(l => [l[1], l.slice(3).split('|').map(c => c.trim())]), g = k => (R.find(q => q[0] === k) || [0, []])[1];
+    return '# ' + (g('#')[0] || '') + '\n' + g('h').map((h, i) => `# ${h}\n${(g('t')[i] || '').replace(/\*\*/g, '')}\n${g('f')[i] || ''}\n${R.filter(q => q[0] === 'e' && q[1][i]).map(q => `- ${q[1][i].replace(/@(.+)$/, ' ($1)')}`).join('\n')}`).join('\n') + '\n'; });
   return String(x || '').split('\n').map(l => l.trim()).filter(Boolean).map(t => {
     const p = t.split('|').map(y => y.trim());
     if (t[0] === '#') return `\n<b>${esc(t.slice(1).trim())}</b>`; if (t[0] === '-') return `• ${esc(t.slice(1).trim())}`; if (t[0] === '!') return `<blockquote>${esc(t.slice(1).trim())}</blockquote>`; if (t[0] === '&') return '';
