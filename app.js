@@ -330,8 +330,11 @@ function less(x) {
   let o = '', ul = 0, tb = 0; const end = () => { if (ul) { o += '</ul>'; ul = 0; } if (tb) { o += '</div></div>'; tb = 0; } };
   const cell = (k, t) => { if (!t) return ''; const m = k === 'e' && /^(.+)@(\d+:\d+)$/.exec(t); if (m) { const h = TJ && TK[`${m[2]} ${m[1]}`]; return `<div class="ar" lang="ar">${h ? ayah(900, h) : lafz(m[1])}</div><small>${m[2]}</small>`; }
     if (k === 'f') return `<div class="ar" lang="ar" dir="rtl">${esc(t).replace(/[0-9]*[ ]?[а-яё]+/gi, w => `<em dir="ltr">${w}</em>`)}</div>`; return mix(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); };
-  for (const ln of x.split('\n')) {
-    const t = ln.trim(); if (!t) continue;
+  // Если примеров в столбцах поровну, идут строками. Если нет, каждый столбец делит высоту сам, без пустых клеток.
+  const LN = x.split('\n').map(y => y.trim()).filter(Boolean), cut = y => y.slice(3).split('|').map(z => z.trim());
+  for (let q = 0; q < LN.length; q++) {
+    const t = LN[q];
+    if (/^=[fe] /.test(t) && tb) { let z = q; while (LN[z + 1] && LN[z + 1].slice(0, 3) === t.slice(0, 3)) z++; const G = LN.slice(q, z + 1).map(cut); if (z > q && G.some(y => y.some(c => !c))) { o += `<div class="rtr k${t[1]} kx">${G[0].map((_, i) => `<div>${G.filter(y => y[i]).map(y => `<div>${cell(t[1], y[i])}</div>`).join('')}</div>`).join('')}</div>`; q = z; continue; } }
     const p = t.split('|').map(y => y.trim());
     if (/^=[#htfe] /.test(t)) { const k = t[1], C = t.slice(3).split('|').map(y => y.trim()); if (ul) { o += '</ul>'; ul = 0; } if (!tb) { o += '<div class="rt1">'; tb = 1; }
       if (k === '#') o += `<h4>${mix(C[0])}</h4><div class="rtb">`; else o += `<div class="rtr k${k}${k === 'h' && C.length > 2 && C.some(c => c.length > 11) ? ' lng' : ''}">${C.map(c => `<div>${cell(k, c)}</div>`).join('')}</div>`; continue; }
@@ -1412,7 +1415,7 @@ async function rules(n) {
   const put1 = async (up, t, del) => { busy = true; try { const q = del ? await BACK.note(0, 'r', del, '') : await BACK.note(0, 'r', null, up); S.notes = q.notes; S.kinds = q.kinds; await notes(0); toast(t); } catch (e) { toast(e.message); } finally { busy = false; } rules(n); }, next = () => Math.max(0, ...Object.keys(N).map(Number)) + 1;
   if (!n) {
     const wait = V.filter(([x, i]) => !isOn(x, i));
-    page1('Таблицы правил', `<div class="ell rls">${V.map(([x, i], k) => `<a href="#r-${k + 1}"><i>${k + 1}</i><span>${mix(x.h)}</span>${ed ? `<em class="${isOn(x, i) ? '' : 'w'}">${isOn(x, i) ? 'открыта' : 'проверить'}</em>` : ''}</a>`).join('')}</div>${ed && wait.length ? `<p class="hint">Ученики видят только открытые таблицы.</p><button class="btn line" id="rall">Открыть все: ${wait.length}</button>` : ''}`);
+    page1('Таблицы правил', `<div class="ell rls">${V.map(([x, i], k) => `${x.c !== (V[k - 1] || [{}])[0].c ? `<h3>${x.c}</h3>` : ''}<a href="#r-${k + 1}"><i>${k + 1}</i><span>${mix(x.h)}</span>${ed ? `<em class="${isOn(x, i) ? '' : 'w'}">${isOn(x, i) ? 'открыта' : 'проверить'}</em>` : ''}</a>`).join('')}</div>${ed && wait.length ? `<p class="hint">Ученики видят только открытые таблицы.</p><button class="btn line" id="rall">Открыть все: ${wait.length}</button>` : ''}`);
     if ($('#rall')) $('#rall').onclick = e => { const b = e.target; if (!b.dataset.sure) { b.dataset.sure = 1; b.className = 'btn red'; b.textContent = 'Я проверила все, открыть'; return; } b.disabled = true; let id = next(); const up = {}; wait.forEach(([x]) => { up[id++] = { h: x.h, x: x.x }; }); put1(up, 'Таблицы открыты ученикам'); };
     return;
   }
