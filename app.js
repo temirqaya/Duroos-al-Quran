@@ -786,7 +786,7 @@ const INSTA = { w: 'leyla_umerova_', m: 'emirasan.umerov', e: 'the.fadhakkir' },
 const igl = g => `<a class="iga" href="${insta(g)}" target="_blank" rel="noopener">@${INSTA[g]}</a>`;
 // Вкладка «Кто мы»: каждый говорит о себе сам. Менять здесь.
 const BIO = [
-  ['w', 'Умерова Лиля Руштиевна', 'Магистр теологии и филологии', 'Обучаю чтению Корана за 12 уроков. Готовлю будущих преподавателей Корана.'],
+  ['w', 'Умерова Лейля Руштиевна', 'Магистр теологии и филологии', 'Обучаю чтению Корана за 12 уроков. Готовлю будущих преподавателей Корана.'],
   ['m', 'Умеров Эмир-Асан Сабриевич', 'Учитель Корана, теолог, психолог', 'Обучаю чтению Корана. Консультирую взрослых, детей и подростков, помогаю семьям.'],
   ['e', 'Эльмаза Темиркалиева', 'Дизайн, сайт и бот', 'Основатель проекта']];
 const bioCard = ([g, n, t, x]) => `<div class="bio"><b>${n}</b><em>${t}</em><p>${x}</p>${g ? igl(g) : ''}</div>`;
@@ -881,7 +881,8 @@ function announce(id) {
 // Ученик сообщает о сделанном обычным сообщением: сайт сам ничего о нём не отправляет.
 // Бот: ученик по ссылке своей группы сразу получает напоминания. Внутри самого Telegram карточка не нужна.
 const BOT = 'https://t.me/duroos_alquran_bot', inTg = (() => { let t = /tgWebApp/.test(location.hash) || !!window.TelegramWebviewProxy; try { if (t) sessionStorage.tg = 1; else t = !!sessionStorage.tg; } catch {} return t; })();
-const teach = () => (NOTES[0].o[0] || {})[S.g === 'm' ? 'm' : 'w'] || {};
+const leyla = t => t && t.n ? { ...t, n: t.n.replace(/^(Умерова )?Лиля/, '$1Лейля') } : t; // все знают её как Лейлю
+const teach = () => leyla((NOTES[0].o[0] || {})[S.g === 'm' ? 'm' : 'w']) || {};
 const waUrl = (tel, t) => `https://wa.me/${(tel || '').replace(/\D/g, '')}?text=${encodeURIComponent(t)}`;
 const MSG = { // готовые письма учителю: название кнопки и текст
   z: ['Задание готово', (f, m) => `Домашнее задание${m.h ? ` «${m.h}»` : ''}${span(m) ? ` (${span(m)})` : ''} выполнено. Проверьте, пожалуйста, когда вам будет удобно.`],
@@ -1319,7 +1320,7 @@ function settings() {
     <label for="t2">Для женщин<small>Поменяете код, и ученицам нужно войти заново.</small></label><input id="t2" name="code" maxlength="40" autocomplete="off" autocapitalize="none" value="${esc(S.code)}" required>
     <label for="t5">Для мужчин<small>Если пусто, мужчины не входят.</small></label><input id="t5" name="codeM" maxlength="40" autocomplete="off" autocapitalize="none" value="${esc(S.codeM || '')}">
     <label for="t4">Подпись к своему тафсиру<small>Это увидят ученики.</small></label><input id="t4" name="src" maxlength="200" autocomplete="off" value="${esc(S.src || '')}">
-    ${[['w', 'женщин'], ['m', 'мужчин']].map(([g, n]) => { const t = (NOTES[0] && NOTES[0].o[0] || {})[g] || {}; return `<label for="n${g}">Учитель для ${n}<small>Имя, WhatsApp с кодом страны и ссылка на бота для этой группы.</small></label><input id="n${g}" name="n${g}" maxlength="60" autocomplete="off" placeholder="Имя" value="${esc(t.n || '')}"><input name="t${g}" type="tel" maxlength="20" autocomplete="off" aria-label="WhatsApp" placeholder="+7…" value="${esc(t.tel || '')}"><input name="b${g}" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Ссылка на бота" placeholder="Ссылка на бота" value="${t.bot ? `${BOT}?start=${esc(t.bot)}` : ''}">`; }).join('')}
+    ${[['w', 'женщин'], ['m', 'мужчин']].map(([g, n]) => { const t = leyla((NOTES[0] && NOTES[0].o[0] || {})[g]) || {}; return `<label for="n${g}">Учитель для ${n}<small>Имя, WhatsApp с кодом страны и ссылка на бота для этой группы.</small></label><input id="n${g}" name="n${g}" maxlength="60" autocomplete="off" placeholder="Имя" value="${esc(t.n || '')}"><input name="t${g}" type="tel" maxlength="20" autocomplete="off" aria-label="WhatsApp" placeholder="+7…" value="${esc(t.tel || '')}"><input name="b${g}" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Ссылка на бота" placeholder="Ссылка на бота" value="${t.bot ? `${BOT}?start=${esc(t.bot)}` : ''}">`; }).join('')}
     <label for="t3">Новый пин-код для этого телефона<small>Оставьте пустым, если менять не нужно.</small></label><input id="t3" name="pin" inputmode="numeric" maxlength="12" autocomplete="off">
     <p class="err" role="alert"></p><div class="stack"><button class="btn">Сохранить</button><button type="button" class="btn line" id="lo">Выйти</button></div></form>`);
   submit($('#sheet form'), async f => {

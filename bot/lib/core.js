@@ -160,11 +160,17 @@ const home = (chat, k) => k ? say(chat, `<b>Ярлык на ${k === 'ios' ? 'iPh
 
 /* ---------- кнопки внизу: разделы уроков ---------- */
 const go = (text, k) => ({ text, web_app: { url: `${SITE}?go=${k}` } }), HOMETXT = '📲 Ярлык на экран', HATM = '📖 Общий хатм', DUATXT = '🌸 Дуа дня', BOOKTXT = '🕌 Коран книгой', JUMTXT = '🌿 Сунны пятницы';
-const LES = { d: '🤲 Дуа', j: '🎙 Таджвид', f: '🌟 32 фарза' }, TRT = '🌍 Перевод', TFT = '💡 Тафсир';
+const LES = { d: '🤲 Дуа', v: '❓ Вопросы', f: '🌟 32 фарза', j: '🎙 Таджвид' }, TRT = '🌍 Перевод', TFT = '💡 Тафсир';
 // Со значком окошка только то, что открывается в приложении. Остальное прямо в чате и без кода.
-const KEYS = { resize_keyboard: true, input_field_placeholder: 'Выберите раздел', keyboard: [
-  [BOOKTXT], [TRT, TFT], [LES.d, DUATXT], [LES.j, LES.f], [go('📿 Тасбих', 'tasbih'), go('🌙 Мой Рамадан', 'ramadan')], [HATM, go('🎧 Уроки', 'b-read')], [JUMTXT, HOMETXT]] };
-const keys = chat => api.sendMessage({ chat_id: chat, text: 'Выберите раздел внизу 👇', reply_markup: KEYS });
+// Раздел виден в боте, только если учитель открыл его ученикам на сайте (буквы в data/site.json).
+let OPENK = ['dfv', 0];
+async function opened(k) {
+  if (Date.now() - OPENK[1] > 3e5) try { const r = await fetch(`${SITE}data/site.json?t=${Date.now()}`, { signal: AbortSignal.timeout(8000) }); if (r.ok) OPENK = [((await r.json()).k || {})[0] || '', Date.now()]; } catch {}
+  return OPENK[0].includes(k);
+}
+const KEYS = tj => ({ resize_keyboard: true, input_field_placeholder: 'Выберите раздел', keyboard: [
+  [BOOKTXT], [TRT, TFT], [LES.d, DUATXT], [LES.v, LES.f], ...(tj ? [[LES.j]] : []), [go('📿 Тасбих', 'tasbih'), go('🌙 Мой Рамадан', 'ramadan')], [HATM, go('🎧 Уроки', 'b-read')], [JUMTXT, HOMETXT]] });
+const keys = async chat => api.sendMessage({ chat_id: chat, text: 'Выберите раздел внизу 👇', reply_markup: KEYS(await opened('j')) });
 
 /* ---------- Коран книгой прямо в чате ---------- */
 // Страницы Мусхафа картинками, без звука. Бот помнит, где ученик остановился. Дальше слева, как в арабской книге.
@@ -202,6 +208,7 @@ function lesson(x) {
 }
 const cats = L => [...new Set(L.map(x => x.c || 'Разное'))];
 async function les(chat, k, edit, c, i) {
+  if (!await opened(k)) return say(chat, `<b>${LES[k]}</b>\n\nЭтот раздел скоро откроется, ин ша Аллах.`, null, edit);
   const L = (await file('drafts'))[k], C = cats(L), nm = LES[k], top = btn(`‹ ${nm.slice(nm.indexOf(' ') + 1)}`, `L:${k}`);
   if (i !== undefined) {
     const o = L[i]; if (!o) return les(chat, k, edit); const ci = C.indexOf(o.c || 'Разное'), S1 = L.map((x, q) => [x, q]).filter(([x]) => (x.c || 'Разное') === C[ci]).map(([, q]) => q), at = S1.indexOf(i);
@@ -209,7 +216,7 @@ async function les(chat, k, edit, c, i) {
     if (k === 'd') { const X = o.x.trim().split('\n'), src = X.pop(), tr = 'tr' in o ? o.tr : (await file('dtr').catch(() => ({})))[o.r]; t += `<blockquote>${esc(o.r)}</blockquote>${tr ? `\n<i>${esc(tr)}</i>\n` : ''}\n${esc(X.join('\n').trim())}\n\n<i>${esc(src)}</i>`; } else t += lesson(o.x);
     return say(chat, t, [[...(at > 0 ? [btn('‹ Назад', `M:${k}:${S1[at - 1]}`)] : []), ...(at < S1.length - 1 ? [btn('Дальше ›', `M:${k}:${S1[at + 1]}`)] : [])].filter(Boolean), [btn('📑 К списку', `L:${k}:${ci}`), top]].filter(q => q.length), edit);
   }
-  if (c !== undefined && C[c]) return say(chat, `<b>${nm}</b>\n${esc(C[c])}`, [...L.map((x, q) => [x, q]).filter(([x]) => (x.c || 'Разное') === C[c]).map(([x, q]) => [btn(x.h, `M:${k}:${q}`)]), [top]], edit);
+  if (c !== undefined && C[c]) return say(chat, `<b>${nm}</b>\n${esc(C[c])}`, [...L.map((x, q) => [x, q]).filter(([x]) => (x.c || 'Разное') === C[c]).map(([x, q]) => [btn(x.h.length > 60 ? x.h.slice(0, 58) + '…' : x.h, `M:${k}:${q}`)]), [top]], edit);
   const G = C.map((x, q) => btn(x, `L:${k}:${q}`)), R = []; while (G.length) R.push(G.splice(0, 2));
   return say(chat, `<b>${nm}</b>\n\nВыберите тему.`, R, edit);
 }
@@ -324,7 +331,7 @@ function content(m) {
   for (const k of ['voice', 'audio', 'video', 'document', 'video_note']) if (m[k]) return { k, f: m[k].file_id, ...(k === 'video_note' ? {} : cap) };
   return null;
 }
-const hello = async (chat, extra, member) => { await api.sendPhoto({ chat_id: chat, photo: `${IMG}urok.jpg`, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[openBtn], [homeBtn]] }, caption: `<b>Ассаляму алейкум ва рахматуллахи ва баракятух!</b> 🌿\n\n${extra ? esc(extra) + '\n\n' : ''}Здесь мы читаем Коран аят за аятом, вслед за голосом учителя.\n\n🌸 Умерова Лиля Руштиевна, для сестёр\n🌿 Умеров Эмир-Асан Сабриевич, для братьев\n\n${member ? 'Каждый день сюда будут приходить напоминания, а в пятницу сунны этого дня. Отключить: /stop\n\n' : ''}🔑 Код для входа даёт учитель.\n\n<i>Да облегчит Аллах ваш путь к Корану!</i>` }); await keys(chat); };
+const hello = async (chat, extra, member) => { await api.sendPhoto({ chat_id: chat, photo: `${IMG}urok.jpg`, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[openBtn], [homeBtn]] }, caption: `<b>Ассаляму алейкум ва рахматуллахи ва баракятух!</b> 🌿\n\n${extra ? esc(extra) + '\n\n' : ''}Здесь мы читаем Коран аят за аятом, вслед за голосом учителя.\n\n🌸 Умерова Лейля Руштиевна, для сестёр\n🌿 Умеров Эмир-Асан Сабриевич, для братьев\n\n${member ? 'Каждый день сюда будут приходить напоминания, а в пятницу сунны этого дня. Отключить: /stop\n\n' : ''}🔑 Код для входа даёт учитель.\n\n<i>Да облегчит Аллах ваш путь к Корану!</i>` }); await keys(chat); };
 
 async function setTime(chat, me, id, t, edit) {
   const n = now();
