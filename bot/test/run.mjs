@@ -19,6 +19,7 @@ ok('чужой запрос отклонён', (await post({}, 'x')).status === 
 await msg(1, '/uchitel'); const T = OUT.map(o => o[1].text || '').join('\n'), l = g => new RegExp(`start=(${g}_\\w+)`).exec(T)[1]; ok('хозяйка и ссылки', !!l('w') && !!l('m'));
 ok('напоминания сразу включены, хозяйке тоже', /включено: 15 из 15/.test(OUT.at(-1)[1].text) && /Вам тоже приходит/.test(OUT.at(-1)[1].text)); await press(1, 'me:0');
 await press(1, 'me'); await press(1, 'me:w'); ok('присылать и мне', /Вам тоже приходит: сёстрам/.test(OUT.at(-1)[1].text)); await press(1, 'me:0'); ok('не присылать мне', /не приходят/.test(OUT.at(-1)[1].text)); await press(9, 'me:w');
+await msg(1, '/start'); ok('старт у хозяйки как у всех', OUT.at(-1)[0] === 'sendPhoto' && !/Меню учителя/.test(JSON.stringify(OUT.at(-1)[1]))); await msg(1, 'салам'); ok('обычное слово меню не открывает', !/Меню учителя/.test(OUT.at(-1)[1].text)); await msg(1, 'Учитель'); ok('слово «учитель» открывает', /Меню учителя/.test(OUT.at(-1)[1].text));
 await msg(9, '/uchitel'); ok('чужой не учитель', /только для учителя/.test(OUT.at(-1)[1].text));
 await press(9, 'home'); await press(9, 'home:ios'); ok('ярлык видят все', /Safari/.test(OUT.at(-1)[1].text) && OUT.at(-1)[1].chat_id === 9); await msg(9, '/yarlyk'); ok('команда /yarlyk', /Какой у вас телефон/.test(OUT.at(-1)[1].text)); ok('список команд', OUT.some(o => o[0] === 'setMyCommands'));
 for (let i = 100; i < 160; i++) await msg(i, '/start ' + l(i % 2 ? 'w' : 'm'));

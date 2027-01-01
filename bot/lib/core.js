@@ -146,12 +146,12 @@ export async function onMessage(m) {
   const chat = m.chat.id, id = m.from.id, text = (m.text || '').trim(), adm = await isAdmin(id);
   if (text.startsWith('/start')) {
     const p = text.split(/\s+/)[1] || '', key = p.slice(2);
-    if (p.startsWith('t_') && !adm) { const k = `t:${key}`; if (key && await kv.get(k, { consistent: true })) { await kv.delete(k); await kv.set('admins', [...await admins(), { id, n: nameOf(m.from) }]); await hello(chat, 'Вы добавлены как учитель. Теперь рассылки можно писать прямо здесь.'); return menu(chat); } }
+    if (p.startsWith('t_') && !adm) { const k = `t:${key}`; if (key && await kv.get(k, { consistent: true })) { await kv.delete(k); await kv.set('admins', [...await admins(), { id, n: nameOf(m.from) }]); await hello(chat, 'Вы добавлены как учитель. Чтобы открыть своё меню, напишите слово «учитель».'); return; } }
     if (/^[wm]_/.test(p)) {
       const l = await kv.get('links'), g = p[0];
-      if (l && key && l[g] === key) { await kv.set(`u:${id}`, { g, n: nameOf(m.from) }); await hello(chat, g === 'w' ? 'Рады видеть вас на уроках, сестра!' : 'Рады видеть вас на уроках, брат!', true); return adm ? menu(chat) : undefined; }
+      if (l && key && l[g] === key) { await kv.set(`u:${id}`, { g, n: nameOf(m.from) }); await hello(chat, g === 'w' ? 'Рады видеть вас на уроках, сестра!' : 'Рады видеть вас на уроках, брат!', true); return; }
     }
-    if (adm) return menu(chat);
+    if (adm) await state.del(id); // учитель входит как все, его меню открывает только слово «учитель»
     return hello(chat, '', !!await kv.get(`u:${id}`));
   }
   if (text === '/stop') { await kv.delete(`u:${id}`); return say(chat, 'Напоминания больше не придут. Чтобы вернуть их, откройте ещё раз ссылку, которую дал учитель.', [[openBtn]]); }
@@ -162,8 +162,8 @@ export async function onMessage(m) {
     await kv.set('admins', [{ id, n: nameOf(m.from), own: true }]); await kv.set(`u:${id}`, { g: 'w', n: nameOf(m.from) }); await seed(); await links(chat);
     await say(chat, '<b>Вы хозяйка бота</b>\n\nГотовые напоминания уже включены: утром в 08:00 и вечером. Прочитайте их в разделе «Напоминания», там же можно изменить. Учителя добавьте в разделе «Учителя».'); return menu(chat);
   }
-  if (!adm) return say(chat, 'Я присылаю напоминания и открываю уроки. Чтобы спросить учителя, откройте уроки и нажмите «Написать».', [[openBtn], [homeBtn]]);
-  const s = await state.get(id); if (!s) return menu(chat);
+  const s = adm && await state.get(id);
+  if (!s) return say(chat, 'Я присылаю напоминания и открываю уроки. Чтобы спросить учителя, откройте уроки и нажмите «Написать».', [[openBtn], [homeBtn]]);
   if (s.w === 'time') {
     const r = /^([01]?\d|2[0-3])[:. ]([0-5]\d)$/.exec(text); if (!r) return say(chat, 'Напишите время так: <b>20:30</b>');
     return setTime(chat, id, s.id, `${r[1].padStart(2, '0')}:${r[2]}`);
