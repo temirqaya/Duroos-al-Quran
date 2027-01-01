@@ -149,14 +149,15 @@ function home() {
   });
   const last = mem.get('last', '').split('-').map(Number);
   const few = IDX.filter((x, i) => voiced(i + 1)).length, seek = ed || tab === 't' || tab === 'p' || few > 7;
-  app.innerHTML = `<div class="crown">${orn(TITLE)}</div><header class="top"><div class="in"><div class="row"><h1>${esc(S.title)}</h1><button class="link" id="menu">${ed ? 'Настройки' : 'Выйти'}</button></div>
-    ${ed || all ? `<p class="sum">${ed ? `Озвучено ${all} из 6236 аятов` : `Можно слушать: ${ayat(all)}`}</p>` : ''}
-    ${ed ? `<div class="meter"><i style="width:${all ? Math.max(1, all / 62.36) : 0}%"></i></div>` : ''}</div></header>
-  <main>
-    ${tab !== 'read' ? `<div class="desk side">${tabs(tab)}</div>` : ''}${tab === 'read' ? `<div class="desk"><div class="dl"><div id="today"></div>${ed ? '<button class="bookc" id="kab"><svg viewBox="0 0 60 46" aria-hidden="true"><rect x="8" y="4" width="44" height="38" rx="6" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5"/><path d="M8 15h44M8 24h44M8 33h44M24 4v38M34 15v27M43 15v27" stroke="#816c4c" stroke-width="1.8"/></svg><span><b>Ученики и табель</b><small>Только для вас</small></span></button>' : ''}<button class="bookc" id="obook"><svg viewBox="0 0 60 46" aria-hidden="true"><path d="M30 8C22 2 11 2 3 5v33c8-3 19-3 27 3 8-6 19-6 27-3V5C49 2 38 2 30 8z" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5"/><path d="M30 8v33" stroke="#816c4c" stroke-width="2"/><path d="M36 13c5-2 10-2 15-1M36 20c5-2 10-2 15-1M36 27c5-2 10-2 15-1M9 12c5-1 10-1 15 1M9 19c5-1 10-1 15 1M9 26c5-1 10-1 15 1" stroke="#b59c6c" stroke-width="2" fill="none"/></svg><span><b>Коран книгой</b><small>${+mem.get('page', 0) ? `Дальше: ${pageName(+mem.get('page', 0))}` : 'С переводом'}</small></span></button>${inTg ? '' : `<a class="bookc" id="tgb" href="${BOT}" target="_blank" rel="noopener"><svg viewBox="0 0 60 46" aria-hidden="true"><path d="M12 4h36a8 8 0 0 1 8 8v16a8 8 0 0 1-8 8H28L16 44v-8h-4a8 8 0 0 1-8-8V12a8 8 0 0 1 8-8z" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5" stroke-linejoin="round"/><path d="M16 15h28M16 24h18" stroke="#b59c6c" stroke-width="2.5" stroke-linecap="round"/></svg><span><b>Бот в Telegram</b><small>${ed ? 'Рассылки' : 'Напоминания'}</small></span></a>`}</div>${tabs(tab)}</div>` : `<h2>${tab === 't' ? 'Тафсир всех сур' : tab === 'p' ? 'Перевод всех сур' : tab === 'ez' ? 'Заучивание сур' : 'Суры'}</h2><input id="find" type="search" ${seek ? '' : 'hidden'} placeholder="Название или номер" aria-label="Найти суру" value="${esc(find)}">${ed ? '' : tab === 'ez' ? '<div id="rpt"></div>' : ''}`}
-    ${!ed && tab === 'read' ? '<div id="rpt"></div>' : ''}${tab === 'read' && last[1] && has(last[0], last[1]) ? `<h2>Продолжить</h2><div class="fresh"><button data-s="${last[0]}" data-a="${last[1]}"><b>${IDX[last[0] - 1][0]}</b><span>аят ${last[1]}</span></button></div>` : ''}
+  app.innerHTML = `<div class="crown">${orn(TITLE)}</div>${ed ? `<header class="top"><div class="in"><div class="row"><h1>${esc(S.title)}</h1><button class="link" id="menu">Настройки</button></div>
+    <p class="sum">Озвучено ${all} из 6236 аятов</p>
+    <div class="meter"><i style="width:${all ? Math.max(1, all / 62.36) : 0}%"></i></div></div></header>` : ''}
+  <main class="hm">${ed ? '' : '<div class="hi"><span>Ассаляму алейкум!</span><button class="link" id="menu">Выйти</button></div>'}
+    ${tab === 'read' ? `<div id="today"></div>${ed ? '' : '<div id="rpt"></div>'}<div class="duo${ed ? ' two' : ''}">${ed ? '<button class="bookc" id="kab"><svg viewBox="0 0 60 46" aria-hidden="true"><rect x="8" y="4" width="44" height="38" rx="6" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5"/><path d="M8 15h44M8 24h44M8 33h44M24 4v38M34 15v27M43 15v27" stroke="#816c4c" stroke-width="1.8"/></svg><span><b>Ученики и табель</b><small>Только для вас</small></span></button>' : ''}<button class="bookc" id="obook"><svg viewBox="0 0 60 46" aria-hidden="true"><path d="M30 8C22 2 11 2 3 5v33c8-3 19-3 27 3 8-6 19-6 27-3V5C49 2 38 2 30 8z" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5"/><path d="M30 8v33" stroke="#816c4c" stroke-width="2"/><path d="M36 13c5-2 10-2 15-1M36 20c5-2 10-2 15-1M36 27c5-2 10-2 15-1M9 12c5-1 10-1 15 1M9 19c5-1 10-1 15 1M9 26c5-1 10-1 15 1" stroke="#b59c6c" stroke-width="2" fill="none"/></svg><span><b>Коран книгой</b><small>${+mem.get('page', 0) ? `Дальше: ${pageName(+mem.get('page', 0))}` : 'С переводом'}</small></span></button></div>` : ''}
+    ${shelf(tab)}${tab === 'read' ? lks() : ''}
+    ${tab === 'read' && last[1] && has(last[0], last[1]) ? `<h2>Продолжить</h2><div class="fresh"><button data-s="${last[0]}" data-a="${last[1]}"><b>${IDX[last[0] - 1][0]}</b><span>аят ${last[1]}</span></button></div>` : ''}
     ${tab === 'read' && fresh.length && few > 2 ? `<h2>Новые аяты</h2><div class="fresh">${fresh.map(f => { f.a.sort((x, y) => x - y); return `<button data-s="${f.s}" data-a="${f.a[0]}"><b>${IDX[f.s - 1][0]}</b><span>${f.a.length > 1 ? `${ayat(f.a.length)}, с ${f.a[0]}-го` : `аят ${f.a[0]}`}</span></button>`; }).join('')}</div>` : ''}
-    ${tab === 'read' ? `<div${ed || few ? '' : ' hidden'}><h2>Суры</h2><input id="find" type="search" ${seek ? '' : 'hidden'} placeholder="Название или номер" aria-label="Найти суру" value="${esc(find)}"></div>` : ''}
+    <div${ed || few || tab !== 'read' ? '' : ' hidden'}><h2>${tab === 't' ? 'Тафсир всех сур' : tab === 'p' ? 'Перевод всех сур' : tab === 'ez' ? 'Заучивание сур' : 'Суры'}</h2><input id="find" type="search" ${seek ? '' : 'hidden'} placeholder="Название или номер" aria-label="Найти суру" value="${esc(find)}"></div>${!ed && tab === 'ez' ? '<div id="rpt"></div>' : ''}
     ${ed && tab === 'read' ? `<div class="chips">${[['all', 'Все'], ['part', 'Начатые'], ['full', 'Готовые']].map(([k, n]) => `<button data-f="${k}" aria-pressed="${filter === k}">${n}</button>`).join('')}</div>` : ''}
     <ul class="suras"${ed || few || tab !== 'read' ? '' : ' hidden'}></ul>${foot()}</main>`;
   const nt = tab === 't' || tab === 'p', okT = () => true;
@@ -184,7 +185,7 @@ function home() {
 async function logout() { try { await api('logout', {}); } catch {} S.role = ''; mem.set('last', ''); location.hash = ''; route(); }
 
 /* ---------- сура ---------- */
-let jump = 0, cur = 0, tab = 'read', open = new Set;
+let jump = 0, cur = 0, tab = 'read', open = new Set, ezS = 0, ezA = 0; // ezS: сура, где страница заучивания уже открыта, ezA: выбранный аят
 const TABS = { read: 'Чтение', t: 'Тафсир', j: 'Таджвид', ez: 'Заучивание', p: 'Перевод', z: 'Задания', d: 'Дуа', f: '32 фарза', v: 'Вопросы', m: 'Материалы' }, NOTES = {};
 const EZ = (() => { try { return new Set(JSON.parse(mem.get('ez', '[]'))); } catch { return new Set; } })();
 async function sura(s) {
@@ -198,9 +199,9 @@ async function sura(s) {
   cur = s;
   document.title = `${IDX[s - 1][0]} · ${S.title}`;
   app.innerHTML = `<div class="sura"><header class="top"><div class="in row"><button class="ic" id="back" aria-label="К списку сур">${IC.back}</button><div><h1>${IDX[s - 1][0]}</h1><p class="sum" id="cnt"></p></div><span class="ic"></span></div></header>
-    <main>${tabs(tab)}<div class="tools"></div>
+    <main>${tabs(tab, 1)}<div class="tools"></div>
     <div class="page">${orn(`<span class="ar big" lang="ar">سُورَةُ ${IDX[s - 1][1]}</span>`)}<div id="list"></div></div><div class="nav"></div></main></div>`;
-  open = new Set;
+  open = new Set; ezS = ezA = 0;
   await notes(s); if (cur !== s || location.hash !== '#s-' + s) return;
   drawList();
   $('#back').onclick = () => { location.hash = ''; };
@@ -221,7 +222,7 @@ async function sura(s) {
     if (e.target.closest('.see')) { open.has(a) ? open.delete(a) : open.add(a); return refresh(s); }
     if (e.target.closest('.know')) { const id = `${s}-${a}`; if (EZ.has(id)) EZ.delete(id); else { EZ.add(id); snd(soft); } mem.set('ez', JSON.stringify([...EZ])); learn(s, a, EZ.has(id)); return refresh(s); }
     if (k) { if (e.target.closest('.ls')) play(s, a, true, k); else if (a && has(s, a) && !e.target.closest('.tx,.ed')) play(s, a, true); return; }
-    if (tab === 'ez' && !e.target.closest('.ls,.num')) return;
+    if (tab === 'ez' && !e.target.closest('.ls,.num')) { if (!rvw && !e.target.closest('.ed')) { ezA = ezA === a ? 0 : a; refresh(s); } return; }
     if (has(s, a)) play(s, a, true);
   };
   if (jump) { const el = $(`.a[data-a="${jump}"]`); jump = 0; if (el) el.scrollIntoView({ block: 'center' }); } else scrollTo(0, 0);
@@ -249,7 +250,7 @@ async function folder(k) {
   await Promise.all([notes(0), drafts(), 'jfm'.includes(k) && lessHand(), k === 'd' && dtr()]); if (location.hash !== '#f-' + k) return;
   document.title = `${TABS[k]} · ${S.title}`;
   app.innerHTML = `<div class="sura"><header class="top"><div class="in row"><button class="ic" id="back" aria-label="На главную">${IC.back}</button><div><h1>${TABS[k]}</h1><p class="sum" id="cnt"></p></div><span class="ic"></span></div></header>
-    <main>${tabs(k)}${editor() ? `<div class="tools"><button class="btn" id="add">${F.add}</button></div>` : ''}<div class="page">${orn(`<span class="ar big" lang="ar">${F.ar}</span>`)}<div id="list" class="les"></div></div></main></div>`;
+    <main>${tabs(k, 2)}${editor() ? `<div class="tools"><button class="btn" id="add">${F.add}</button></div>` : ''}<div class="page">${orn(`<span class="ar big" lang="ar">${F.ar}</span>`)}<div id="list" class="les"></div></div></main></div>`;
   $('#back').onclick = () => { location.hash = ''; };
   if (editor()) $('#add').onclick = () => lesson(0);
   $('#list').onclick = e => {
@@ -463,7 +464,58 @@ function lesson(a, d) {
 }
 // Один и тот же ряд вкладок на всех страницах.
 let from = 0; // сура, из которой ушли в папку
-const tabs = on => `<div class="tabs" role="tablist">${Object.entries(TABS).filter(([k]) => k !== 'm' || editor() || on === 'm' || ((S.kinds || {})[0] || '').includes('m')).map(([k, n]) => `<button role="tab" data-t="${k}" aria-selected="${k === on}">${n}</button>`).join('')}</div>${editor() ? `<div class="voc" role="group" aria-label="Чей голос"><span>Голос</span>${[['w', 'Женский'], ['m', 'Мужской']].map(([v, n]) => `<button data-vo="${v}" aria-pressed="${S.voice === v}">${n}</button>`).join('')}</div>` : ''}`;
+// У суры четыре вкладки в одну строку, в остальных разделах только голос: туда ведёт полка на главной.
+const tabs = (on, w) => `${w === 2 ? '' : `<div class="tabs t4" role="tablist">${['read', 'ez', 't', 'p'].map(k => `<button role="tab" data-t="${k}" aria-selected="${k === on}">${TABS[k]}</button>`).join('')}</div>`}${editor() ? `<div class="voc" role="group" aria-label="Чей голос"><span>Голос</span>${[['w', 'Женский'], ['m', 'Мужской']].map(([v, n]) => `<button data-vo="${v}" aria-pressed="${S.voice === v}">${n}</button>`).join('')}</div>` : ''}`;
+/* ---------- книжная полка ---------- */
+const BOOKS = [['read', 'القراءة', 'Аят дня'], ['ez', 'الحفظ', 'Повторение'], ['t', 'التفسير', 'Аят дня'], ['p', 'الترجمة', 'Аят дня'], ['j', '', 'Урок дня'], ['z', '', 'Ваше задание'], ['d', '', 'Дуа дня'], ['f', '', 'Тема дня'], ['v', '', 'Вопрос дня'], ['m', '', 'Материал дня']];
+const ROSE = `<svg viewBox="0 0 30 30" aria-hidden="true">${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<ellipse cx="23.5" cy="15" rx="6" ry="4.7" transform="rotate(${a} 15 15)" fill="#f0d79c"/>`).join('')}<circle cx="15" cy="15" r="5.6" fill="var(--c)"/><circle cx="15" cy="15" r="2.6" fill="#f0d79c"/></svg>`;
+const shown = k => k !== 'm' || editor() || ((S.kinds || {})[0] || '').includes('m');
+const shelf = on => `<div class="shelf">${BOOKS.filter(([k]) => shown(k)).map(([k]) => `<button data-bk="${k}" class="c-${k}" aria-pressed="${k === on && k !== 'read'}"><span>${TABS[k]}</span>${ROSE}</button>`).join('')}</div>${editor() && on !== 'read' ? tabs(on, 2) : ''}`;
+// Аяты для страницы дня: текст, перевод и тафсир берутся из готовых источников сайта.
+const AYD = ['94:5', '2:186', '13:28', '39:53', '73:4', '65:3', '14:7', '29:69', '20:114', '17:9', '54:17', '2:286', '3:139', '93:5', '50:16', '16:97', '2:153', '40:60', '33:41', '41:30', '10:57', '38:29', '17:82', '2:152', '64:11', '3:173', '25:74', '14:40', '59:22', '112:1', '103:3'].map(x => x.split(':').map(Number));
+const snip = (x, n = 190) => { const c0 = x.split(/\n#/)[0], t = (c0.length > 40 ? c0 : x).split('\n').map(l => l.trim()).filter(l => l && !/^[&!]/.test(l) && !l.includes('|')).map(l => l.replace(/^[#\-?]\s*/, '')).join(' '); if (t.length <= n) return t; const c = t.slice(0, n), d = c.lastIndexOf('. '); return d > 60 ? c.slice(0, d + 1) : c.slice(0, c.lastIndexOf(' ')) + '…'; };
+async function verse(s, a) {
+  if (!text[s]) { const q = await fetch(`quran/${s}.json`); if (!q.ok) throw 0; text[s] = await q.json(); }
+  try { await loadHand(s); } catch {}
+  return `<div class="ar vv" lang="ar">${ayah(s, a)}</div>`;
+}
+// Что на странице дня: [содержание, надпись на кнопке, что откроет]
+async function dayPage(k) {
+  const n = today0(), toS = (s, a) => () => { tab = k; jump = a || 0; location.hash = 's-' + s; }, ref = (s, a) => `<small class="rf">${IDX[s - 1][0]}, аят ${a}</small>`;
+  if (k === 't' || k === 'p') {
+    const [s, a] = AYD[(n + (k === 'p' ? 11 : 0)) % AYD.length]; await (k === 't' ? muh(s) : trans(s)); const m = k === 't' ? (MUH[s] || [])[a - 1] : ((TRS[s] || [])[a - 1] || [])[0];
+    return [`${await verse(s, a)}<p>${esc(m || '')}</p>${ref(s, a)}`, k === 't' ? 'Тафсир суры' : 'Перевод суры', toS(s)];
+  }
+  if (k === 'ez') { const D = due(), all = units(); if (D.length) return [`<h3>${uName(D[0])}</h3><p>${uSpan(D[0])}</p><p>Вспомните наизусть, потом проверьте себя.</p>`, 'Повторить', () => review(D[0])]; if (all.length) return [`<h3>На сегодня всё, ма ша Аллах!</h3><p>Повторение ${when(all[0][1].d)}: ${uName(all[0][0])}, ${uSpan(all[0][0])}.</p>`]; }
+  if (k === 'read' || k === 'ez') {
+    const V = QARI.on && S.g === 'm' ? AYD : Object.keys(S.audio).filter(x => /^\d+-[1-9]\d*$/.test(x)).map(x => x.split('-').map(Number));
+    if (!V.length) return [`<h3>Книга только начинается</h3><p>Учитель скоро запишет первый аят, ин ша Аллах. Он появится на этой странице.</p>`];
+    const [s, a] = V[n % V.length]; return [`${await verse(s, a)}<p>${k === 'ez' ? 'Послушайте три раза и попробуйте повторить наизусть.' : 'Послушайте и повторите за голосом.'}</p>${ref(s, a)}`, k === 'ez' ? 'Учить' : 'Слушать', toS(s, k === 'read' ? a : 0)];
+  }
+  await notes(0); const N = NOTES[0][k], L = Object.keys(N).map(Number).filter(a => !N[a].g || N[a].g === S.g || editor()).sort((a, b) => b - a), F = FOLD[k];
+  if (!L.length) return [`<h3>${F.no}</h3>`];
+  const a = k === 'z' ? L.find(x => !DONE.has(x)) : L[n % L.length]; if (!a) return ['<h3>Все задания сделаны, ма ша Аллах!</h3>'];
+  const o = N[a]; return [`<h3>${esc(o.h)}</h3>${k === 'd' && o.r ? `<div class="ar du${o.r.length > 160 ? ' lg' : ''}" lang="ar">${lafz(esc(o.r))}</div>` : ''}<p>${mix(snip(o.x || '', k === 'd' ? 260 : 200))}</p>`, k === 'z' ? 'К заданию' : k === 'v' ? 'Весь ответ' : 'Читать дальше', () => {
+    if (k !== 'z') OPEN[k] = o.c || REST[k]; if (k === 'j') mem.set('lv', 0); unf.add(k + a); location.hash = 'f-' + k;
+    setTimeout(() => { const e = document.querySelector(`.le[data-a="${a}"]`); if (e) scrollTo(0, e.getBoundingClientRect().top + scrollY - 90); }, 700); }];
+}
+function openBook(k) {
+  if ($('#bkv')) return; const B = BOOKS.find(x => x[0] === k), ar = B[1] || FOLD[k].ar, v = document.createElement('div'); v.id = 'bkv'; v.className = 'c-' + k;
+  v.innerHTML = `<div class="bk" role="dialog" aria-modal="true" aria-label="${TABS[k]}"><div class="lfp"><div class="in2"><small class="lb">${B[2]}</small><div class="cnt2"><p class="hint">Открываю…</p></div></div><div class="ac"></div></div><div class="cv"><div class="f"><i></i><span class="ar" lang="ar">${ar}</span>${ROSE}<b>${TABS[k]}</b></div><div class="b"></div></div><button class="xx" aria-label="Закрыть">×</button></div>`;
+  document.body.append(v); document.body.style.overflow = 'hidden';
+  const close = () => { v.classList.remove('op'); v.classList.add('cl'); document.body.style.overflow = ''; removeEventListener('hashchange', close); setTimeout(() => v.remove(), 260); };
+  addEventListener('hashchange', close);
+  const all = () => { close(); k === 'read' ? (($('.suras').hidden ? $('.shelf') : $('.suras')).scrollIntoView({ behavior: 'smooth', block: 'center' })) : goTab(k); };
+  v.onclick = e => { if (e.target === v || e.target.closest('.xx')) close(); };
+  const ready = dayPage(k).catch(() => ['<p>Нет связи. Проверьте интернет.</p>']);
+  setTimeout(() => v.classList.add('op'), matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 620);
+  ready.then(([h, t, go]) => {
+    if (!v.isConnected) return; $('#bkv .cnt2').innerHTML = h; paint(v);
+    const A = $('#bkv .ac'), empty = k === 'read' && $('.suras').hidden; A.innerHTML = `${t ? `<button class="btn g1">${t}</button>` : ''}${empty ? '' : `<button class="btn line g2">${k === 'read' ? 'Все суры' : 'Вся книга'}</button>`}`;
+    const g = A.querySelector('.g1'), w = A.querySelector('.g2'); if (g) g.onclick = () => { close(); go(); }; if (w) w.onclick = all;
+  });
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-bk]'); if (b) openBook(b.dataset.bk); });
 async function goTab(k) {
   stop();
   if (FOLD[k]) { if (cur) from = cur; else if (!$('.les')) from = 0; location.hash = 'f-' + k; return; }
@@ -525,7 +577,7 @@ function rpCard() {
     : tab !== 'ez' ? '' : `<section class="td rp"><h2>Повторение</h2><p>${all.length ? `На сегодня всё. ${when(all[0][1].d)[0].toUpperCase() + when(all[0][1].d).slice(1)}: ${uName(all[0][0])}, ${uSpan(all[0][0])}.` : 'Выучили аят? Нажмите «Знаю», и завтра он придёт сюда на повторение.'}</p></section>`;
   el.onclick = e => { const b = e.target.closest('[data-u]'); if (b) review(b.dataset.u); };
 }
-function review(u) { stop(); rvw = u; tab = 'ez'; const h = 's-' + parseInt(u); if (location.hash === '#' + h) { open = new Set; drawList(); scrollTo(0, 0); } else location.hash = h; }
+function review(u) { stop(); rvw = u; ezS = 0; tab = 'ez'; const h = 's-' + parseInt(u); if (location.hash === '#' + h) { open = new Set; drawList(); scrollTo(0, 0); } else location.hash = h; }
 function answer(ok) {
   const u = rvw, r = RP[u] || { n: 0 }; r.n = ok ? Math.min(r.n + 1, STEP.length - 1) : 0; r.d = today0() + STEP[r.n]; RP[u] = r; rpSave(); if (ok) { stop(); snd(soft); }
   toast(`${uName(u)}: снова ${when(r.d)}`); const n = due()[0]; if (n) review(n); else { rvw = null; stop(); location.hash = ''; }
@@ -555,13 +607,15 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) rpCa
 function drawEz() {
   if (rvw && parseInt(rvw) !== cur) rvw = null;
   const s = cur, L = rvw ? unitAy(rvw) : text[s].map((_, i) => i + 1).filter(a => editor() || has(s, a)), k = L.filter(a => EZ.has(`${s}-${a}`)).length;
+  // Сначала вся страница видна, прячут её сами, когда готовы проверить себя.
+  if (!rvw && ezS !== s && L.length) { ezS = s; open = new Set(L); ezA = L.find(a => !EZ.has(`${s}-${a}`)) || 0; }
   $('#cnt').textContent = rvw ? `Повторение: ${uSpan(rvw)}` : `выучено ${k} из ${L.length}`;
-  $('.tools').innerHTML = L.length ? `<button class="btn" id="hide">${open.size ? 'Спрятать всё' : 'Открыть всё'}</button>${SIZE}` : SIZE;
+  $('.tools').innerHTML = L.length ? `<button class="btn" id="hide">${open.size ? 'Спрятать аяты' : 'Показать аяты'}</button>${SIZE}` : SIZE;
   const head = L.length ? `<div class="a b"><div class="t ar" lang="ar">${ayah(s, -1)}</div></div>${hasBism(s) ? `<div class="a b"><div class="t ar" lang="ar">${ayah(s, 0)}</div></div>` : ''}` : '';
-  $('#list').innerHTML = (rvw ? '<p class="rph">Прочитайте по памяти, потом откройте и сверьте.</p>' : L.length ? `<div class="meter ez"><i style="width:${k / L.length * 100}%"></i></div>` : '<p class="soon">Аяты для заучивания скоро появятся.</p>') + head + L.map(a => {
+  $('#list').innerHTML = (rvw ? '<p class="rph">Прочитайте по памяти, потом откройте и сверьте.</p>' : L.length ? `<div class="meter ez"><i style="width:${k / L.length * 100}%"></i></div><p class="hint ezh">Нажмите на аят, и под ним появятся кнопки.</p>` : '<p class="soon">Аяты для заучивания скоро появятся.</p>') + head + L.map(a => {
     const kn = EZ.has(`${s}-${a}`), op = open.has(a);
-    return `<div class="a ${has(s, a) ? 'has' : ''} ${P.s === s && P.a === a && !P.k ? 'on' : ''}" data-a="${a}">${has(s, a) ? `<button class="num" aria-label="Слушать аят ${a}">${a}</button>` : `<span class="num">${a}</span>`}<div class="t ar" lang="ar">${op ? ayah(s, a) : ayah(s, a).replace('<canvas ', '<canvas data-h="1" ')}</div>
-      <div class="ed two">${has(s, a) ? '<button class="btn line ls">Слушать</button>' : ''}<button class="btn line see">${op ? 'Спрятать' : 'Открыть'}</button>${rvw ? '' : `<button class="btn ${kn ? '' : 'line'} know" aria-pressed="${kn}">${kn ? 'Знаю ✓' : 'Знаю'}</button>`}</div></div>`;
+    return `<div class="a ${rvw ? '' : 'pgz'} ${kn ? 'kn' : ''} ${!rvw && ezA === a ? 'sel' : ''} ${has(s, a) ? 'has' : ''} ${P.s === s && P.a === a && !P.k ? 'on' : ''}" data-a="${a}">${has(s, a) ? `<button class="num" aria-label="Слушать аят ${a}">${a}</button>` : `<span class="num">${a}</span>`}<div class="t ar" lang="ar">${op ? ayah(s, a) : ayah(s, a).replace('<canvas ', '<canvas data-h="1" ')}</div>
+      <div class="ed two"${rvw || ezA === a ? '' : ' hidden'}>${has(s, a) ? '<button class="btn line ls">Слушать</button>' : ''}<button class="btn line see">${op ? 'Спрятать' : 'Открыть'}</button>${rvw ? '' : `<button class="btn ${kn ? '' : 'line'} know" aria-pressed="${kn}">${kn ? 'Знаю ✓' : 'Знаю'}</button>`}</div></div>`;
   }).join('') + (rvw ? `<div class="rpa"><button class="btn" id="ry">Помню</button><button class="btn line" id="rn">${S.g === 'm' ? 'Забыл' : 'Забыла'}</button></div>` : '');
   if (rvw) { $('#ry').onclick = () => answer(true); $('#rn').onclick = () => answer(false); }
   paint($('#list'));
@@ -774,22 +828,27 @@ const goTask = m => {
 };
 const setDone = (a, on) => { on ? DONE.add(a) : DONE.delete(a); mem.set('done', JSON.stringify([...DONE])); };
 const news = () => Object.entries(NOTES[0].o).filter(([k, o]) => k > 1 && o.h && (!o.d || o.d >= day()) && (editor() || !o.g || o.g === S.g)).sort((a, b) => b[0] - a[0]);
+// Под полкой: учитель и бот.
+function lks() {
+  const t = NOTES[0] && !editor() ? teach() : {};
+  return `<div id="lks">${t.n ? `<p>Ваш учитель: <b>${esc(t.n)}</b></p>` : ''}${t.tel ? '<button class="lnk" id="wrt">Написать учителю</button>' : ''}${inTg ? '' : `<a class="lnk" id="tgb" href="${botUrl()}" target="_blank" rel="noopener">Бот в Telegram</a>`}</div>`;
+}
+document.addEventListener('click', e => { if (e.target.closest('#wrt')) tell(Object.keys(NOTES[0].z).map(Number).sort((a, b) => b - a).find(x => DONE.has(x))); });
 async function today() {
   try { await notes(0); } catch { return; }
   const el = $('#today'); if (!el) return;
-  const tb = $('#tgb'); if (tb) tb.href = botUrl();
+  const lk = $('#lks'); if (lk && tab === 'read') lk.outerHTML = lks();
   const ed = editor(), N = news(), ann = N.map(([k, o]) => `<div class="ann"${ed ? ` data-o="${k}"` : ''}><b>${o.g ? (o.g === 'm' ? 'Мужчинам' : 'Женщинам') : 'Объявление'}</b><p>${esc(o.h)}</p>${ed ? '<button class="link2">Изменить</button>' : ''}</div>`).join('');
   if (ed) { el.innerHTML = `${ann}<button class="btn line wide" id="nann">Написать объявление</button>`; el.onclick = e => { const o = e.target.closest('[data-o]'); if (o) announce(o.dataset.o); else if (e.target.closest('#nann')) announce(); }; return; }
   const Z = NOTES[0].z, L = Object.keys(Z).map(Number).sort((a, b) => b - a), T = L.filter(a => !DONE.has(a)).slice(0, 2), sent = L.length && !T.length;
   const task = a => { const m = Z[a]; return `<div class="tk" data-a="${a}"><b>${esc(m.h)}</b>${m.x ? `<p>${esc(m.x)}</p>` : ''}<div class="tb">${m.s ? '<button class="btn go">Начать</button>' : ''}<button class="btn line dn">Сделано</button>${m.q || m.u ? '<button class="btn line mr">Подробнее</button>' : ''}</div></div>`; };
-  el.innerHTML = `${ann}<section class="td"><h2>Сегодня</h2>${T.length ? T.map(task).join('') : sent ? `<p>Все задания сделаны. Ма ша Аллах!</p><div class="tb"><button class="btn say">Сообщить учителю</button></div>` : has(1, 1) ? '<p>Послушайте <span style="white-space:nowrap">Аль-Фатиху</span> и повторите за&nbsp;голосом, аят за&nbsp;аятом.</p><div class="tb"><button class="btn fst">Начать</button></div>' : '<p>Первый урок скоро появится, ин ша Аллах.</p>'}</section>${teach().n ? `<section class="tch"><div><span>Ваш учитель</span><b>${esc(teach().n).split(' ').map(x => `<i>${x}</i>`).join(' ')}</b></div>${teach().tel ? '<button class="btn line wab">Написать</button>' : ''}</section>` : ''}`;
+  el.innerHTML = `${ann}<section class="td"><h2>Сегодня</h2>${T.length ? T.map(task).join('') : sent ? `<p>Все задания сделаны. Ма ша Аллах!</p><div class="tb"><button class="btn say">Сообщить учителю</button></div>` : has(1, 1) ? '<p>Послушайте <span style="white-space:nowrap">Аль-Фатиху</span> и повторите за&nbsp;голосом, аят за&nbsp;аятом.</p><div class="tb"><button class="btn fst">Начать</button></div>' : '<p>Первый урок скоро появится, ин ша Аллах.</p>'}</section>`;
   el.onclick = e => {
     const t = e.target.closest('.tk'), a = t && +t.dataset.a;
     if (e.target.closest('.go')) return goTask(Z[a]);
     if (e.target.closest('.mr')) { unf.add('z' + a); location.hash = 'f-z'; return; }
     if (e.target.closest('.dn')) { setDone(a, true); snd(soft); today(); return tell(a); }
     if (e.target.closest('.say')) return tell(L[0]);
-    if (e.target.closest('.wab')) return tell(L.find(x => DONE.has(x)));
     if (e.target.closest('.fst')) { jump = 0; location.hash = 's-1'; }
   };
 }
