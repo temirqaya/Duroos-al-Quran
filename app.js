@@ -223,7 +223,7 @@ async function sura(s) {
     if (e.target.closest('.see')) { if (open.has(a)) { open.delete(a); stop(); } else open.add(a); return refresh(s); }
     if (e.target.closest('.know')) { const id = `${s}-${a}`; if (EZ.has(id)) EZ.delete(id); else { EZ.add(id); snd(soft); } mem.set('ez', JSON.stringify([...EZ])); learn(s, a, EZ.has(id)); return refresh(s); }
     if (k) { if (e.target.closest('.ls')) play(s, a, true, k); else if (a && has(s, a) && !e.target.closest('.tx,.ed')) play(s, a, true); return; }
-    if (tab === 'ez' && !e.target.closest('.ls,.num')) { if (!rvw && !e.target.closest('.ed')) { ezA = ezA === a ? 0 : a; refresh(s); } return; }
+    if (tab === 'ez' && !e.target.closest('.ls,.num')) { if (e.target.closest('.ed') || a < 1) return; const go = has(s, a) && open.has(a); if (!rvw) { ezA = ezA === a && !go ? 0 : a; refresh(s); } if (go) play(s, a, true); return; }
     if (has(s, a)) play(s, a, true);
   };
   if (jump) { const el = $(`.a[data-a="${jump}"]`); jump = 0; if (el) el.scrollIntoView({ block: 'center' }); } else scrollTo(0, 0);
@@ -569,7 +569,7 @@ function drawEz() {
   $('#cnt').textContent = rvw ? `Повторение: ${uSpan(rvw)}` : `выучено ${k} из ${L.length}`;
   $('.tools').innerHTML = L.length ? `<button class="btn" id="hide">${open.size ? 'Спрятать аяты' : 'Показать аяты'}</button>${SIZE}` : SIZE;
   const head = L.length ? `<div class="a b"><div class="t ar" lang="ar">${ayah(s, -1)}</div></div>${hasBism(s) ? `<div class="a b"><div class="t ar" lang="ar">${ayah(s, 0)}</div></div>` : ''}` : '';
-  $('#list').innerHTML = (rvw ? '<p class="rph">Прочитайте по памяти, потом откройте и сверьте.</p>' : L.length ? `<div class="meter ez"><i style="width:${k / L.length * 100}%"></i></div><p class="hint ezh">Нажмите на аят, и под ним появятся кнопки.</p>` : '<p class="soon">Аяты для заучивания скоро появятся.</p>') + head + L.map(a => {
+  $('#list').innerHTML = (rvw ? '<p class="rph">Прочитайте по памяти, потом откройте и сверьте.</p>' : L.length ? `<div class="meter ez"><i style="width:${k / L.length * 100}%"></i></div><p class="hint ezh">Нажмите на аят, и он прочитается.</p>` : '<p class="soon">Аяты для заучивания скоро появятся.</p>') + head + L.map(a => {
     const kn = EZ.has(`${s}-${a}`), op = open.has(a);
     return `<div class="a ${rvw ? '' : 'pgz'} ${kn ? 'kn' : ''} ${!rvw && ezA === a ? 'sel' : ''} ${has(s, a) ? 'has' : ''} ${P.s === s && P.a === a && !P.k ? 'on' : ''}" data-a="${a}">${has(s, a) ? `<button class="num" aria-label="Слушать аят ${a}">${a}</button>` : `<span class="num">${a}</span>`}<div class="t ar" lang="ar">${op ? ayah(s, a) : ayah(s, a).replace('<canvas ', '<canvas data-h="1" ')}</div>
       <div class="ed two"${rvw || ezA === a ? '' : ' hidden'}>${has(s, a) && op ? '<button class="btn line ls">Слушать</button>' : ''}<button class="btn line see">${op ? 'Спрятать' : 'Открыть'}</button>${rvw ? '' : `<button class="btn ${kn ? '' : 'line'} know" aria-pressed="${kn}">${kn ? 'Знаю ✓' : 'Знаю'}</button>`}</div></div>`;
