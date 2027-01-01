@@ -644,9 +644,11 @@ async function book(n) {
     <div id="leafs" dir="rtl" tabindex="0" aria-label="Страницы Корана">${PGS.p.map((_, i) => `<section data-p="${i}" class="pa"></section><section data-p="${i}" class="pt"></section>`).join('')}</div></div>`;
   const L = $('#leafs');
   bkEye = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? leaf(e.target) : e.target.textContent = ''), { root: L, rootMargin: '0px 110% 0px 110%' });
+  // Перевод появляется, только когда до него долистали: иначе Safari принимает страницу за статью и включает «Режим чтения».
+  const trEye = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? leaf(e.target) : e.target.textContent = ''), { root: L, rootMargin: '0px -2px' });
   const go = (i, tr) => { const el = L.children[i * 2 + (tr ? 1 : 0)]; L.scrollLeft += el.getBoundingClientRect().right - L.getBoundingClientRect().right; };
   bkGo = go; new ResizeObserver(() => L.isConnected && repaintBook()).observe(L);
-  go(n); L.querySelectorAll('section').forEach(x => bkEye.observe(x));
+  go(n); L.querySelectorAll('section').forEach(x => (x.classList.contains('pt') ? trEye : bkEye).observe(x));
   const wide = () => L.clientWidth > L.children[0].clientWidth * 1.5;
   let onTr = false, raf = 0;
   const upd = () => {
@@ -655,6 +657,7 @@ async function book(n) {
     const ss = pageSuras(bk);
     $('#bs').textContent = isKh(bk) ? 'Дуа хатма' : IDX[ss[0] - 1][0]; $('#bp').textContent = isKh(bk) ? `после чтения Корана, ${bk - PGS.n} из 3` : `${pageName(bk)} · джуз ${juzOf(bk)}`;
     $('#flip').textContent = wide() ? '' : onTr ? 'Арабский' : 'Перевод';
+    if (!isKh(bk)) pageSuras(bk).forEach(s => trans(s)); // сам перевод готов заранее
     mem.set('page', bk); history.replaceState(null, '', '#p-' + bk);
   };
   L.onscroll = () => { if (!raf) raf = requestAnimationFrame(upd); }; upd();
