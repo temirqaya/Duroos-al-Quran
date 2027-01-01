@@ -360,5 +360,4 @@ a.bookc{text-decoration:none;color:inherit;box-sizing:border-box}.bookc+.bookc{m
 .sura.flow .top{position:relative}.rhero{padding:16px 16px 14px}.rhero svg{width:44px}
 .ray{padding:18px 6px 2px;text-align:center}.ray .ar{font-size:27px;line-height:2.05;text-wrap:balance;color:var(--ink)}.ray p{margin:0;text-wrap:balance}.ray .ar+p{margin-top:8px}.ray small{display:block;margin-top:6px;font-size:15px;color:var(--soft)}
 .rbl{margin-top:22px;padding:20px 6px 8px;border-top:1px solid var(--line)}.rbl .ar{font-size:34px}.rbl .trn{color:var(--gold);margin-bottom:4px}
-.rpg{border-top:1px solid var(--line);padding:12px 0 6px}.rpg p{margin:0 0 8px;text-align:center;font-size:16px;color:var(--soft)}.rpg div{height:5px;border-radius:3px;background:var(--sky);overflow:hidden}.rpg i{display:block;height:100%;border-radius:3px;background:#1b6b75;transition:width .3s}
 @media(max-width:350px){.rck{font-size:16px;gap:9px}.rcard{padding-left:10px;padding-right:10px}.rck i{width:25px;height:25px}.rck[aria-pressed=true] i:after{left:7px;top:2px}}

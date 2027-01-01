@@ -1370,8 +1370,7 @@ function tasbih() {
 }
 /* ---------- мой Рамадан ---------- */
 // Ожидаемое начало Рамадана 1448 года. Точный день зависит от луны, ученик может сдвинуть его у себя.
-const RAM = '2027-02-08', RD = [['f', 'Пост'], ['n', 'Пять намазов'], ['t', 'Таравих'], ['k', 'Коран'], ['z', 'Дуа и зикр'], ['s', 'Садака']],
-  RPR = ['Намерение встретить Рамадан', 'Восполнить пропущенные посты', 'Выучить дуа на сухур и ифтар', 'Каждый день читать Коран', 'Попросить прощения у близких'];
+const RAM = '2027-02-08', RD = [['f', 'Пост'], ['n', 'Пять намазов'], ['t', 'Таравих'], ['k', 'Коран'], ['z', 'Дуа и зикр'], ['s', 'Садака']];
 const lamp = (k, t) => `<svg viewBox="0 0 40 56" aria-hidden="true"><path d="M20 1v7" stroke="#a77c45" stroke-width="2.4"/><path d="M13 14c0-4 3-6 7-6s7 2 7 6z" fill="#8a5a1f"/><path d="M11 14h18l5 12-5 17H11L6 26z" fill="${k ? '#ffd98a' : '#efe0bb'}" fill-opacity="${k ? .35 + k * .65 : 1}" stroke="#8a5a1f" stroke-width="2"/><path d="M12 43h16l2 6H10z" fill="#8a5a1f"/><text x="20" y="33" text-anchor="middle" font-size="13" font-weight="700" fill="${k ? '#6b3b0c' : '#8a7757'}">${t}</text></svg>`;
 // Дуа сухура и ифтара открываются сразу, без раздела и без кода. Если учитель поправил текст, берётся его.
 const RDU = { s: ['Дуа на сухур', ['На сахур, намерение', 'На сахур, о прощении']], i: ['Дуа на ифтар', ['На ифтар', 'На ифтар, ещё', 'Тому, кто накормил ифтаром']] };
@@ -1386,14 +1385,14 @@ const RAY = `<section class="ray"><p class="ar" lang="ar">يَٰٓأَيُّهَ
 const RBAL = `<section class="ray rbl"><p class="ar" lang="ar">اللَّهُمَّ بَلِّغْنَا رَمَضَانَ</p><p class="trn">${trHtml('Алла̄hумма баллигъна̄ Рамада̄н')}</p><p>«О Аллах, дай нам достичь Рамадана»</p></section>`;
 function ramadan() {
   stop(); const sh = Math.max(-1, Math.min(1, +mem.get('rsh', 0) || 0)), beg = new Date(RAM + 'T00:00'); beg.setDate(beg.getDate() + sh);
-  const today = new Date(dstr() + 'T00:00'), dn = Math.round((today - beg) / 864e5) + 1, when = beg.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }), D = jget('ram', {}), A = new Set(jget('rpr', []));
+  const today = new Date(dstr() + 'T00:00'), dn = Math.round((today - beg) / 864e5) + 1, when = beg.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }), D = jget('ram', {});
   const move = `<div class="rmv"><button class="ic" id="r-" aria-label="На день раньше" ${sh < 0 ? 'disabled' : ''}>‹</button><span>Начало: <b>${when}</b></span><button class="ic" id="r+" aria-label="На день позже" ${sh > 0 ? 'disabled' : ''}>›</button></div>`;
   const wire = () => { const go = k => { mem.set('rsh', sh + k); ramadan(); }; $('#r-').onclick = () => go(-1); $('#r\\+').onclick = () => go(1); };
   if (dn < 1) {
     const left = 1 - dn;
-    page1('Мой Рамадан', `<section class="rhero">${lamp(1, '')}<p>До Рамадана</p><strong>${left}</strong><p>${plural(left, 'день', 'дня', 'дней')}</p></section>${RAY}${move}<p class="rh">Точный день зависит от новой луны</p><section class="rcard"><h2>Готовлюсь</h2>${RPR.map((x, k) => `<button class="rck" data-p="${k}" aria-pressed="${A.has(k)}"><i></i>${x}</button>`).join('')}<div class="rpg"><p></p><div><i></i></div></div></section><div class="rdd"><button class="btn line" data-rd="s">Дуа на сухур</button><button class="btn line" data-rd="i">Дуа на ифтар</button></div>${RBAL}`);
-    $('.sura').classList.add('flow'); const prog = () => { const n = RPR.filter((_, k) => A.has(k)).length; $('.rpg p').textContent = `Готово ${n} из ${RPR.length}`; $('.rpg i').style.width = n / RPR.length * 100 + '%'; }; prog();
-    wire(); $('.rcard').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; const k = +b.dataset.p; A.has(k) ? A.delete(k) : A.add(k); mem.set('rpr', JSON.stringify([...A])); b.setAttribute('aria-pressed', A.has(k)); prog(); if (A.size >= RPR.length) snd(soft); }; return;
+    page1('Мой Рамадан', `<section class="rhero">${lamp(1, '')}<p>До Рамадана</p><strong>${left}</strong><p>${plural(left, 'день', 'дня', 'дней')}</p></section>${RAY}${move}<p class="rh">Точный день зависит от новой луны</p><div class="rdd"><button class="btn line" data-rd="s">Дуа на сухур</button><button class="btn line" data-rd="i">Дуа на ифтар</button></div>${RBAL}`);
+    $('.sura').classList.add('flow');
+    wire(); return;
   }
   const over = dn > 30; let sel = Math.min(dn, 30); const key = d => (D[d] = D[d] || {});
   page1('Мой Рамадан', `<section class="rhero s">${over ? '<p>Рамадан завершился</p><p>Пусть Аллах примет ваш пост, намазы и чтение Корана!</p>' : `<p>День</p><strong>${dn}</strong><p>из 30</p>`}</section>${RAY}<div class="rlm"></div><section class="rcard"></section><p class="rh" id="rown"></p><div class="rdd"><button class="btn line" data-rd="s">Дуа на сухур</button><button class="btn line" data-rd="i">Дуа на ифтар</button></div>${move}`);
