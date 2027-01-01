@@ -779,12 +779,15 @@ function soft(c, t) { // один короткий тон, не мелодия
 // Пока звучит Коран, никаких других звуков.
 const snd = fn => { if (!sndOn || !au.paused || !SC || SC.state !== 'running') return; try { fn(SC, SC.currentTime + .01); } catch {} };
 
-// Лёгкий деревянный стук при нажатии на книгу, суру или «назад».
+// Короткий мягкий щелчок, как у клавиатуры телефона: тихое касание и круглый низкий отклик, вместе 30 миллисекунд.
+let clickN = null;
 function tok(c, t) {
-  for (const [f0, f1, v, len] of [[560, 400, .2, .11], [1250, 900, .05, .045]]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(c.destination); o.start(t); o.stop(t + len + .02); }
+  if (!clickN || clickN.sampleRate !== c.sampleRate) { const n = c.sampleRate * .03 | 0, d = (clickN = c.createBuffer(1, n, c.sampleRate)).getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / c.sampleRate / .0022); }
+  const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = clickN; f.type = 'bandpass'; f.frequency.value = 2100; f.Q.value = .9; g.gain.value = .16; s.connect(f).connect(g).connect(c.destination); s.start(t);
+  const o = c.createOscillator(), h = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(1050, t); o.frequency.exponentialRampToValueAtTime(620, t + .02); h.gain.setValueAtTime(0, t); h.gain.linearRampToValueAtTime(.075, t + .0015); h.gain.exponentialRampToValueAtTime(.0001, t + .028); o.connect(h).connect(c.destination); o.start(t); o.stop(t + .035);
 }
 document.addEventListener('click', e => {
-  if (!sndOn || !e.target.closest('.shelf button,.suras button,#obook,#kab,#back,.t4 button')) return;
+  if (!sndOn || !e.target.closest('.shelf button,.suras button,#obook,#kab,#back,.t4 button,.ell a,.elb,.eln a,.elx summary,.mn,.rnd>*')) return;
   wake(); if (SC && SC.state !== 'running') SC.resume().then(() => snd(tok), () => {}); else snd(tok);
 }, true);
 
@@ -1373,10 +1376,10 @@ async function elSeg(u, n) {
 const elLit = i => document.querySelectorAll('.elc').forEach((x, k) => x.classList.toggle('on', k === i));
 async function elPage(p, keep) {
   p = Math.max(1, Math.min(40, p)); stop(); elStop(); try { await elLoad(); } catch { page1('Элифбе', '<p class="wait">Не открылось. Проверьте интернет.</p>'); return; } if (location.hash !== '#e-' + p) return;
-  const [t, r, C] = EL.B[p - 1], ed = editor(), y = scrollY, pa = p * 100; EL.p = p; EL.seg = null; EL.u = ''; if (!keep) EL.rec = false; mem.set('elp', p);
+  const [t, r, C, X] = EL.B[p - 1], ed = editor(), y = scrollY, pa = p * 100; EL.p = p; EL.seg = null; EL.u = ''; if (!keep) EL.rec = false; mem.set('elp', p);
   const any = elHas(pa) || C.some((_, i) => elHas(pa + i + 1));
   page1(t, `<div class="elp"><div class="elg" style="aspect-ratio:${r}"><img src="elifbe/${p}.svg" alt="Элифбе, страница ${p}: ${esc(t)}">${C.map(([x, q, w, h], i) => `<button class="elc${ed && elHas(pa + i + 1) ? ' has' : ''}" data-i="${i}" style="left:${x}%;top:${q}%;width:${w}%;height:${h}%" aria-label="Слово ${i + 1}"></button>`).join('')}</div></div>
-    ${elHas(pa) ? '<button class="btn" id="elpl">Слушать страницу</button>' : ''}${ed && C.length ? `<div class="elr"><button class="btn ${elHas(pa) ? 'line' : ''}" id="elw">${elHas(pa) ? 'Записать страницу заново' : 'Озвучить страницу'}</button><button class="btn line" id="elo" aria-pressed="${EL.rec}">${EL.rec ? 'Нажмите слово, чтобы записать' : 'Озвучить одно слово'}</button><p class="hint" id="els"></p></div>` : ''}
+    ${(X || []).map(([h, x]) => `<details class="elx"><summary>${esc(h)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary>${x.split('\n').map((l, i, A) => `<p${A.length > 1 && i === A.length - 1 ? ' class="s"' : ''}>${esc(l)}</p>`).join('')}</details>`).join('')}${elHas(pa) ? '<button class="btn" id="elpl">Слушать страницу</button>' : ''}${ed && C.length ? `<div class="elr"><button class="btn ${elHas(pa) ? 'line' : ''}" id="elw">${elHas(pa) ? 'Записать страницу заново' : 'Озвучить страницу'}</button><button class="btn line" id="elo" aria-pressed="${EL.rec}">${EL.rec ? 'Нажмите слово, чтобы записать' : 'Озвучить одно слово'}</button><p class="hint" id="els"></p></div>` : ''}
     <div class="eln"><a class="btn line" ${p > 1 ? `href="#e-${p - 1}"` : 'aria-disabled="true"'}>‹ Назад</a><a href="#e" class="elm">${p} из 40</a><a class="btn line" ${p < 40 ? `href="#e-${p + 1}"` : 'aria-disabled="true"'}>Дальше ›</a></div>`);
   $('.sura').classList.add('elv'); $('#back').onclick = () => { location.hash = 'e'; }; if (keep) scrollTo(0, y);
   const run = async (u, a, b, lit) => {
