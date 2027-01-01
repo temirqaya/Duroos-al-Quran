@@ -330,3 +330,4 @@ a.bookc{text-decoration:none;color:inherit;box-sizing:border-box}.bookc+.bookc{m
 .a.pgz{border-bottom:0;padding:4px 0;cursor:pointer}.a.pgz .t{cursor:pointer}.a.pgz.sel{background:#fffaf0;box-shadow:-10px 0 #fffaf0,10px 0 #fffaf0;border-block:1.5px solid #c9a766;padding:8px 0 12px}.a.pgz.on{background:var(--sky);box-shadow:-10px 0 var(--sky),10px 0 var(--sky)}
 .a.pgz.has:not(.kn):not(.on) .num,.a.pgz:not(.kn):not(.on) .num{background:none;border-color:#b59c6c;color:var(--gold)}.a.pgz.kn:not(.on) .num{background:#816c4c;border-color:#816c4c;color:#fff}.ezh{margin:8px 0 2px;text-align:center}
 .tabs.t4{grid-template-columns:1fr 1.25fr 1fr 1fr;gap:2px;margin-bottom:12px}.tabs.t4 button{font-size:15.5px;padding:0 2px}@media(max-width:350px){.tabs.t4 button{font-size:13.5px}}
+#sheet .cred .fnd,.cred .fnd{margin-top:0;white-space:nowrap}
