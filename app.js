@@ -154,10 +154,10 @@ function home() {
   app.innerHTML = lst ? `<div class="sura"><header class="top"><div class="in row"><button class="ic" id="back" aria-label="На главную">${IC.back}</button><div><h1>${TABS[tab]}</h1></div><span class="ic"></span></div></header>
     <main class="lst">${ed ? tabs(tab, 2) : ''}${!ed && tab === 'ez' ? '<div id="rpt"></div>' : ''}${tab === 'read' && last[1] && has(last[0], last[1]) ? `<h2>Продолжить</h2><div class="fresh"><button data-s="${last[0]}" data-a="${last[1]}"><b>${IDX[last[0] - 1][0]}</b><span>аят ${last[1]}</span></button></div>` : ''}${tab === 'read' && fresh.length && few > 2 ? `<h2>Новые аяты</h2><div class="fresh">${fresh.map(f => { f.a.sort((x, y) => x - y); return `<button data-s="${f.s}" data-a="${f.a[0]}"><b>${IDX[f.s - 1][0]}</b><span>${f.a.length > 1 ? `${ayat(f.a.length)}, с ${f.a[0]}-го` : `аят ${f.a[0]}`}</span></button>`; }).join('')}</div>` : ''}
     ${last[1] && tab === 'read' && !ed || fresh.length && few > 2 && tab === 'read' ? '<h2>Все суры</h2>' : ''}<input id="find" type="search" ${seek ? '' : 'hidden'} placeholder="Название или номер" aria-label="Найти суру" value="${esc(find)}">${ed && tab === 'read' ? `<div class="chips">${[['all', 'Все'], ['part', 'Начатые'], ['full', 'Готовые']].map(([k, n]) => `<button data-f="${k}" aria-pressed="${filter === k}">${n}</button>`).join('')}</div>` : ''}
-    <ul class="suras"></ul></main></div>` : `<div class="crown">${orn(TITLE)}</div>${ed ? `<header class="top"><div class="in"><div class="row"><h1>${esc(S.title)}</h1><button class="link" id="menu">Настройки</button></div>
+    <ul class="suras"></ul></main></div>` : `<div class="crown">${orn(TITLE)}</div>${ed ? `<header class="top"><div class="in"><div class="row"><h1>${esc(S.title)}</h1><span class="rt">${bell()}<button class="link" id="menu">Настройки</button></span></div>
     <p class="sum">Озвучено ${all} из 6236 аятов</p>
     <div class="meter"><i style="width:${all ? Math.max(1, all / 62.36) : 0}%"></i></div></div></header>` : ''}
-  <main class="hm">${ed ? '' : '<div class="hi"><span>Ассаляму алейкум!</span><button class="link" id="menu">Выйти</button></div>'}
+  <main class="hm">${ed ? '' : '<div class="hi"><span>Ассаляму алейкум!</span><span class="rt">' + bell() + '<button class="link" id="menu">Выйти</button></span></div>'}
     <div id="today"></div>${ed ? '' : '<div id="rpt"></div>'}<div class="duo${ed ? ' two' : ''}">${ed ? '<button class="bookc" id="kab"><svg viewBox="0 0 60 46" aria-hidden="true"><rect x="8" y="4" width="44" height="38" rx="6" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5"/><path d="M8 15h44M8 24h44M8 33h44M24 4v38M34 15v27M43 15v27" stroke="#816c4c" stroke-width="1.8"/></svg><span><b>Ученики</b><small>Оценки и табель</small></span></button>' : ''}<button class="bookc" id="obook"><svg viewBox="0 0 60 46" aria-hidden="true"><path d="M30 8C22 2 11 2 3 5v33c8-3 19-3 27 3 8-6 19-6 27-3V5C49 2 38 2 30 8z" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5"/><path d="M30 8v33" stroke="#816c4c" stroke-width="2"/><path d="M36 13c5-2 10-2 15-1M36 20c5-2 10-2 15-1M36 27c5-2 10-2 15-1M9 12c5-1 10-1 15 1M9 19c5-1 10-1 15 1M9 26c5-1 10-1 15 1" stroke="#b59c6c" stroke-width="2" fill="none"/></svg><span><b>Коран книгой</b><small>${+mem.get('page', 0) ? `Дальше: ${pageName(+mem.get('page', 0))}` : 'С переводом'}</small></span></button></div>
     ${shelf()}${lks()}</main>`;
   if (lst) $('#back').onclick = () => { location.hash = ''; };
@@ -546,7 +546,7 @@ document.addEventListener('click', e => { if (e.target.closest('.tabs button')) 
 const botUrl = () => NOTES[0] && !editor() && teach().bot ? `${BOT}?start=${teach().bot}` : BOT;
 function remind() {
   const cal = !inTg && !(IOS && alone()), T = []; for (let h = 4; h < 24; h++) for (const m of ['00', '30']) T.push(`${String(h).padStart(2, '0')}:${m}`);
-  openSheet(`${headHtml('Напоминание')}<p class="hint">${inTg ? 'Напоминания о Коране приходят сюда, в этот бот. Закройте уроки, и вы увидите чат.' : 'Бот каждый день присылает напоминание о Коране. Откроется Telegram, нажмите «Старт».'}</p><div class="stack">${inTg ? '<button class="btn" onclick="closeSheet()">Понятно</button>' : `<a class="btn" id="r0" href="${botUrl()}" target="_blank" rel="noopener">Открыть бота</a>`}</div>${cal ? `<label for="rt">Нет Telegram? Напомнит календарь</label><select id="rt" aria-label="Во сколько">${T.map(t => `<option ${t === mem.get('rt', '20:00') ? 'selected' : ''}>${t}</option>`).join('')}</select><div class="stack"><a class="btn line" id="r1" target="_blank" rel="noopener">Добавить в календарь</a></div>` : ''}`);
+  openSheet(`${headHtml('Напоминания')}<p class="hint">${editor() ? 'Время и тексты для учеников меняются в боте: напишите ему «Учитель» и нажмите «Напоминания».' : inTg ? 'Напоминания о Коране приходят сюда, в этот бот. Закройте уроки, и вы увидите чат.' : 'Бот каждый день присылает напоминание о Коране. Включить: откройте бота и нажмите «Старт». Отключить: напишите ему /stop.'}</p><div class="stack">${inTg ? '<button class="btn" onclick="closeSheet()">Понятно</button>' : `<a class="btn" id="r0" href="${botUrl()}" target="_blank" rel="noopener">Открыть бота</a>`}</div>${cal ? `<label for="rt">Нет Telegram? Напомнит календарь</label><select id="rt" aria-label="Во сколько">${T.map(t => `<option ${t === mem.get('rt', '20:00') ? 'selected' : ''}>${t}</option>`).join('')}</select><div class="stack"><a class="btn line" id="r1" target="_blank" rel="noopener">Добавить в календарь</a></div>` : ''}`);
   if (!cal) return;
   const set = () => {
     const t = $('#rt').value.replace(':', ''), d = new Date(), z = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}T`; mem.set('rt', $('#rt').value);
@@ -556,7 +556,7 @@ function remind() {
   set(); $('#rt').onchange = set;
   if (window.DEMO) $('#r1').onclick = e => { e.preventDefault(); toast('Напоминание работает на настоящем сайте'); };
 }
-document.addEventListener('click', e => { if (e.target.closest('.rmd')) remind(); });
+document.addEventListener('click', e => { if (!e.target.closest('.rmd')) return; mem.set('bell', '1'); document.querySelectorAll('.bell').forEach(x => x.classList.remove('nw')); remind(); });
 // Сайт мог остаться открытым с вечера: утром карточка обновляется сама.
 document.addEventListener('visibilitychange', () => { if (!document.hidden) rpCard(); });
 
@@ -808,6 +808,8 @@ const goTask = m => {
 };
 const setDone = (a, on) => { on ? DONE.add(a) : DONE.delete(a); mem.set('done', JSON.stringify([...DONE])); };
 const news = () => Object.entries(NOTES[0].o).filter(([k, o]) => k > 1 && o.h && (!o.d || o.d >= day()) && (editor() || !o.g || o.g === S.g)).sort((a, b) => b[0] - a[0]);
+// Колокольчик наверху. Красная точка, пока его ни разу не открывали.
+const bell = () => `<button class="bell rmd${mem.get('bell') ? '' : ' nw'}" aria-label="Напоминания"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6c-8 0-13 6-13 14 0 11-5 13-5 16h36c0-3-5-5-5-16 0-8-5-14-13-14zM19 41c1 2 3 3 5 3s4-1 5-3"/></svg></button>`;
 // Под полкой: учитель и бот.
 const RI = {
   wrt: '<path d="M8 40l3-11L32 8l8 8-21 21zM28 12l8 8"/>', tgb: '<path d="M10 9h28a5 5 0 0 1 5 5v15a5 5 0 0 1-5 5H24l-9 8v-8h-5a5 5 0 0 1-5-5V14a5 5 0 0 1 5-5zM15 18h18M15 25h11"/>',
