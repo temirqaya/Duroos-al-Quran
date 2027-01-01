@@ -299,7 +299,7 @@ function drawFolder() {
   if (lv) L.splice(0, L.length, ...L.filter(a => (N[a].l || 1) === lv)), $('#cnt').textContent = `${L.length} ${plural(L.length, ...F.w)}`;
   const gr = CAT && L.some(a => N[a].c), dcat = OPEN[k];
   if (gr) { const o = x => { const i = CAT.indexOf(x || ''); return i < 0 ? 99 : i; }; L.sort((a, b) => o(N[a].c) - o(N[b].c) || pos(N, a) - pos(N, b)); }
-  const kh = k === 'd' ? '<a class="drb kh" href="#azan"><b>Азан и икамет</b><span>Открыть</span></a><button class="drb kh" id="kh"><b>Дуа хатма, когда завершили Коран</b><span>Открыть</span></button>' : '';
+  const kh = k === 'd' ? '<a class="drb kh" href="#azan"><b>Эзан и икамет</b><span>Открыть</span></a><button class="drb kh" id="kh"><b>Дуа хатма, когда завершили Коран</b><span>Открыть</span></button>' : '';
   let last = '', num = 0;
   const cat = (x, f) => { if (!CAT || (f && !gr) || (x || REST[k]) === last) return ''; last = x || REST[k]; if (f) num = 0; if (!f) return `<h3 class="drh">${esc(last)}</h3>`;
     const o = dcat === last; return `<button class="dct" data-c="${esc(last)}" aria-expanded="${o}"><b>${esc(last)}</b><span>${L.filter(a => (N[a].c || REST[k]) === last).length}</span><i>${o ? '−' : '+'}</i></button>`; };
@@ -1355,7 +1355,7 @@ function settings() {
 const EL = { B: null, p: 0, seg: null, u: '', on: false, rec: false, t: 0 }, ea = new Audio();
 const EGR = [[1, 'Буквы и огласовки'], [7, 'Соединение букв'], [12, 'Сукун и шедде'], [16, 'Долгие гласные'], [19, 'Тенвин'], [22, 'Правила чтения'], [28, 'Намаз и дуа'], [33, 'Суры'], [40, '32 фарза']];
 const elLoad = async () => EL.B = EL.B || await (await fetch('elifbe/book.json')).json();
-function elStop() { EL.t++; ea.pause(); document.querySelectorAll('.elc.on').forEach(x => x.classList.remove('on')); const b = $('#elpl'); if (b) b.textContent = 'Слушать страницу'; }
+function elStop() { EL.t++; ea.pause(); document.querySelectorAll('.elc.on').forEach(x => x.classList.remove('on')); const b = $('#elpl'); if (b) b.textContent = b.dataset.t; }
 addEventListener('hashchange', elStop);
 const elKey = a => `0-${a}e`, elHas = a => !!(S.audio || {})[elKey(a)];
 function elCrop(a) { const p = a / 100 | 0, [, r, C] = EL.B[p - 1], [x, y, w, h] = C[a % 100 - 1], W = Math.min(260, 110 * (w * r) / h); return `<div class="eli" style="width:${W}px;height:${W * h / (w * r)}px"><img src="elifbe/${p}.svg" alt="" style="width:${W / w * 100}px;left:${-W * x / w}px;top:${-W / w * y / r}px"></div>`; }
@@ -1377,12 +1377,16 @@ async function elSeg(u, n) {
   for (const g of C) { o.push([Math.max(0, s * .01 - .06), g[0] * .01 + .1]); s = g[1]; } o.push([Math.max(0, s * .01 - .06), (b + 1) * .01 + .15]); o.sure = sure; return o;
 }
 const elLit = i => document.querySelectorAll('.elc').forEach((x, k) => x.classList.toggle('on', k === i));
+// Страница 28: эзан звучит готовой мужской записью. Начало и конец каждой из 12 строк в секундах.
+let AZU = '';
+const AZP = 28, AZT = [[0.3, 4.6], [11.8, 31.9], [42.3, 57.3], [66.3, 83], [92.2, 110], [119.3, 137], [145.9, 168], [174.7, 195], [203.3, 224.5], [231, 249], [255.7, 271], [274.6, 294]];
 async function elPage(p, keep) {
   p = Math.max(1, Math.min(40, p)); stop(); elStop(); try { await elLoad(); } catch { page1('Элифбе', '<p class="wait">Не открылось. Проверьте интернет.</p>'); return; } if (location.hash !== '#e-' + p) return;
   const [t, r, C, X] = EL.B[p - 1], ed = editor(), y = scrollY, pa = p * 100; EL.p = p; EL.seg = null; EL.u = ''; if (!keep) EL.rec = false; mem.set('elp', p);
-  const any = elHas(pa) || C.some((_, i) => elHas(pa + i + 1));
+  const az = p === AZP && !elHas(pa); if (az) { let k = 0; EL.u = AZU || new URL('sound/azan.mp3', location.href).href; EL.seg = C.map(c => c[0] > 50 && AZT[k] ? AZT[k++] : [-1, -1]); }
+  const any = elHas(pa) || az || C.some((_, i) => elHas(pa + i + 1));
   page1(t, `<div class="elp"><div class="elg" style="aspect-ratio:${r}"><img src="elifbe/${p}.svg" alt="Элифбе, страница ${p}: ${esc(t)}">${C.map(([x, q, w, h], i) => `<button class="elc${ed && elHas(pa + i + 1) ? ' has' : ''}" data-i="${i}" style="left:${x}%;top:${q}%;width:${w}%;height:${h}%" aria-label="Слово ${i + 1}"></button>`).join('')}</div></div>
-    ${(X || []).map(([h, x]) => `<details class="elx"><summary>${esc(h)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary>${x.split('\n').map((l, i, A) => `<p${A.length > 1 && i === A.length - 1 ? ' class="s"' : ''}>${esc(l)}</p>`).join('')}</details>`).join('')}${elHas(pa) ? '<button class="btn" id="elpl">Слушать страницу</button>' : ''}${ed && C.length ? `<div class="elr"><button class="btn ${elHas(pa) ? 'line' : ''}" id="elw">${elHas(pa) ? 'Записать страницу заново' : 'Озвучить страницу'}</button><button class="btn line" id="elo" aria-pressed="${EL.rec}">${EL.rec ? 'Нажмите слово, чтобы записать' : 'Озвучить одно слово'}</button><p class="hint" id="els"></p></div>` : ''}
+    ${(X || []).map(([h, x]) => `<details class="elx"><summary>${esc(h)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary>${x.split('\n').map((l, i, A) => `<p${A.length > 1 && i === A.length - 1 ? ' class="s"' : ''}>${esc(l)}</p>`).join('')}</details>`).join('')}${elHas(pa) || az ? `<button class="btn" id="elpl" data-t="${az ? 'Слушать эзан' : 'Слушать страницу'}">${az ? 'Слушать эзан' : 'Слушать страницу'}</button>` : ''}${ed && C.length ? `<div class="elr"><button class="btn ${elHas(pa) ? 'line' : ''}" id="elw">${elHas(pa) ? 'Записать страницу заново' : 'Озвучить страницу'}</button><button class="btn line" id="elo" aria-pressed="${EL.rec}">${EL.rec ? 'Нажмите слово, чтобы записать' : 'Озвучить одно слово'}</button><p class="hint" id="els"></p></div>` : ''}
     <div class="eln"><a class="btn line" ${p > 1 ? `href="#e-${p - 1}"` : 'aria-disabled="true"'}>‹ Назад</a><a href="#e" class="elm">${p} из 40</a><a class="btn line" ${p < 40 ? `href="#e-${p + 1}"` : 'aria-disabled="true"'}>Дальше ›</a></div>`);
   $('.sura').classList.add('elv'); $('#back').onclick = () => { location.hash = 'e'; }; if (keep) scrollTo(0, y);
   const run = async (u, a, b, lit) => {
@@ -1394,6 +1398,7 @@ async function elPage(p, keep) {
     const b = e.target.closest('.elc'); if (!b) return; const i = +b.dataset.i, a = pa + i + 1;
     if (ed && EL.rec) { elStop(); return one(0, a, 'e'); }
     if (elHas(a)) { elLit(i); try { return run(await BACK.url(elKey(a)), 0, 0, i); } catch (x) { return toast(x.message); } }
+    if (az && EL.seg[i][0] < 0) { elStop(); return toast(i < 25 ? 'Икамет скоро озвучим. Сейчас звучит эзан.' : 'Дуа скоро озвучим. Сейчас звучит эзан.'); }
     if (EL.seg && EL.u) return run(EL.u, EL.seg[i][0], EL.seg[i][1], i);
     elStop(); elLit(i); if (!any && !ed) { const my = EL.t; setTimeout(() => my === EL.t && elLit(-1), 900); }
   };
@@ -1402,6 +1407,8 @@ async function elPage(p, keep) {
   if ($('#elo')) $('#elo').onclick = e => { EL.rec = !EL.rec; e.target.setAttribute('aria-pressed', EL.rec); e.target.textContent = EL.rec ? 'Нажмите слово, чтобы записать' : 'Озвучить одно слово'; };
   let x0 = 0, y0 = 0; const g = $('.elg'); g.ontouchstart = e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }; g.ontouchend = e => { const d = e.changedTouches[0].clientX - x0, v = e.changedTouches[0].clientY - y0; if (Math.abs(d) > 70 && Math.abs(v) < 50 && e.changedTouches.length === 1 && (!window.visualViewport || visualViewport.scale < 1.05)) location.hash = 'e-' + Math.max(1, Math.min(40, p + (d < 0 ? 1 : -1))); };
   if (p < 40) new Image().src = `elifbe/${p + 1}.svg`;
+  // Запись целиком в памяти: так перемотка к строке срабатывает на любом телефоне.
+  if (az) try { AZU = AZU || URL.createObjectURL(new Blob([await (await fetch('sound/azan.mp3')).arrayBuffer()], { type: 'audio/mpeg' })); if (EL.p === p && ea.paused) EL.u = AZU; } catch {}
   if (elHas(pa)) try { const u = await BACK.url(elKey(pa)), my = p; if (EL.p !== my) return; EL.u = u; const s = await elSeg(u, C.length).catch(() => null); if (EL.p !== my || EL.u !== u) return; EL.seg = s; const h = $('#els'); if (h) h.textContent = !s ? `Паузы между словами слишком короткие: страница звучит целиком, по словам не разделилась.` : s.sure ? `Запись разделена на ${C.length} ${plural(C.length, 'слово', 'слова', 'слов')}. Нажмите любое и проверьте.` : 'Запись разделилась, но в некоторых местах паузы короткие. Проверьте, нажимая на слова.'; } catch {}
 }
 
@@ -1431,7 +1438,7 @@ const AZ = [['اَللّٰهُ أَكْبَرُ', 'Аллаху акбар', 'А
 const AZF = ['اَلصَّلَاةُ خَيْرٌ مِنَ النَّوْمِ', 'Ас-саляту хайрум-минан-наум', 'Намаз лучше сна', 2], AZI = ['قَدْ قَامَتِ الصَّلَاةُ', 'Къад къаматис-салях', 'Намаз начинается', 2];
 function azan() {
   stop(); const row = (x, c = '') => `<div class="azr ${c}"><p class="ar" lang="ar" dir="rtl">${x[0]}</p><p><b>${x[1]}</b></p><p>${x[2]}</p><i>${x[3]} ${plural(x[3], 'раз', 'раза', 'раз')}</i></div>`, ik = [...AZ.slice(0, 5), AZI, ...AZ.slice(5)];
-  page1('Азан и икамет', `<section class="azb"><h2>Азан</h2><p>Призыв на намаз. Читает мужчина, медленно и громко.</p><audio controls preload="none" src="sound/azan.mp3"></audio><p class="hint">Читает Энвер Думан, Турция</p>${AZ.map(x => row(x)).join('')}<h3>Только в утреннем азане</h3><p>После слов «Хаййа ‘аляль-фалях»:</p>${row(AZF, 'n')}</section><section class="azb"><h2>Икамет</h2><p>Читает мужчина перед самым фарзом, быстрее азана.</p>${ik.map(x => row(x, x === AZI ? 'n' : '')).join('')}</section><section class="azb"><h2>Дуа после азана</h2><p class="ar" lang="ar" dir="rtl">اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ، وَالصَّلاَةِ الْقَائِمَةِ، آتِ مُحَمَّداً الْوَسِيلَةَ وَالْفَضِيلَةَ، وَابْعَثْهُ مَقَامَاً مَحْمُوداً الَّذِي وَعَدْتَهُ</p><p>О Аллах, Господь этого совершенного призыва и совершаемого намаза, даруй Мухаммаду близость и достоинство и возведи его на место достохвальное, которое Ты обещал ему.</p><p class="hint">Бухари</p></section>`);
+  page1('Эзан и икамет', `<section class="azb"><h2>Эзан</h2><p>Призыв на намаз. Читает мужчина, медленно и громко.</p><audio controls preload="none" src="sound/azan.mp3"></audio><p class="hint">Читает Энвер Думан, Турция</p>${AZ.map(x => row(x)).join('')}<h3>Только в утреннем эзане</h3><p>После слов «Хаййа ‘аляль-фалях»:</p>${row(AZF, 'n')}</section><section class="azb"><h2>Икамет</h2><p>Читает мужчина перед самым фарзом, быстрее эзана.</p>${ik.map(x => row(x, x === AZI ? 'n' : '')).join('')}</section><section class="azb"><h2>Дуа после эзана</h2><p class="ar" lang="ar" dir="rtl">اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ، وَالصَّلاَةِ الْقَائِمَةِ، آتِ مُحَمَّداً الْوَسِيلَةَ وَالْفَضِيلَةَ، وَابْعَثْهُ مَقَامَاً مَحْمُوداً الَّذِي وَعَدْتَهُ</p><p>О Аллах, Господь этого совершенного призыва и совершаемого намаза, даруй Мухаммаду близость и достоинство и возведи его на место достохвальное, которое Ты обещал ему.</p><p class="hint">Бухари</p></section>`);
   $('.sura').classList.add('flow');
 }
 
