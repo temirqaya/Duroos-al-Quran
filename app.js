@@ -61,12 +61,12 @@ function draw(c) {
   const d = Math.min(devicePixelRatio || 1, 3), H = parseFloat(c.style.height), em = c.em;
   c.width = c.W * d; c.height = H * d;
   const g = c.getContext('2d'), st = getComputedStyle(document.documentElement), ink = st.getPropertyValue('--ink'), red = st.getPropertyValue('--red');
-  let num = -1; const cur = c.isConnected && now.i >= 0 && +c.dataset.s === now.s && +c.dataset.v === now.a && c.closest('.a.on') ? now.i : -1; c.lit = cur >= 0;
+  const hid = +c.dataset.h || 1e9; let num = -1; const cur = c.isConnected && now.i >= 0 && +c.dataset.s === now.s && +c.dataset.v === now.a && c.closest('.a.on') ? now.i : -1; c.lit = cur >= 0;
   c.L.forEach((ln, i) => {
     const y = em * (1.25 + i * 1.85), last = ln[ln.length - 1], full = last[0] + last[1][0] / 1000 * em, off = c.mid ? (c.W - full) / 2 : em * .06;
     for (const [j, [x, w]] of ln.entries()) {
       const lit = ++num === cur; if (lit) { const wd = w[0] / 1000 * em, X = c.W - off - x - wd; g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = LIT; g.beginPath(); g.roundRect ? g.roundRect(X - em * .1, y - em * 1.12, wd + em * .2, em * 1.68, em * .22) : g.rect(X - em * .1, y - em * 1.12, wd + em * .2, em * 1.68); g.fill(); }
-      if (c.dataset.h && (i || j)) { // спрятанное слово: видна только его ширина
+      if (num >= hid) { // спрятанное слово: видна только его ширина
         g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = lit ? '#0c6b78' : '#e8cf97'; g.beginPath();
         const wd = w[0] / 1000 * em, X = c.W - off - x - wd; g.roundRect ? g.roundRect(X, y - em * .42, wd, em * .5, em * .12) : g.rect(X, y - em * .42, wd, em * .5); g.fill(); continue;
       }
@@ -186,7 +186,7 @@ function home() {
 async function logout() { try { await api('logout', {}); } catch {} S.role = ''; mem.set('last', ''); location.hash = ''; route(); }
 
 /* ---------- сура ---------- */
-let jump = 0, cur = 0, tab = 'read', open = new Set, ezS = 0, ezA = 0; // ezS: сура, где страница заучивания уже открыта, ezA: выбранный аят
+let jump = 0, cur = 0, tab = 'read', open = new Set, ezS = 0, ezA = 0, pk = {}; // pk: сколько слов спрятанного аята уже подсмотрели. ezS: сура, где страница заучивания уже открыта, ezA: выбранный аят
 const TABS = { read: 'Чтение', t: 'Тафсир', j: 'Таджвид', ez: 'Заучивание', p: 'Перевод', z: 'Задания', d: 'Дуа', f: '32 фарза', v: 'Вопросы', m: 'Материалы' }, NOTES = {};
 const EZ = (() => { try { return new Set(JSON.parse(mem.get('ez', '[]'))); } catch { return new Set; } })();
 async function sura(s) {
@@ -202,7 +202,7 @@ async function sura(s) {
   app.innerHTML = `<div class="sura"><header class="top"><div class="in row"><button class="ic" id="back" aria-label="К списку сур">${IC.back}</button><div><h1>${IDX[s - 1][0]}</h1><p class="sum" id="cnt"></p></div><span class="ic"></span></div></header>
     <main>${tabs(tab, 1)}<div class="tools"></div>
     <div class="page">${orn(`<span class="ar big" lang="ar">سُورَةُ ${IDX[s - 1][1]}</span>`)}<div id="list"></div></div><div class="nav"></div></main></div>`;
-  open = new Set; ezS = ezA = 0;
+  open = new Set; ezS = ezA = 0; pk = {};
   await notes(s); if (cur !== s || location.hash !== '#s-' + s) return;
   drawList();
   $('#back').onclick = () => { location.hash = rvw ? '' : 'b-' + tab; };
@@ -212,7 +212,7 @@ async function sura(s) {
     if (b.id === 'asb') { fetch('quran/pages.json').then(r => r.json()).then(j => { PGS = j; location.hash = 'p-' + j.s[cur - 1]; }, () => toast('Не открылось. Проверьте интернет.')); return; }
     if (b.id === 'hear') { if (rev) return reveal(true); for (let a = -1; a <= text[s].length; a++) if (has(s, a)) { rev = { s, a }; return play(s, a); } return; }
     if (b.id === 'less') size(-4); if (b.id === 'more') size(4); if (b.id === 'many') many(s);
-    if (b.id === 'hide') { const all = [...document.querySelectorAll('#list .a[data-a]')].map(x => +x.dataset.a); if (open.size) stop(); open = open.size ? new Set : new Set(all); refresh(s); }
+    if (b.id === 'hide') { const all = [...document.querySelectorAll('#list .a[data-a]')].map(x => +x.dataset.a); if (open.size) stop(); pk = {}; open = open.size ? new Set : new Set(all); refresh(s); }
   };
   $('#list').onclick = e => {
     const el = e.target.closest('.a[data-a]'); if (!el) return;
@@ -220,10 +220,10 @@ async function sura(s) {
     const k = tab === 't' || tab === 'p' ? tab : '';
     if (e.target.closest('.set')) return a < 0 && !k ? one(1, 0) : one(s, a, k);
     if (e.target.closest('.wr')) return write(s, a, k);
-    if (e.target.closest('.see')) { if (open.has(a)) { open.delete(a); stop(); } else open.add(a); return refresh(s); }
+    if (e.target.closest('.see')) { delete pk[a]; if (open.has(a)) { open.delete(a); stop(); } else open.add(a); return refresh(s); }
     if (e.target.closest('.know')) { const id = `${s}-${a}`; if (EZ.has(id)) EZ.delete(id); else { EZ.add(id); snd(soft); } mem.set('ez', JSON.stringify([...EZ])); learn(s, a, EZ.has(id)); return refresh(s); }
     if (k) { if (e.target.closest('.ls')) play(s, a, true, k); else if (a && has(s, a) && !e.target.closest('.tx,.ed')) play(s, a, true); return; }
-    if (tab === 'ez' && !e.target.closest('.ls,.num')) { if (e.target.closest('.ed') || a < 1) return; const go = has(s, a); if (!rvw) { ezA = ezA === a && !go ? 0 : a; refresh(s); } if (go) play(s, a, true); return; }
+    if (tab === 'ez' && !e.target.closest('.ls,.num')) { if (e.target.closest('.ed') || a < 1) return; if (!open.has(a)) return peek(s, a); const go = has(s, a); if (!rvw) { ezA = ezA === a && !go ? 0 : a; refresh(s); } if (go) play(s, a, true); return; }
     if (has(s, a)) play(s, a, true);
   };
   if (jump) { const el = $(`.a[data-a="${jump}"]`); jump = 0; if (el) el.scrollIntoView({ block: 'center' }); } else scrollTo(0, 0);
@@ -534,7 +534,7 @@ function rpCard() {
     : !location.hash.startsWith('#b-ez') ? '' : `<section class="td rp"><h2>Повторение</h2><p>${all.length ? `На сегодня всё. ${when(all[0][1].d)[0].toUpperCase() + when(all[0][1].d).slice(1)}: ${uName(all[0][0])}, ${uSpan(all[0][0])}.` : 'Выучили аят? Нажмите «Знаю», и завтра он придёт сюда на повторение.'}</p></section>`;
   el.onclick = e => { const b = e.target.closest('[data-u]'); if (b) review(b.dataset.u); };
 }
-function review(u) { stop(); rvw = u; ezS = 0; tab = 'ez'; const h = 's-' + parseInt(u); if (location.hash === '#' + h) { open = new Set; drawList(); scrollTo(0, 0); } else location.hash = h; }
+function review(u) { stop(); pk = {}; rvw = u; ezS = 0; tab = 'ez'; const h = 's-' + parseInt(u); if (location.hash === '#' + h) { open = new Set; drawList(); scrollTo(0, 0); } else location.hash = h; }
 function answer(ok) {
   const u = rvw, r = RP[u] || { n: 0 }; r.n = ok ? Math.min(r.n + 1, STEP.length - 1) : 0; r.d = today0() + STEP[r.n]; RP[u] = r; rpSave(); if (ok) { stop(); snd(soft); }
   toast(`${uName(u)}: снова ${when(r.d)}`); const n = due()[0]; if (n) review(n); else { rvw = null; stop(); location.hash = ''; }
@@ -589,13 +589,13 @@ function drawEz() {
   if (rvw && parseInt(rvw) !== cur) rvw = null;
   const s = cur, L = rvw ? unitAy(rvw) : text[s].map((_, i) => i + 1).filter(a => editor() || has(s, a)), k = L.filter(a => EZ.has(`${s}-${a}`)).length;
   // Сначала вся страница видна, прячут её сами, когда готовы проверить себя.
-  if (!rvw && ezS !== s && L.length) { ezS = s; open = new Set(L); ezA = L.find(a => !EZ.has(`${s}-${a}`)) || 0; }
+  if (!rvw && ezS !== s && L.length) { ezS = s; pk = {}; open = new Set(L); ezA = L.find(a => !EZ.has(`${s}-${a}`)) || 0; }
   $('#cnt').textContent = rvw ? `Повторение: ${uSpan(rvw)}` : `выучено ${k} из ${L.length}`;
   $('.tools').innerHTML = L.length ? `<button class="btn" id="hide">${open.size ? 'Спрятать аяты' : 'Показать аяты'}</button>${SIZE}` : SIZE;
   const head = L.length ? `<div class="a b"><div class="t ar" lang="ar">${ayah(s, -1)}</div></div>${hasBism(s) ? `<div class="a b"><div class="t ar" lang="ar">${ayah(s, 0)}</div></div>` : ''}` : '';
-  $('#list').innerHTML = (rvw ? '<p class="rph">Прочитайте по памяти, потом откройте и сверьте.</p>' : L.length ? `<div class="meter ez"><i style="width:${k / L.length * 100}%"></i></div><p class="hint ezh">Нажмите на аят, и он прочитается.</p>` : '<p class="soon">Аяты для заучивания скоро появятся.</p>') + head + L.map(a => {
+  $('#list').innerHTML = (rvw ? '<p class="rph">Прочитайте по памяти, потом откройте и сверьте.</p>' : L.length ? `<div class="meter ez"><i style="width:${k / L.length * 100}%"></i></div><p class="hint ezh">${open.size ? 'Нажмите на аят, и он прочитается.' : 'Читайте по памяти. Нажмите, и откроется следующее слово.'}</p>` : '<p class="soon">Аяты для заучивания скоро появятся.</p>') + head + L.map(a => {
     const kn = EZ.has(`${s}-${a}`), op = open.has(a);
-    return `<div class="a ${rvw ? '' : 'pgz'} ${kn ? 'kn' : ''} ${!rvw && ezA === a ? 'sel' : ''} ${has(s, a) ? 'has' : ''} ${P.s === s && P.a === a && !P.k ? 'on' : ''}" data-a="${a}">${has(s, a) ? `<button class="num" aria-label="Слушать аят ${a}">${a}</button>` : `<span class="num">${a}</span>`}<div class="t ar" lang="ar">${op ? ayah(s, a) : ayah(s, a).replace('<canvas ', '<canvas data-h="1" ')}</div>
+    return `<div class="a ${rvw ? '' : 'pgz'} ${kn ? 'kn' : ''} ${!rvw && ezA === a ? 'sel' : ''} ${has(s, a) ? 'has' : ''} ${P.s === s && P.a === a && !P.k ? 'on' : ''}" data-a="${a}">${has(s, a) ? `<button class="num" aria-label="Слушать аят ${a}">${a}</button>` : `<span class="num">${a}</span>`}<div class="t ar" lang="ar">${op ? ayah(s, a) : ayah(s, a).replace('<canvas ', `<canvas data-h="${pk[a] || 1}" `)}</div>
       <div class="ed two"${rvw || ezA === a ? '' : ' hidden'}>${has(s, a) && op ? '<button class="btn line ls">Слушать</button>' : ''}<button class="btn line see">${op ? 'Спрятать' : 'Открыть'}</button>${rvw ? '' : `<button class="btn ${kn ? '' : 'line'} know" aria-pressed="${kn}">${kn ? 'Знаю ✓' : 'Знаю'}</button>`}</div></div>`;
   }).join('') + (rvw ? `<div class="rpa"><button class="btn" id="ry">Помню</button><button class="btn line" id="rn">${S.g === 'm' ? 'Забыл' : 'Забыла'}</button></div>` : '');
   if (rvw) { $('#ry').onclick = () => answer(true); $('#rn').onclick = () => answer(false); }
@@ -1016,10 +1016,16 @@ au.onerror = () => {
 };
 const P = { s: 0, a: -9, k: '', left: 0, rep: +mem.get('rep', 1), speed: +mem.get('speed', 1) };
 const REPS = [1, 3, 5, 10, 0], SPEEDS = [1, 1.5, 2, .7, .85];
+// Спрятанный аят молчит. Нажатие показывает следующее слово: прочитать по памяти и сверить. После последнего снова прячется.
+function peek(s, a) {
+  stop(); const n = (wordsOf(s, a) || []).length, q = (pk[a] || 1) + 1; pk[a] = q > n ? 1 : q;
+  if (!rvw && ezA !== a) { ezA = a; return refresh(s); }
+  mark(); const c = $(`.a[data-a="${a}"] canvas[data-v]`); if (c) { c.dataset.h = pk[a]; draw(c); }
+}
 // Заучивание: спрятанный аят не звучит совсем. Чтение по порядку останавливается перед ним.
 const mute = (s, a) => tab === 'ez' && cur === s && a > 0 && !open.has(a) && !!$('#hide');
 function play(s, a, toggle, k = '') {
-  if (!k && mute(s, a)) { stop(); mark(); return toast('Сначала нажмите «Открыть»'); }
+  if (!k && mute(s, a)) return peek(s, a);
   if (toggle && P.s === s && P.a === a && P.k === k && au.src && !au.src.endsWith('silent.mp3')) return au.paused ? au.play().catch(noPlay) : au.pause();
   P.s = s; P.a = a; P.k = k; P.left = k ? 1 : P.rep;
   start(akey(s, a, k), s, a, k);
