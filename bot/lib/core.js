@@ -114,15 +114,21 @@ async function staff(chat, me, edit) {
   const A = await admins(), own = (A.find(a => a.id === me) || {}).own;
   return say(chat, `<b>Учителя</b>\n\nМогут писать рассылки:\n${A.map(a => `• ${esc(a.n)}${a.own ? ' (хозяйка бота)' : ''}`).join('\n')}`, [...(own ? [[btn('➕ Добавить учителя', 'invite')], ...A.filter(a => !a.own).map(a => [btn(`Убрать: ${a.n}`, `unst:${a.id}`)])] : []), back], edit);
 }
+// Готовые напоминания сразу включены: утром в 08:00 и вечером. Время, которое сегодня уже прошло, начнётся со следующего раза.
+const passed = b => { const n = now(); return (b.d === null || b.d === n.day) && mins(b.t) <= n.min ? n.date : ''; };
 async function seed(from = 0) {
-  for (let i = from; i < READY.length; i++) { const r = READY[i]; await kv.set(`b:0${i}`, { c: { k: 'card', h: r.h, x: r.x, img: r.img }, g: r.g, d: r.d, t: r.t, on: false, last: '' }); }
-  await kv.set('ready', 2);
+  for (let i = from; i < READY.length; i++) { const r = READY[i]; await kv.set(`b:0${i}`, { c: { k: 'card', h: r.h, x: r.x, img: r.img }, g: r.g, d: r.d, t: r.t, on: true, last: passed(r) }); }
+  await kv.set('ready', 3);
 }
-// Бот уже запущен, а готовых напоминаний стало больше: добавляем утренние, пятничные переносим на 08:00.
+// Бот уже запущен, а правила стали новее: добавляем утренние и включаем напоминания, если учитель ещё ничего не включал.
 async function grow() {
-  if (await kv.get('ready') === 2 || !(await admins()).length) return;
-  for (const k of ['b:05', 'b:06']) { const b = await kv.get(k); if (b && b.t === '09:00') await kv.set(k, { ...b, t: '08:00' }); }
-  await seed(9);
+  const v = await kv.get('ready'); if (v === 3) return; const A = await admins(), own = A.find(a => a.own); if (!A.length) return;
+  const L = []; for await (const e of all('b:')) L.push(e); const none = !L.some(([, b]) => b.on);
+  if (v !== 2) { for (const k of ['b:05', 'b:06']) { const b = await kv.get(k); if (b && b.t === '09:00') await kv.set(k, { ...b, t: '08:00' }); } await seed(9); }
+  if (none) for (const [k] of L) { const b = await kv.get(k); if (b && !b.on) await kv.set(k, { ...b, on: true, last: passed(b) }); }
+  await kv.set('ready', 3);
+  if (own && !await kv.get(`u:${own.id}`)) await kv.set(`u:${own.id}`, { g: 'w', n: own.n });
+  if (own) { await say(own.id, none ? '<b>Напоминания включены</b> ✅\n\nТеперь они приходят два раза в день: утром в 08:00 и вечером. Вам тоже будут приходить, как сёстрам.' : 'Теперь напоминания приходят и вам, как сёстрам. Часть напоминаний выключена: проверьте список.').catch(() => {}); await menu(own.id).catch(() => {}); }
 }
 
 /* ---------- ярлык на экран: видят все ---------- */
@@ -153,8 +159,8 @@ export async function onMessage(m) {
   if (/^\/?(uchitel|учитель)[.!]?$/i.test(text)) { // и без косой черты
     if (adm) return menu(chat);
     if ((await admins()).length) return say(chat, 'Это меню только для учителя.');
-    await kv.set('admins', [{ id, n: nameOf(m.from), own: true }]); await seed(); await links(chat);
-    await say(chat, '<b>Вы хозяйка бота</b>\n\nГотовые напоминания уже внутри, но пока выключены: прочитайте их и включите. Учителя добавьте в разделе «Учителя».'); return menu(chat);
+    await kv.set('admins', [{ id, n: nameOf(m.from), own: true }]); await kv.set(`u:${id}`, { g: 'w', n: nameOf(m.from) }); await seed(); await links(chat);
+    await say(chat, '<b>Вы хозяйка бота</b>\n\nГотовые напоминания уже включены: утром в 08:00 и вечером. Прочитайте их в разделе «Напоминания», там же можно изменить. Учителя добавьте в разделе «Учителя».'); return menu(chat);
   }
   if (!adm) return say(chat, 'Я присылаю напоминания и открываю уроки. Чтобы спросить учителя, откройте уроки и нажмите «Написать».', [[openBtn], [homeBtn]]);
   const s = await state.get(id); if (!s) return menu(chat);
