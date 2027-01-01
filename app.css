@@ -333,3 +333,5 @@ a.bookc{text-decoration:none;color:inherit;box-sizing:border-box}.bookc+.bookc{m
 #sheet .cred .fnd,.cred .fnd{margin-top:0;white-space:nowrap}
 .bio .iga{display:inline-flex;align-items:center;justify-content:center;min-height:36px;font-size:15px;color:var(--gold);text-decoration:underline;text-decoration-color:#c9a766;text-underline-offset:4px}#lks{gap:2px 18px}@media(max-width:350px){#lks{gap:2px 12px}#lks .lnk{font-size:15px}}
 .bios{direction:ltr;margin:16px 0 0}.bios h3{text-align:center;font-size:21px;margin:0 0 10px}.bio{text-align:center;background:#fffaf0;border:1.5px solid #c9a766;border-radius:14px;padding:13px 14px 5px;margin-bottom:10px}.bio b{display:block;font-size:18px;line-height:1.3}.bio em{display:block;font-style:normal;color:var(--gold);font-weight:600;font-size:16px;margin-top:2px;text-wrap:balance}.bio p{font-size:16px;line-height:1.45;margin-top:6px;text-wrap:balance}
+.bio{padding-bottom:13px}.bio:has(.iga){padding-bottom:5px}.bios h3{font-size:16px;font-weight:500;color:var(--soft);margin:14px 0 8px}.bios h3:first-child{margin-top:0}
+.hm .foot{display:grid;grid-template-columns:auto auto;justify-content:center;gap:0 28px}
