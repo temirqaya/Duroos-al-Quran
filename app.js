@@ -531,19 +531,20 @@ function answer(ok) {
 }
 document.addEventListener('click', e => { if (e.target.closest('.tabs button')) rvw = null; }, true);
 
-/* ---------- ежедневное напоминание через календарь телефона ---------- */
-// Сайт без сервера не может сам присылать уведомления, поэтому напоминает календарь.
+/* ---------- ежедневное напоминание: бот, а в браузере ещё и календарь ---------- */
+// Сайт с значка на экране iPhone и внутри Telegram не может открыть файл календаря и зависает, там только бот.
+const botUrl = () => NOTES[0] && !editor() && teach().bot ? `${BOT}?start=${teach().bot}` : BOT;
 function remind() {
-  const T = []; for (let h = 4; h < 24; h++) for (const m of ['00', '30']) T.push(`${String(h).padStart(2, '0')}:${m}`);
-  openSheet(`${headHtml('Напоминание')}<p class="hint">Каждый день в это время телефон напомнит открыть Коран.</p><label for="rt">Во сколько</label><select id="rt">${T.map(t => `<option ${t === mem.get('rt', '20:00') ? 'selected' : ''}>${t}</option>`).join('')}</select><div class="stack"><a class="btn" id="r1" target="_blank" rel="noopener"></a><a class="btn line" id="r2" target="_blank" rel="noopener"></a></div><p class="hint">Откроется календарь, нажмите «Добавить» или «Сохранить». Чтобы отменить, удалите это событие в календаре.</p>`);
+  const cal = !inTg && !(IOS && alone()), T = []; for (let h = 4; h < 24; h++) for (const m of ['00', '30']) T.push(`${String(h).padStart(2, '0')}:${m}`);
+  openSheet(`${headHtml('Напоминание')}<p class="hint">${inTg ? 'Напоминания о Коране приходят сюда, в этот бот. Закройте уроки, и вы увидите чат.' : 'Бот каждый день присылает напоминание о Коране. Откроется Telegram, нажмите «Старт».'}</p><div class="stack">${inTg ? '<button class="btn" onclick="closeSheet()">Понятно</button>' : `<a class="btn" id="r0" href="${botUrl()}" target="_blank" rel="noopener">Открыть бота</a>`}</div>${cal ? `<label for="rt">Нет Telegram? Напомнит календарь</label><select id="rt" aria-label="Во сколько">${T.map(t => `<option ${t === mem.get('rt', '20:00') ? 'selected' : ''}>${t}</option>`).join('')}</select><div class="stack"><a class="btn line" id="r1" target="_blank" rel="noopener">Добавить в календарь</a></div>` : ''}`);
+  if (!cal) return;
   const set = () => {
     const t = $('#rt').value.replace(':', ''), d = new Date(), z = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}T`; mem.set('rt', $('#rt').value);
     const end = `${t.slice(0, 2)}${String(+t.slice(2) + 10).padStart(2, '0')}`, here = location.origin + location.pathname;
-    const L = [['Календарь iPhone', `napominanie/${t}.ics`], ['Google Календарь', `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('Уроки Корана')}&dates=${z}${t}00/${z}${end}00&recur=RRULE:FREQ=DAILY&details=${encodeURIComponent('Время для Корана: ' + here)}`]];
-    if (!IOS) L.reverse(); [$('#r1'), $('#r2')].forEach((x, i) => { x.textContent = L[i][0]; x.href = L[i][1]; });
+    $('#r1').href = IOS ? `napominanie/${t}.ics` : `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('Уроки Корана')}&dates=${z}${t}00/${z}${end}00&recur=RRULE:FREQ=DAILY&details=${encodeURIComponent('Время для Корана: ' + here)}`;
   };
   set(); $('#rt').onchange = set;
-  if (window.DEMO) [$('#r1'), $('#r2')].forEach(x => { x.onclick = e => { e.preventDefault(); toast('Напоминание работает на настоящем сайте'); }; });
+  if (window.DEMO) $('#r1').onclick = e => { e.preventDefault(); toast('Напоминание работает на настоящем сайте'); };
 }
 document.addEventListener('click', e => { if (e.target.closest('.rmd')) remind(); });
 // Сайт мог остаться открытым с вечера: утром карточка обновляется сама.
@@ -775,7 +776,7 @@ const news = () => Object.entries(NOTES[0].o).filter(([k, o]) => k > 1 && o.h &&
 async function today() {
   try { await notes(0); } catch { return; }
   const el = $('#today'); if (!el) return;
-  const tb = $('#tgb'); if (tb && !editor() && teach().bot) tb.href = `${BOT}?start=${teach().bot}`;
+  const tb = $('#tgb'); if (tb) tb.href = botUrl();
   const ed = editor(), N = news(), ann = N.map(([k, o]) => `<div class="ann"${ed ? ` data-o="${k}"` : ''}><b>${o.g ? (o.g === 'm' ? 'Мужчинам' : 'Женщинам') : 'Объявление'}</b><p>${esc(o.h)}</p>${ed ? '<button class="link2">Изменить</button>' : ''}</div>`).join('');
   if (ed) { el.innerHTML = `${ann}<button class="btn line wide" id="nann">Написать объявление</button>`; el.onclick = e => { const o = e.target.closest('[data-o]'); if (o) announce(o.dataset.o); else if (e.target.closest('#nann')) announce(); }; return; }
   const Z = NOTES[0].z, L = Object.keys(Z).map(Number).sort((a, b) => b - a), T = L.filter(a => !DONE.has(a)).slice(0, 2), sent = L.length && !T.length;
