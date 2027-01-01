@@ -169,7 +169,7 @@ async function opened(k) {
   return OPENK[0].includes(k);
 }
 const KEYS = tj => ({ resize_keyboard: true, input_field_placeholder: 'Выберите раздел', keyboard: [
-  [BOOKTXT, go('📗 Элифбе', 'e')], [TRT, TFT], [LES.d, DUATXT], [LES.v, LES.f], [go('📋 Таблицы правил', 'r'), ...(tj ? [LES.j] : [])], [go('📿 Тасбих', 'tasbih'), go('🌙 Мой Рамадан', 'ramadan')], [HATM, go('🎧 Уроки', 'b-read')], [JUMTXT, HOMETXT]] });
+  [BOOKTXT, go('📗 Элифбе', 'e')], [TRT, TFT], [LES.d, DUATXT], [LES.v, LES.f], [go('📋 Таблицы правил', 'r'), ...(tj ? [LES.j] : [])], [go('📿 Тасбих', 'tasbih'), go('🕌 Азан и икамет', 'azan')], [go('🌙 Мой Рамадан', 'ramadan')], [HATM, go('🎧 Уроки', 'b-read')], [JUMTXT, HOMETXT]] });
 const keys = async chat => api.sendMessage({ chat_id: chat, text: 'Выберите раздел внизу 👇', reply_markup: KEYS(await opened('j')) });
 
 /* ---------- Коран книгой прямо в чате ---------- */

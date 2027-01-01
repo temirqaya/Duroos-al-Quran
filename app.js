@@ -299,7 +299,7 @@ function drawFolder() {
   if (lv) L.splice(0, L.length, ...L.filter(a => (N[a].l || 1) === lv)), $('#cnt').textContent = `${L.length} ${plural(L.length, ...F.w)}`;
   const gr = CAT && L.some(a => N[a].c), dcat = OPEN[k];
   if (gr) { const o = x => { const i = CAT.indexOf(x || ''); return i < 0 ? 99 : i; }; L.sort((a, b) => o(N[a].c) - o(N[b].c) || pos(N, a) - pos(N, b)); }
-  const kh = k === 'd' ? '<button class="drb kh" id="kh"><b>Дуа хатма, когда завершили Коран</b><span>Открыть</span></button>' : '';
+  const kh = k === 'd' ? '<a class="drb kh" href="#azan"><b>Азан и икамет</b><span>Открыть</span></a><button class="drb kh" id="kh"><b>Дуа хатма, когда завершили Коран</b><span>Открыть</span></button>' : '';
   let last = '', num = 0;
   const cat = (x, f) => { if (!CAT || (f && !gr) || (x || REST[k]) === last) return ''; last = x || REST[k]; if (f) num = 0; if (!f) return `<h3 class="drh">${esc(last)}</h3>`;
     const o = dcat === last; return `<button class="dct" data-c="${esc(last)}" aria-expanded="${o}"><b>${esc(last)}</b><span>${L.filter(a => (N[a].c || REST[k]) === last).length}</span><i>${o ? '−' : '+'}</i></button>`; };
@@ -1425,6 +1425,16 @@ async function rules(n) {
   if ($('#rop')) $('#rop').onclick = e => { e.target.disabled = true; e.target.textContent = 'Сохраняю…'; put1({ [next()]: { h: x.h, x: x.x } }, on ? 'Таблица скрыта' : 'Таблица открыта ученикам', on && idOf(x)); };
 }
 
+/* ---------- азан и икамет ---------- */
+// Порядок и число повторов по ханафитскому мазхабу. Запись: sound/azan.mp3, Энвер Думан, Турция (islamweb.net).
+const AZ = [['اَللّٰهُ أَكْبَرُ', 'Аллаху акбар', 'Аллах велик', 4], ['أَشْهَدُ أَنْ لَا إِلٰهَ إِلَّا اللّٰهُ', 'Ашхаду алля иляха илляллах', 'Свидетельствую, что нет божества, кроме Аллаха', 2], ['أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللّٰهِ', 'Ашхаду анна Мухаммадар-расулюллах', 'Свидетельствую, что Мухаммад посланник Аллаха', 2], ['حَيَّ عَلَى الصَّلَاةِ', 'Хаййа ‘аляс-салях', 'Спешите на намаз', 2], ['حَيَّ عَلَى الْفَلَاحِ', 'Хаййа ‘аляль-фалях', 'Спешите к спасению', 2], ['اَللّٰهُ أَكْبَرُ', 'Аллаху акбар', 'Аллах велик', 2], ['لَا إِلٰهَ إِلَّا اللّٰهُ', 'Ля иляха илляллах', 'Нет божества, кроме Аллаха', 1]];
+const AZF = ['اَلصَّلَاةُ خَيْرٌ مِنَ النَّوْمِ', 'Ас-саляту хайрум-минан-наум', 'Намаз лучше сна', 2], AZI = ['قَدْ قَامَتِ الصَّلَاةُ', 'Къад къаматис-салях', 'Намаз начинается', 2];
+function azan() {
+  stop(); const row = (x, c = '') => `<div class="azr ${c}"><p class="ar" lang="ar" dir="rtl">${x[0]}</p><p><b>${x[1]}</b></p><p>${x[2]}</p><i>${x[3]} ${plural(x[3], 'раз', 'раза', 'раз')}</i></div>`, ik = [...AZ.slice(0, 5), AZI, ...AZ.slice(5)];
+  page1('Азан и икамет', `<section class="azb"><h2>Азан</h2><p>Призыв на намаз. Читает мужчина, медленно и громко.</p><audio controls preload="none" src="sound/azan.mp3"></audio><p class="hint">Читает Энвер Думан, Турция</p>${AZ.map(x => row(x)).join('')}<h3>Только в утреннем азане</h3><p>После слов «Хаййа ‘аляль-фалях»:</p>${row(AZF, 'n')}</section><section class="azb"><h2>Икамет</h2><p>Читает мужчина перед самым фарзом, быстрее азана.</p>${ik.map(x => row(x, x === AZI ? 'n' : '')).join('')}</section><section class="azb"><h2>Дуа после азана</h2><p class="ar" lang="ar" dir="rtl">اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ، وَالصَّلاَةِ الْقَائِمَةِ، آتِ مُحَمَّداً الْوَسِيلَةَ وَالْفَضِيلَةَ، وَابْعَثْهُ مَقَامَاً مَحْمُوداً الَّذِي وَعَدْتَهُ</p><p>О Аллах, Господь этого совершенного призыва и совершаемого намаза, даруй Мухаммаду близость и достоинство и возведи его на место достохвальное, которое Ты обещал ему.</p><p class="hint">Бухари</p></section>`);
+  $('.sura').classList.add('flow');
+}
+
 /* ---------- тасбих ---------- */
 const ZK = [
   ['После намаза', [['سُبْحَانَ اللَّهِ', 'Субханаллах', 'Пречист Аллах', 33], ['الْحَمْدُ لِلَّهِ', 'Альхамдулиллях', 'Хвала Аллаху', 33], ['اللَّهُ أَكْبَرُ', 'Аллаху акбар', 'Аллах велик', 33]]],
@@ -1500,7 +1510,7 @@ function ramadan() {
 
 function route() {
   if (!S.ready) return keyForm(true);
-  if (!S.role && !/^#(tasbih|ramadan)$/.test(location.hash)) return gate(); // тасбих и Рамадан открыты всем
+  if (!S.role && !/^#(tasbih|ramadan|azan)$/.test(location.hash)) return gate(); // тасбих и Рамадан открыты всем
   const bm = location.hash.match(/^#p-(\d+)$/); if (bm) return book(+bm[1]);
   const m = location.hash.match(/^#s-(\d+)$/);
   cur = 0;
@@ -1509,6 +1519,7 @@ function route() {
   if (location.hash === '#u' && editor()) return cabinet();
   const el = /^#e(?:-(\d+))?$/.exec(location.hash); if (el) return el[1] ? elPage(+el[1]) : elBook();
   const rl = /^#r(?:-(\d+))?$/.exec(location.hash); if (rl) return rules(rl[1] ? +rl[1] : 0);
+  if (location.hash === '#azan') return azan();
   if (location.hash === '#tasbih') return tasbih();
   if (location.hash === '#ramadan') return ramadan();
   home(); scrollTo(0, 0);
@@ -1530,7 +1541,7 @@ async function fresh0() {
   } catch {}
 }
 // Кнопки бота открывают сразу свой раздел: ?go=b-read, f-d, p (Коран книгой), wrt (написать учителю).
-const GO = (/^(b-(read|ez|t|p)|f-[jzdvfm]|r|e|e-\d{1,2}|p|p-\d{1,3}|wrt|tasbih|ramadan)$/.exec(new URLSearchParams(location.search).get('go') || '') || [])[1];
+const GO = (/^(b-(read|ez|t|p)|f-[jzdvfm]|r|e|e-\d{1,2}|p|p-\d{1,3}|wrt|tasbih|ramadan|azan)$/.exec(new URLSearchParams(location.search).get('go') || '') || [])[1];
 if (GO) {
   history.replaceState(null, '', location.pathname + (GO === 'wrt' ? '' : '#' + (GO === 'p' ? 'p-' + (+mem.get('page', 0) || 0) : GO)));
   if (GO === 'wrt') { const w = () => { const b = $('#wrt'); if (b && NOTES[0]) b.click(); else setTimeout(w, 300); }; w(); }
