@@ -789,9 +789,10 @@ const BIO = [
   ['w', 'Умерова Лиля Руштиевна', 'Магистр теологии и филологии', 'Обучаю чтению Корана за 12 уроков. Готовлю будущих преподавателей Корана.'],
   ['m', 'Умеров Эмир-Асан Сабриевич', 'Учитель Корана, теолог, психолог', 'Обучаю чтению Корана. Консультирую взрослых, детей и подростков, помогаю семьям.'],
   ['e', 'Эльмаза Темиркалиева', 'Дизайн, сайт и бот', 'Основатель проекта']];
+const bioCard = ([g, n, t, x]) => `<div class="bio"><b>${n}</b><em>${t}</em><p>${x}</p>${g ? igl(g) : ''}</div>`;
+// Учителя на «Кто мы», автор сайта на «О нашей работе».
 function whoWe() {
-  const card = ([g, n, t, x]) => `<div class="bio"><b>${n}</b><em>${t}</em><p>${x}</p>${g ? igl(g) : ''}</div>`;
-  openSheet(`${headHtml('Кто мы')}<section class="bios"><h3>Идея и задумка</h3>${BIO.slice(0, 2).map(card).join('')}<h3>Дизайн и составление</h3>${card(BIO[2])}</section><div class="stack"><button class="btn" onclick="closeSheet()">Закрыть</button></div>`);
+  openSheet(`${headHtml('Кто мы')}<section class="bios"><h3>Идея и задумка</h3>${BIO.slice(0, 2).map(bioCard).join('')}</section><div class="stack"><button class="btn" onclick="closeSheet()">Закрыть</button></div>`);
 }
 document.addEventListener('click', e => { if (e.target.closest('#who')) whoWe(); });
 // Слова учителей на странице «О приложении». Учитель может заменить их своими: NOTES[0].o[1]
@@ -801,7 +802,7 @@ const srcs = () => { const q = QARI.on && S.g === 'm', R = [...(S.src ? [['По�
   return `<dl class="srcl">${R.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`; };
 async function about() {
   await lessHand(); const o = NOTES[0] && NOTES[0].o[1], x = o && o.x || ABOUT;
-  openSheet(`${headHtml('О нашей работе')}<div class="abx">${less(x)}</div>${srcs()}<div class="stack"><button class="btn line" id="sno" aria-pressed="${sndOn}">Мягкий звук: ${sndOn ? 'да' : 'нет'}</button>${editor() ? '<button class="btn line" id="abe">Изменить текст</button>' : ''}<button class="btn" id="abo">Амин</button></div>`);
+  openSheet(`${headHtml('О нашей работе')}<div class="abx">${less(x)}</div><section class="bios"><h3>Дизайн и составление</h3>${bioCard(BIO[2])}</section>${srcs()}<div class="stack"><button class="btn line" id="sno" aria-pressed="${sndOn}">Мягкий звук: ${sndOn ? 'да' : 'нет'}</button>${editor() ? '<button class="btn line" id="abe">Изменить текст</button>' : ''}<button class="btn" id="abo">Амин</button></div>`);
   $('#sno').onclick = e => { sndOn = !sndOn; mem.set('snd', sndOn ? '1' : '0'); e.target.textContent = `Мягкий звук: ${sndOn ? 'да' : 'нет'}`; e.target.setAttribute('aria-pressed', sndOn); if (sndOn) { wake(); setTimeout(() => snd(soft), 120); } };
   paint(sheet); $('#abo').onclick = closeSheet; const b = $('#abe'); if (b) b.onclick = () => aboutEdit(x);
 }
