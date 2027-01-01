@@ -973,7 +973,7 @@ au.onerror = () => {
   toast('Чтение не загрузилось. Проверьте интернет.'); stop(); mark();
 };
 const P = { s: 0, a: -9, k: '', left: 0, rep: +mem.get('rep', 1), speed: +mem.get('speed', 1) };
-const REPS = [1, 3, 5, 10, 0], SPEEDS = [1, .85, .7];
+const REPS = [1, 3, 5, 10, 0], SPEEDS = [1, 1.5, 2, .7, .85];
 // Заучивание: спрятанный аят не звучит, чтение останавливается перед ним.
 const mute = (s, a) => tab === 'ez' && cur === s && a > 0 && !open.has(a) && !!$('#hide');
 function play(s, a, toggle, k = '') {
