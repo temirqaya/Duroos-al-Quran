@@ -1,6 +1,7 @@
 // Хранилище, очередь и Telegram для бота на Cloudflare (Durable Object).
-let S, TOKEN, BASE;
-export const bind = (storage, env) => { S = storage; TOKEN = env.BOT_TOKEN; BASE = env.TG_API || 'https://api.telegram.org'; };
+let S, TOKEN, BASE, TEST = false;
+export const bind = (storage, env) => { S = storage; TOKEN = env.BOT_TOKEN; BASE = env.TG_API || 'https://api.telegram.org'; TEST = !!env.TG_API; };
+export const testing = () => TEST;
 export class BotApiError extends Error { constructor(r) { super(`${r.error_code}: ${r.description}`); this.code = r.error_code; this.description = r.description; this.parameters = r.parameters; } }
 export const api = new Proxy({}, { get: (_, method) => async body => {
   const r = await fetch(`${BASE}/bot${TOKEN}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}), signal: AbortSignal.timeout(20000) });

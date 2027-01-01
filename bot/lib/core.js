@@ -1,5 +1,6 @@
 import { api, kv, tasks, BotApiError } from './sdk.js';
 import { READY } from './texts.js';
+import { pushTask, LOOK } from './push.js';
 
 export const SITE = 'https://temirqaya.github.io/Duroos-al-Quran/';
 const IMG = SITE + 'bot/img/', NAME = 'duroos_alquran_bot';
@@ -40,8 +41,9 @@ const title = c => c.k === 'card' ? (c.h || c.x).slice(0, 28) : { voice: 'Гол
 const whenTxt = b => `${b.d === null ? 'каждый день' : DAYS[b.d].toLowerCase()} в ${b.t}`;
 
 /* ---------- отправка ---------- */
-export async function broadcast(c, g, by) { await tasks.enqueue('send', { c, g, by, ok: 0, bad: 0 }); }
+export async function broadcast(c, g, by) { await tasks.enqueue('send', { c, g, by, ok: 0, bad: 0 }); await tasks.enqueue('send', { push: 1, c, g, s: !by }); }
 export async function sendTask(i) {
+  if (i.push) return pushTask(i, x => tasks.enqueue('send', x, { delay: 1 }));
   const r = await kv.entries({ prefix: 'u:', limit: 25, ...(i.cursor ? { cursor: i.cursor } : {}) });
   let { ok, bad } = i;
   for (let n = i.skip || 0; n < r.entries.length; n++) {
@@ -58,13 +60,15 @@ export async function sendTask(i) {
 // Раз в минуту: что пора отправить. Если Telegram опоздал, отправим в течение получаса, но не дважды.
 export async function tick() {
   await grow();
-  const n = now();
+  const n = now(); let own = false;
   for await (const [key, b] of all('b:')) {
+    if (b.on && b.g === 'all' && (b.d === null || b.d === n.day)) own = true;
     if (!b.on || b.last === n.date || b.d !== null && b.d !== n.day) continue;
     const late = n.min - mins(b.t); if (late < 0 || late > 30) continue;
     const f = await kv.get(key, { consistent: true }); if (!f || !f.on || f.last === n.date) continue;
     await kv.set(key, { ...f, last: n.date }); await broadcast(f.c, f.g);
   }
+  if (!own && n.min >= 1080 && n.min < 1110 && await kv.get('look') !== n.date) { await kv.set('look', n.date); const [t, b] = LOOK[n.day]; await tasks.enqueue('send', { push: 1, m: { t, b }, g: 'all', s: true }); }
 }
 
 /* ---------- меню учителя ---------- */

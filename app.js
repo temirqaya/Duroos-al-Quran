@@ -174,7 +174,7 @@ function home() {
   if (lst) list();
   if (lst) $('#find').oninput = e => { find = e.target.value; list(); };
   if ($('#obook')) $('#obook').onclick = () => { location.hash = 'p-' + (+mem.get('page', 0) || 0); };
-  rvw = null; if (!lst) today(); rpCard();
+  rvw = null; if (!lst) { today(); pushSync(); } rpCard();
   if ($('#kab')) $('#kab').onclick = () => { location.hash = 'u'; };
   if ($('#menu')) $('#menu').onclick = () => ed ? settings() : logout();
   $('main').onclick = e => {
@@ -223,7 +223,7 @@ async function sura(s) {
     if (e.target.closest('.see')) { if (open.has(a)) { open.delete(a); stop(); } else open.add(a); return refresh(s); }
     if (e.target.closest('.know')) { const id = `${s}-${a}`; if (EZ.has(id)) EZ.delete(id); else { EZ.add(id); snd(soft); } mem.set('ez', JSON.stringify([...EZ])); learn(s, a, EZ.has(id)); return refresh(s); }
     if (k) { if (e.target.closest('.ls')) play(s, a, true, k); else if (a && has(s, a) && !e.target.closest('.tx,.ed')) play(s, a, true); return; }
-    if (tab === 'ez' && !e.target.closest('.ls,.num')) { if (e.target.closest('.ed') || a < 1) return; const go = has(s, a) && open.has(a); if (!rvw) { ezA = ezA === a && !go ? 0 : a; refresh(s); } if (go) play(s, a, true); return; }
+    if (tab === 'ez' && !e.target.closest('.ls,.num')) { if (e.target.closest('.ed') || a < 1) return; const go = has(s, a); if (!rvw) { ezA = ezA === a && !go ? 0 : a; refresh(s); } if (go) play(s, a, true); return; }
     if (has(s, a)) play(s, a, true);
   };
   if (jump) { const el = $(`.a[data-a="${jump}"]`); jump = 0; if (el) el.scrollIntoView({ block: 'center' }); } else scrollTo(0, 0);
@@ -541,17 +541,41 @@ function answer(ok) {
 }
 document.addEventListener('click', e => { if (e.target.closest('.tabs button')) rvw = null; }, true);
 
-/* ---------- ежедневное напоминание: бот, а в браузере ещё и календарь ---------- */
-// Сайт с значка на экране iPhone и внутри Telegram не может открыть файл календаря и зависает, там только бот.
+/* ---------- колокольчик: уведомления на телефон и календарь ---------- */
 const botUrl = () => NOTES[0] && !editor() && teach().bot ? `${BOT}?start=${teach().bot}` : BOT;
-function remind() {
-  const cal = !inTg && !(IOS && alone()), T = []; for (let h = 4; h < 24; h++) for (const m of ['00', '30']) T.push(`${String(h).padStart(2, '0')}:${m}`);
-  openSheet(`${headHtml('Напоминания')}<p class="hint">${editor() ? 'Время и тексты для учеников меняются в боте: напишите ему «Учитель» и нажмите «Напоминания».' : inTg ? 'Напоминания о Коране приходят сюда, в этот бот. Закройте уроки, и вы увидите чат.' : 'Бот каждый день присылает напоминание о Коране. Включить: откройте бота и нажмите «Старт». Отключить: напишите ему /stop.'}</p><div class="stack">${inTg ? '<button class="btn" onclick="closeSheet()">Понятно</button>' : `<a class="btn" id="r0" href="${botUrl()}" target="_blank" rel="noopener">Открыть бота</a>`}</div>${cal ? `<label for="rt">Нет Telegram? Напомнит календарь</label><select id="rt" aria-label="Во сколько">${T.map(t => `<option ${t === mem.get('rt', '20:00') ? 'selected' : ''}>${t}</option>`).join('')}</select><div class="stack"><a class="btn line" id="r1" target="_blank" rel="noopener">Добавить в календарь</a></div>` : ''}`);
-  if (!cal) return;
+const PUSH = 'https://duroos-al-quran.bt66dwhwh6.workers.dev/push/', post = (p, b) => fetch(PUSH + p, { method: 'POST', body: JSON.stringify(b) }).then(r => { if (!r.ok) throw Error('Сервер уведомлений не ответил. Попробуйте позже.'); });
+const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const grp = () => S && S.role && !editor() ? S.g || '' : '';
+const pSub = async () => { const r = await navigator.serviceWorker.getRegistration(); return r ? r.pushManager.getSubscription() : null; };
+async function pushOn() {
+  if (await Notification.requestPermission() !== 'granted') throw Error('Телефон не разрешил уведомления. Включите их в настройках телефона для «Уроков Корана».');
+  await navigator.serviceWorker.register('sw.js'); const reg = await navigator.serviceWorker.ready;
+  let key; try { key = (await (await fetch(PUSH + 'key')).json()).key; } catch { throw Error('Нет связи. Проверьте интернет.'); }
+  const raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+  try { await post('sub', { sub, g: grp() }); } catch (e) { await sub.unsubscribe().catch(() => {}); throw e; }
+  mem.set('push', '1'); mem.set('pg', grp() + today0());
+}
+async function pushOff() { const sub = await pSub(); mem.set('push', ''); if (sub) { await post('off', { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); } }
+// Раз в день и при входе по коду сверяемся с сервером, чтобы уведомления не потерялись и пришли своей группе.
+async function pushSync() { try { if (!mem.get('push') || !canPush() || mem.get('pg') === grp() + today0()) return; const sub = await pSub(); if (sub) { await post('sub', { sub, g: grp() }); mem.set('pg', grp() + today0()); } else mem.set('push', ''); } catch {} }
+async function remind() {
+  const T = []; for (let h = 4; h < 24; h++) for (const m of ['00', '30']) T.push(`${String(h).padStart(2, '0')}:${m}`);
+  const need = IOS && !alone() && !inTg, able = canPush() && !inTg && !need && !window.DEMO; let on = false; if (able) try { on = Notification.permission === 'granted' && !!await pSub(); } catch {}
+  openSheet(`${headHtml('Напоминания')}<section class="rm1"><div class="swr"><span><b>Уведомления</b><small id="pst"></small></span>${able ? `<button type="button" class="sw" id="psw" role="switch" aria-checked="${on}" aria-label="Уведомления на телефон"><i></i></button>` : ''}</div>${need ? '<button type="button" class="btn inst">Поставить на экран</button>' : ''}</section>
+    <section class="rm1"><div class="swr"><span><b>В календарь</b><small>Каждый день в это время</small></span><select id="rt" aria-label="Во сколько">${T.map(t => `<option ${t === mem.get('rt', '20:00') ? 'selected' : ''}>${t}</option>`).join('')}</select></div><a class="btn line" id="r1" rel="noopener">Добавить в календарь</a></section>`);
+  const say = t => { $('#pst').textContent = t; }, st = () => say(on ? 'Включены: телефон напомнит сам' : able ? 'Выключены' : need ? 'На iPhone сначала поставьте сайт на экран, потом откройте его оттуда' : 'Этот браузер их не умеет, есть календарь'); st();
+  if (able) $('#psw').onclick = async e => {
+    const b = e.currentTarget; if (b.disabled) return; b.disabled = true; say(on ? 'Отключаю…' : 'Включаю…');
+    try { await (on ? pushOff() : pushOn()); on = !on; if ($('#pst')) st(); } catch (x) { if ($('#pst')) say(x.message || 'Не получилось. Попробуйте ещё раз.'); }
+    b.disabled = false; b.setAttribute('aria-checked', on);
+  };
   const set = () => {
     const t = $('#rt').value.replace(':', ''), d = new Date(), z = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}T`; mem.set('rt', $('#rt').value);
-    const end = `${t.slice(0, 2)}${String(+t.slice(2) + 10).padStart(2, '0')}`, here = location.origin + location.pathname;
-    $('#r1').href = IOS ? `napominanie/${t}.ics` : `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('Уроки Корана')}&dates=${z}${t}00/${z}${end}00&recur=RRULE:FREQ=DAILY&details=${encodeURIComponent('Время для Корана: ' + here)}`;
+    const end = `${t.slice(0, 2)}${String(+t.slice(2) + 10).padStart(2, '0')}`, here = location.origin + location.pathname, a = $('#r1');
+    // Со значка на экране и из Telegram файл календаря открывает только Safari, иначе страница зависает.
+    a.href = IOS ? (alone() || inTg ? 'x-safari-' + here : '') + `napominanie/${t}.ics` : `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('Уроки Корана')}&dates=${z}${t}00/${z}${end}00&recur=RRULE:FREQ=DAILY&details=${encodeURIComponent('Время для Корана: ' + here)}`;
+    if (!IOS) a.target = '_blank';
   };
   set(); $('#rt').onchange = set;
   if (window.DEMO) $('#r1').onclick = e => { e.preventDefault(); toast('Напоминание работает на настоящем сайте'); };
@@ -764,7 +788,7 @@ const igl = g => `<a class="iga" href="${insta(g)}" target="_blank" rel="noopene
 const BIO = [
   ['w', 'Умерова Лиля Руштиевна', 'Магистр теологии и филологии', 'Обучаю чтению Корана за 12 уроков. Готовлю будущих преподавателей Корана.'],
   ['m', 'Умеров Эмир-Асан Сабриевич', 'Учитель Корана, теолог, психолог', 'Обучаю чтению Корана. Консультирую взрослых, детей и подростков, помогаю семьям.'],
-  ['e', 'Эльмаза Темиркалиева', 'Основатель проекта the.fadhakkir', 'Дизайн, сайт и бот.<br>Ученица прекрасных учителей.']];
+  ['e', 'Эльмаза Темиркалиева', 'Ученица прекрасных учителей', 'Дизайн, сайт и бот.<br>Основатель проекта']];
 function whoWe() {
   const card = ([g, n, t, x]) => `<div class="bio"><b>${n}</b><em>${t}</em><p>${x}</p>${g ? igl(g) : ''}</div>`;
   openSheet(`${headHtml('Кто мы')}<section class="bios"><h3>Идея и задумка</h3>${BIO.slice(0, 2).map(card).join('')}<h3>Дизайн и составление</h3>${card(BIO[2])}</section><div class="stack"><button class="btn" onclick="closeSheet()">Закрыть</button></div>`);
@@ -772,7 +796,7 @@ function whoWe() {
 document.addEventListener('click', e => { if (e.target.closest('#who')) whoWe(); });
 // Слова учителей на странице «О приложении». Учитель может заменить их своими: NOTES[0].o[1]
 const ABOUT = "Ассаляму алейкум ва рахматуллахи ва баракятух, дорогие ученики!\n# Наша мечта\nЭту мечту мы носили в сердце годами. О ней мы просили Аллаха в дуа, когда ещё не знали, как она сбудется.\nМы мечтали, чтобы Коран зазвучал в каждом доме. Чтобы мама учила аят, пока спит её малыш. Чтобы тот, кто живёт далеко, слышал учителя так, будто сидит рядом. Чтобы никто не говорил: «Мне уже поздно».\nГоды шли, а мечта не уходила. Она ждала своего часа.\nИ Аллах открыл для неё дверь.\nСегодня вы держите нашу мечту в руках. Каждый аят здесь мы открываем для вас. И когда вы повторяете его вслед за нами, она сбывается снова.\nМы не знаем вас всех по имени. Но мы просим за вас в каждом дуа.\n# Наш хизмет\nЭтот хизмет, наш труд ради Корана, мы делаем как садака джария. Это доброе дело, награда за которое, ин ша Аллах, продолжается и после смерти человека (хадис у Муслима, 1631).\nЗа каждую прочитанную букву Книги Аллаха даётся награда, и она умножается в десять раз (хадис у ат-Тирмизи, 2910).\nПусть каждая буква, которую вы здесь выучите, станет наградой и для вас, и для всех, кто вложил сюда свой труд.\n# Наше дуа\nرَبَّنَا تَقَبَّلۡ مِنَّآ إِنَّكَ أَنتَ ٱلسَّمِيعُ ٱلۡعَلِيمُ | 2:127 | Господь наш! Прими от нас. Поистине, Ты Слышащий, Знающий.\nО Аллах! Прими этот труд и сделай его искренним, только ради Тебя.\nО Аллах! Сделай Коран светом наших сердец, утешением в печали и спутником на всю жизнь.\nО Аллах! Облегчи чтение тому, кому трудно, и дай терпения тому, кто только начинает.\nО Аллах! Сделай каждую выученную здесь букву садакой джария для наших родителей, наших учителей и всех, кто помогал.\nО Аллах! Сделай Коран нашим заступником в Судный день и собери нас вместе в Раю.\nرَبَّنَا ٱغۡفِرۡ لِي وَلِوَٰلِدَيَّ وَلِلۡمُؤۡمِنِينَ يَوۡمَ يَقُومُ ٱلۡحِسَابُ | 14:41 | Господь наш! Прости меня, моих родителей и верующих в День расчёта.\nАмин.\n# Просьба к вам\nНе забывайте нас в своих дуа. А то, что выучили, передайте дальше: лучший из вас тот, кто изучает Коран и обучает ему других (хадис у аль-Бухари, 5027).\nС любовью к вам, ваши учителя";
-const foot = () => `<p class="foot"><button type="button" id="who">Кто мы</button>${alone() ? '' : '<button type="button" class="inst">Установить на экран</button>'}</p>`;
+const foot = () => `<p class="foot"><button type="button" id="who">Кто мы</button><button type="button" class="rmd">Напоминания</button>${alone() ? '' : '<button type="button" class="inst">Установить на экран</button>'}</p>`;
 const srcs = () => `<p class="src">${S.src ? esc(S.src) + '<br>' : ''}${MSRC}<br>${TSRC}${QARI.on && S.g === 'm' ? `<br>Чтение: ${QARI.name}, <a href="${QARI.site}" target="_blank" rel="noopener">${QARI.site.replace(/^https:..(www.)?/, '')}</a>` : ''}<br>Почерк Мусхафа: Süleyman Feyzullahoğlu${S.g === 'm' ? '<br>Время слов: Quran Word Timings, CC BY 4.0' : ''}</p>`;
 async function about() {
   await lessHand(); const o = NOTES[0] && NOTES[0].o[1], x = o && o.x || ABOUT;
@@ -991,10 +1015,10 @@ au.onerror = () => {
 };
 const P = { s: 0, a: -9, k: '', left: 0, rep: +mem.get('rep', 1), speed: +mem.get('speed', 1) };
 const REPS = [1, 3, 5, 10, 0], SPEEDS = [1, 1.5, 2, .7, .85];
-// Заучивание: спрятанный аят не звучит, чтение останавливается перед ним.
+// Заучивание: у спрятанного аята звучит только первое слово, подсказка. Чтение по порядку останавливается перед ним.
 const mute = (s, a) => tab === 'ez' && cur === s && a > 0 && !open.has(a) && !!$('#hide');
 function play(s, a, toggle, k = '') {
-  if (!k && mute(s, a)) { stop(); return toast('Аят спрятан. Сначала откройте его.'); }
+  if (!k && mute(s, a)) return word1(s, a);
   if (toggle && P.s === s && P.a === a && P.k === k && au.src && !au.src.endsWith('silent.mp3')) return au.paused ? au.play().catch(noPlay) : au.pause();
   P.s = s; P.a = a; P.k = k; P.left = k ? 1 : P.rep;
   start(akey(s, a, k), s, a, k);
@@ -1101,12 +1125,23 @@ function follow() {
   }
   loop = requestAnimationFrame(follow);
 }
+// Первое слово спрятанного аята: сначала узнаём, где оно кончается, потом играем ровно до этого места.
+async function word1(s, a) {
+  stop(); const my = turn, k = akey(s, a); P.left = 1;
+  if (!opened) { au.src = 'silent.mp3'; au.play().then(() => { opened = true; }, () => {}); }
+  try {
+    const u = qari(k) || BACK.ready(k) || await BACK.url(k), t = await timing(s, a, k, u).catch(() => null); if (my !== turn) return;
+    let end = 1.1; if (t) { let j = 2; while (j < t.length && t[j] === t[0]) j += 2; end = j < t.length ? t[j + 1] : 1e9; }
+    au.src = u; au.defaultPlaybackRate = au.playbackRate = P.speed; await au.play(); opened = true;
+    const go = () => { if (my !== turn || au.ended) return; if (au.currentTime >= end - .03) return stop(); requestAnimationFrame(go); }; go();
+  } catch (e) { if (my === turn && (!e || e.name !== 'AbortError')) toast('Звук не запустился. Нажмите ещё раз или проверьте интернет.'); }
+}
 async function tune(s, a, k, u, my) { TM = null; lightOff(); now.s = s; now.a = a; try { const t = await timing(s, a, k, u); if (my === turn) { TM = t; follow(); } } catch {} }
 au.addEventListener('playing', () => follow()); au.addEventListener('pause', () => cancelAnimationFrame(loop)); au.addEventListener('seeked', () => follow());
 au.onplay = au.onpause = drawBar;
 au.ontimeupdate = () => { const i = $('#bar .line i'); if (i && au.duration && !au.src.endsWith('silent.mp3')) i.style.width = au.currentTime / au.duration * 100 + '%'; };
 au.onended = () => {
-  if (au.src.endsWith('silent.mp3')) return;
+  if (au.src.endsWith('silent.mp3') || !P.s) return;
   if (P.k) return drawBar(); // пояснение само дальше не идёт
   if (P.rep === 0 || --P.left > 0) { au.currentTime = 0; au.play().catch(noPlay); return; }
   if (!step(1)) { reveal(true); drawBar(); }
