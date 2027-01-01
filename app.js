@@ -744,6 +744,15 @@ function soft(c, t) { // один короткий тон, не мелодия
 // Пока звучит Коран, никаких других звуков.
 const snd = fn => { if (!sndOn || !au.paused || !SC || SC.state !== 'running') return; try { fn(SC, SC.currentTime + .01); } catch {} };
 
+// Лёгкий деревянный стук при нажатии на книгу, суру или «назад».
+function tok(c, t) {
+  for (const [f0, f1, v, len] of [[560, 400, .2, .11], [1250, 900, .05, .045]]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(c.destination); o.start(t); o.stop(t + len + .02); }
+}
+document.addEventListener('click', e => {
+  if (!sndOn || !e.target.closest('.shelf button,.suras button,#obook,#kab,#back,.t4 button')) return;
+  wake(); if (SC && SC.state !== 'running') SC.resume().then(() => snd(tok), () => {}); else snd(tok);
+}, true);
+
 /* ---------- авторы и значок на экране ---------- */
 const CRED = '<p class="cred"><span>Идея и задумка</span><b>Умерова Лиля Руштиевна</b><b>Умеров Эмир-Асан Сабриевич</b><span>Дизайн и составление сайта</span><b>Эльмаза Темиркалиева</b></p>';
 // Слова учителей на странице «О приложении». Учитель может заменить их своими: NOTES[0].o[1]
