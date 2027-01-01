@@ -129,16 +129,23 @@ const passed = b => { const n = now(); return (b.d === null || b.d === n.day) &&
 const seedDua = () => { const b = { c: { k: 'dua' }, g: 'all', d: null, t: '13:00', on: true }; return kv.set('b:dua', { ...b, last: passed(b) }); };
 async function seed(from = 0) {
   for (let i = from; i < READY.length; i++) { const r = READY[i]; await kv.set(`b:0${i}`, { c: { k: 'card', h: r.h, x: r.x, img: r.img }, g: r.g, d: r.d, t: r.t, on: true, last: passed(r) }); }
-  await seedDua(); await kv.set('ready', 4);
+  await seedDua(); await kv.set('ready', 5);
 }
+// Сунны пятницы для сестёр или братьев: с правками учителя, если они есть.
+async function juma(g) { for await (const [, b] of all('b:')) if (b.d === 5 && b.g === g && b.c.img === 'juma') return b.c; const r = READY.find(x => x.img === 'juma' && x.g === g); return { k: 'card', h: r.h, x: r.x, img: r.img }; }
 // Бот уже запущен, а правила стали новее: добавляем утренние и включаем напоминания, если учитель ещё ничего не включал.
 async function grow() {
-  const v = await kv.get('ready'); if (v === 4) return; const A = await admins(), own = A.find(a => a.own); if (!A.length) return;
-  if (v === 3) { await seedDua(); return kv.set('ready', 4); }
+  const v = await kv.get('ready'); if (v === 5) return; const A = await admins(), own = A.find(a => a.own); if (!A.length) return;
+  if (v === 3 || v === 4) {
+    if (v === 3) await seedDua(); await kv.set('ready', 5);
+    // Разово: в пятницу 1 января утреннее напоминание не дошло до чата бота, досылаем его до обеда.
+    const n = now(); if (n.date === '2027-01-01' && n.min < 780) for (const g of ['w', 'm']) await tasks.enqueue('send', { c: await juma(g), g, ok: 0, bad: 0 });
+    return;
+  }
   const L = []; for await (const e of all('b:')) L.push(e); const none = !L.some(([, b]) => b.on);
   if (v !== 2) { for (const k of ['b:05', 'b:06']) { const b = await kv.get(k); if (b && b.t === '09:00') await kv.set(k, { ...b, t: '08:00' }); } await seed(9); }
   if (none) for (const [k] of L) { const b = await kv.get(k); if (b && !b.on) await kv.set(k, { ...b, on: true, last: passed(b) }); }
-  if (v === 2) await seedDua(); await kv.set('ready', 4);
+  if (v === 2) await seedDua(); await kv.set('ready', 5);
   if (own && !await kv.get(`u:${own.id}`)) await kv.set(`u:${own.id}`, { g: 'w', n: own.n });
   if (own) { await say(own.id, none ? '<b>Напоминания включены</b> ✅\n\nТеперь они приходят два раза в день: утром в 08:00 и вечером. Вам тоже будут приходить, как сёстрам.' : 'Теперь напоминания приходят и вам, как сёстрам. Часть напоминаний выключена: проверьте список.').catch(() => {}); await menu(own.id).catch(() => {}); }
 }
@@ -152,11 +159,11 @@ const home = (chat, k) => k ? say(chat, `<b>Ярлык на ${k === 'ios' ? 'iPh
   : say(chat, '<b>Уроки как приложение</b> 📲\n\nНа экране телефона появится значок «Уроки Корана», и открывать бота каждый раз не придётся.\n\nКакой у вас телефон?', [[btn(HOME.ios[0], 'home:ios'), btn(HOME.and[0], 'home:and')]]);
 
 /* ---------- кнопки внизу: разделы уроков ---------- */
-const go = (text, k) => ({ text, web_app: { url: `${SITE}?go=${k}` } }), HOMETXT = '📲 Ярлык на экран', HATM = '📖 Общий хатм', DUATXT = '🌸 Дуа дня', BOOKTXT = '🕌 Коран книгой';
+const go = (text, k) => ({ text, web_app: { url: `${SITE}?go=${k}` } }), HOMETXT = '📲 Ярлык на экран', HATM = '📖 Общий хатм', DUATXT = '🌸 Дуа дня', BOOKTXT = '🕌 Коран книгой', JUMTXT = '🌿 Сунны пятницы';
 const LES = { d: '🤲 Дуа', j: '🎙 Таджвид', f: '🌟 32 фарза' }, TRT = '🌍 Перевод', TFT = '💡 Тафсир';
 // Со значком окошка только то, что открывается в приложении. Остальное прямо в чате и без кода.
 const KEYS = { resize_keyboard: true, input_field_placeholder: 'Выберите раздел', keyboard: [
-  [BOOKTXT], [TRT, TFT], [LES.d, DUATXT], [LES.j, LES.f], [go('📿 Тасбих', 'tasbih'), go('🌙 Мой Рамадан', 'ramadan')], [HATM, go('🎧 Уроки', 'b-read')], [HOMETXT]] };
+  [BOOKTXT], [TRT, TFT], [LES.d, DUATXT], [LES.j, LES.f], [go('📿 Тасбих', 'tasbih'), go('🌙 Мой Рамадан', 'ramadan')], [HATM, go('🎧 Уроки', 'b-read')], [JUMTXT, HOMETXT]] };
 const keys = chat => api.sendMessage({ chat_id: chat, text: 'Выберите раздел внизу 👇', reply_markup: KEYS });
 
 /* ---------- Коран книгой прямо в чате ---------- */
@@ -287,6 +294,7 @@ export async function onMessage(m) {
   const sec = Object.keys(LES).find(k => LES[k] === text), oops = e => { console.error(String(e)); return say(chat, 'Не открылось. Нажмите ещё раз через минуту.'); };
   if (sec) return les(chat, sec).catch(oops);
   if (text === TRT || text === TFT) return trn(chat, id, text === TRT ? 'p' : 'm', await kv.get(`pg:${id}`) || 0, 0).catch(oops);
+  if (text === JUMTXT || text === '/juma') { const u = await kv.get(`u:${id}`); return u ? sendContent(chat, await juma(u.g === 'm' ? 'm' : 'w')) : say(chat, 'Сунны пятницы', [[btn('🌸 Сёстрам', 'J:w'), btn('🌿 Братьям', 'J:m')]]); }
   if (text === DUATXT) return sendContent(chat, { k: 'dua' });
   if (text === HATM || text === '/hatm') return hatm(chat, id);
   if (/^\/?(uchitel|учитель)[.!]?$/i.test(text)) { // и без косой черты
@@ -335,6 +343,7 @@ export async function onButton(q) {
   if (a === 'home' && chat) { await done(); return home(chat, HOME[x] ? x : ''); }
   if (chat && a === 'k' && +x >= 0 && +x <= LASTP) return done(await book(chat, id, +x, mid) ? '' : 'Не открылось, нажмите ещё раз');
   if (chat && /^(Ln?|M|Tn?|TS)$/.test(a)) { await done(); return texts(chat, id, mid, a, x, y).catch(e => { console.error(String(e)); return say(chat, 'Не открылось. Нажмите ещё раз через минуту.'); }); }
+  if (chat && a === 'J') { await done(); await sendContent(chat, await juma(x === 'm' ? 'm' : 'w')); return; }
   if (chat && a === 'kn' && +x >= 0 && +x <= LASTP) { await done(); await book(chat, id, +x); return; }
   if (chat && /^k[bjs]$/.test(a)) { await done(); return bnav(chat, mid, a, x, y); }
   if (chat && (a === 'h' || a === 'hd' || a === 'hf')) { await done(await hact(a, +x, id)); return hatm(chat, id, mid); }
