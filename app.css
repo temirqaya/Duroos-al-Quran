@@ -391,3 +391,6 @@ a.bookc{text-decoration:none;color:inherit;box-sizing:border-box}.bookc+.bookc{m
 html.lx .gate h1{font-size:34px}
 html.lx .rnd>*{white-space:normal;text-align:center;flex:0 1 84px}
 .lgc p,.lgp .hint,html.lx .elb small{text-wrap:balance}body:has(.lgv){padding-bottom:72px}
+
+#leafs .pt,#leafs.trm .pa{display:none}#leafs.trm .pt{display:block}@media(min-width:760px){#leafs section.pt{scroll-snap-align:start}}
+.bkm{display:flex;justify-content:center;gap:8px;margin:2px 0 12px}.bkm button{min-height:42px;padding:0 20px;border-radius:21px;background:var(--sky);font-size:16px}.bkm button[aria-pressed=true]{background:var(--gold);color:#fff}

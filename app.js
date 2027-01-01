@@ -681,6 +681,7 @@ const KHT = [
 Аль-Фатиха.`];
 const arNum = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 async function trans(s) { if (TRS[s]) return; try { const r = await fetch(`quran/t${s}.json`); if (r.ok) TRS[s] = await r.json(); } catch {} }
+let bkT = ''; // что открыто в книге: '' арабский, p перевод, t тафсир
 const isKh = n => n > PGS.n;
 const pageSuras = n => isKh(n) ? [] : [...new Set(PGS.p[n].flatMap(l => l[0] === 'w' ? l[1].map(g => g[0]) : [l[1]]))];
 const juzOf = n => Math.max(1, Math.min(30, Math.floor((n - 1) / 20) + 1));
@@ -699,59 +700,67 @@ async function book(n) {
   bkEye = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? leaf(e.target) : e.target.textContent = ''), { root: L, rootMargin: '0px 110% 0px 110%' });
   // Перевод появляется, только когда до него долистали: иначе Safari принимает страницу за статью и включает «Режим чтения».
   const trEye = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? leaf(e.target) : e.target.textContent = ''), { root: L, rootMargin: '0px -2px' });
-  const go = (i, tr) => { const el = L.children[i * 2 + (tr ? 1 : 0)]; L.scrollLeft += el.getBoundingClientRect().right - L.getBoundingClientRect().right; };
+  // Страницы идут подряд, как в Мусхафе. Перевод и тафсир открываются кнопкой и стоят на месте той же страницы.
+  bkT = ''; const first = () => L.children[bkT ? 1 : 0], go = i => { const el = L.children[i * 2 + (bkT ? 1 : 0)]; L.scrollLeft += el.getBoundingClientRect().right - L.getBoundingClientRect().right; };
   bkGo = go; new ResizeObserver(() => L.isConnected && repaintBook()).observe(L);
   go(n); L.querySelectorAll('section').forEach(x => (x.classList.contains('pt') ? trEye : bkEye).observe(x));
-  const wide = () => L.clientWidth > L.children[0].clientWidth * 1.5;
-  let onTr = false, raf = 0;
+  const wide = () => L.clientWidth > first().clientWidth * 1.5;
+  let raf = 0;
   const upd = () => {
     raf = 0; if (!L.isConnected) return;
-    const i = Math.round(-L.scrollLeft / L.children[0].getBoundingClientRect().width); bk = Math.min(PGS.p.length - 1, i >> 1); onTr = !!(i & 1);
+    const i = Math.round(-L.scrollLeft / first().getBoundingClientRect().width); bk = Math.max(0, Math.min(PGS.p.length - 1, i));
     const ss = pageSuras(bk);
     $('#bs').textContent = isKh(bk) ? 'Дуа хатма' : IDX[ss[0] - 1][0]; $('#bp').textContent = isKh(bk) ? `после чтения Корана, ${bk - PGS.n} из 3` : `${pageName(bk)} · джуз ${juzOf(bk)}`;
-    $('#flip').textContent = wide() ? '' : onTr ? 'Арабский' : 'Перевод';
+    $('#flip').textContent = bkT ? 'Читать' : 'Перевод';
     if (!isKh(bk)) pageSuras(bk).forEach(s => trans(s)); // сам перевод готов заранее
     mem.set('page', bk); history.replaceState(null, '', '#p-' + bk);
   };
   L.onscroll = () => { if (!raf) raf = requestAnimationFrame(upd); }; upd();
   $('#back').onclick = () => { location.hash = ''; };
-  $('#flip').onclick = () => go(bk, !onTr);
+  const mode = m => {
+    const n = bk, was = bkT; bkT = m; L.classList.toggle('trm', !!m); go(n); upd();
+    if (m && was) L.querySelectorAll('.pt').forEach(x => { if (x.firstChild) leaf(x); });
+  };
+  $('#flip').onclick = () => mode(bkT ? '' : 'p');
   $('#where').onclick = () => {
     openSheet(`${headHtml('Куда перейти')}<form><label for="pn">Страница<small>От 1 до ${PGS.n}</small></label><input id="pn" name="pn" inputmode="numeric" maxlength="3" autocomplete="off"><label for="ps">Или сура</label><select id="ps" name="ps"><option value="">Выберите суру</option>${IDX.map((x, i) => `<option value="${i + 1}">${i + 1}. ${x[0]}</option>`).join('')}<option value="kh">Дуа хатма</option></select><p class="err" role="alert"></p><div class="stack"><button class="btn">Открыть</button></div></form>`);
     submit($('#sheet form'), async f => { const v = f.ps.value === 'kh' ? PGS.n + 1 : f.ps.value ? PGS.s[f.ps.value - 1] : parseInt(f.pn.value, 10); if (!(v >= 0 && v <= PGS.n + 3)) throw Error('Такой страницы нет.'); closeSheet(); go(v); });
   };
-  L.onkeydown = e => { const d = e.key === 'ArrowLeft' ? 1 : e.key === 'ArrowRight' ? -1 : 0; if (d) { e.preventDefault(); const w = L.children[0].getBoundingClientRect().width * (wide() ? 2 : 1); L.scrollBy({ left: -d * w, behavior: 'smooth' }); } };
+  L.onkeydown = e => { const d = e.key === 'ArrowLeft' ? 1 : e.key === 'ArrowRight' ? -1 : 0; if (d) { e.preventDefault(); const w = first().getBoundingClientRect().width * (wide() ? 2 : 1); L.scrollBy({ left: -d * w, behavior: 'smooth' }); } };
   L.onclick = e => {
+    const m = e.target.closest('[data-bm]'); if (m) { if (m.dataset.bm !== bkT) mode(m.dataset.bm); return; }
     let k = e.target.closest('[data-k]'); k = k && k.dataset.k;
     if (e.target.tagName === 'CANVAS') { const r = e.target.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, h = (e.target.hit || []).find(b => x >= b[1] && x <= b[2] && y >= b[3] && y <= b[4]); k = h && h[0]; }
     if (!k) return;
     const [s, a] = k.split('-').map(Number);
     bkSel = k; repaintBook();
-    if (has(s, a)) play(s, a, true); else if (!wide() && !onTr) toast('Этот аят ещё не озвучен');
+    if (has(s, a)) play(s, a, true); else if (!bkT) toast('Этот аят ещё не озвучен');
   };
 }
 function repaintBook() { document.querySelectorAll('.pa .page canvas').forEach(drawPage); document.querySelectorAll('.pt [data-k]').forEach(x => x.classList.toggle('on', x.dataset.k === bkSel)); }
 async function leaf(el) {
-  const n = +el.dataset.p, ss = pageSuras(n), tr = el.classList.contains('pt');
+  const n = +el.dataset.p, ss = pageSuras(n), tr = el.classList.contains('pt'), my = el.tk = (el.tk || 0) + 1;
   el.innerHTML = '<p class="wait">Открываю страницу…</p>';
-  try { await Promise.all((isKh(n) && !tr ? [1] : ss).map(s => tr ? trans(s) : loadHand(s))); } catch {}
-  if (!el.isConnected || el.textContent !== 'Открываю страницу…') return;
-  if (tr ? ss.some(s => !TRS[s]) : !GL || ss.some(s => !HAND[s])) { el.innerHTML = '<p class="wait">Страница не загрузилась. Проверьте интернет и перелистните ещё раз.</p>'; return; }
+  try { await Promise.all((isKh(n) && !tr ? [1] : ss).map(s => tr ? bkT === 't' ? muh(s) : trans(s) : loadHand(s))); } catch {}
+  if (!el.isConnected || el.tk !== my || !el.firstChild) return;
+  if (tr ? ss.some(s => !(bkT === 't' ? MUH : TRS)[s]) : !GL || ss.some(s => !HAND[s])) { el.innerHTML = '<p class="wait">Страница не загрузилась. Проверьте интернет и перелистните ещё раз.</p>'; return; }
   if (!tr) { el.innerHTML = `<div class="page"><canvas role="img" aria-label="Страница ${n}"></canvas></div>`; const c = el.querySelector('canvas'); c.n = n; drawPage(c);
-    if (!isKh(n)) { const v = ss.includes(9) || PGS.p[n].some(l => l[0] === 'b') || !n ? -1 : -2, i = document.createElement('button'); i.className = 'ist'; i.innerHTML = ayah(0, v); el.prepend(i); paint(el);
+    if (!isKh(n)) { const v = ss.includes(9) || PGS.p[n].some(l => l[0] === 'b') || !n ? -1 : -2, i = document.createElement('button'); i.className = 'ist'; i.innerHTML = ayah(0, v); el.prepend(i); i.querySelectorAll('canvas').forEach(c => { layout(c); draw(c); }); // соседняя страница рисуется заранее
       i.onclick = () => { const g = PGS.p[n].find(l => l[0] === 'w')[1].find(g => !g[2]) || PGS.p[n].find(l => l[0] === 'w')[1][0]; if (has(1, -1)) play(g[0], -1, true); else toast('Аузу ещё не озвучено'); }; }
     return; }
   if (isKh(n)) { el.innerHTML = `<div class="page"><div class="tr" dir="ltr"><h3>Дуа хатма</h3>${KHT[n - PGS.n - 1].split('\n').map(t => `<p>${t}</p>`).join('')}<p class="src">Дуа из Мусхафа издания Diyanet. Перевод сделан для этого сайта</p></div></div>`; return; }
   // Перевод аята стоит на той странице, где аят начинается.
   let h = '', fn = '', seen = 0;
-  const one = (s, a) => { const [t, f] = TRS[s][a - 1]; h += `<p data-k="${s}-${a}" class="${bkSel === `${s}-${a}` ? 'on' : ''}"><b>${a}</b> ${esc(t)}</p>`; if (f) fn += `<p>${esc(f)}</p>`; seen++; };
+  const one = (s, a) => { const [t, f] = bkT === 't' ? [MUH[s][a - 1] || ''] : TRS[s][a - 1]; if (!t) return; h += `<p data-k="${s}-${a}" class="${bkSel === `${s}-${a}` ? 'on' : ''}"><b>${a}</b> ${esc(t)}</p>`; if (f) fn += `<p>${esc(f)}</p>`; seen++; };
   for (const l of PGS.p[n]) {
     if (l[0] === 'h') h += `<h3>${IDX[l[1] - 1][0]}</h3>`;
-    if (l[0] === 'b') h += '<p class="bm">С именем Аллаха, Всемилостивого, Милующего.</p>';
+    if (l[0] === 'b' && bkT !== 't') h += '<p class="bm">С именем Аллаха, Всемилостивого, Милующего.</p>';
     if (l[0] === 'w') for (const g of l[1]) if (g[2] === 0) one(g[0], g[1]);
   }
   if (!seen) { const g = PGS.p[n].find(l => l[0] === 'w')[1][0]; one(g[0], g[1]); }
-  el.innerHTML = `<div class="page"><div class="tr" dir="ltr">${h}${fn ? `<div class="fn">${fn}</div>` : ''}<p class="src">${TSRC}</p></div></div>`;
+  const md = `<div class="bkm" dir="ltr">${[['p', 'Перевод'], ['t', 'Тафсир']].map(([m, t]) => `<button type="button" data-bm="${m}" aria-pressed="${m === bkT}">${t}</button>`).join('')}</div>`;
+  el.innerHTML = `<div class="page">${md}<div class="tr" dir="ltr">${h}${fn ? `<div class="fn">${fn}</div>` : ''}<p class="src">${bkT === 't' ? MSRC : TSRC}</p></div></div>`;
+  const on = el.querySelector('.tr .on'); if (on) el.scrollTop += on.getBoundingClientRect().top - el.getBoundingClientRect().top - 70; // выбранный аят сразу перед глазами
 }
 function drawPage(c) {
   const box = c.parentElement, L = PGS.p[c.n], W = box.clientWidth - 30, H0 = box.parentElement.clientHeight - 18 - 16 - (box.previousElementSibling ? box.previousElementSibling.offsetHeight + 6 : 0);
