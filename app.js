@@ -329,7 +329,7 @@ function less(x) {
   // Таблица правила: =# заголовок, =h названия, =t пояснения, =f формула, =e примеры «текст@сура:аят», столбцы через |
   let o = '', ul = 0, tb = 0; const end = () => { if (ul) { o += '</ul>'; ul = 0; } if (tb) { o += '</div></div>'; tb = 0; } };
   const cell = (k, t) => { if (!t) return ''; const m = k === 'e' && /^(.+)@(\d+:\d+)$/.exec(t); if (m) { const h = TJ && TK[`${m[2]} ${m[1]}`]; return `<div class="ar" lang="ar">${h ? ayah(900, h) : lafz(m[1])}</div><small>${m[2]}</small>`; }
-    if (k === 'f') return `<div class="ar" lang="ar" dir="rtl">${esc(t).replace(/[0-9]*[ ]?[а-яё]+/gi, w => `<em dir="ltr">${w}</em>`)}</div>`; return mix(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); };
+    if (k === 'f') return `<div class="ar" lang="ar" dir="rtl">${t.split(/ ([+=]) /).map(w => /^[+=]$/.test(w) ? ` <b>${w}</b> ` : /[а-яё]/i.test(w) ? `<em dir="ltr">${esc(w)}</em>` : `<span>${esc(w)}</span>`).join('')}</div>`; return mix(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); };
   // Если примеров в столбцах поровну, идут строками. Если нет, каждый столбец делит высоту сам, без пустых клеток.
   const LN = x.split('\n').map(y => y.trim()).filter(Boolean), cut = y => y.slice(3).split('|').map(z => z.trim());
   for (let q = 0; q < LN.length; q++) {
