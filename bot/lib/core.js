@@ -1,5 +1,5 @@
 import { api, kv, tasks, BotApiError } from './sdk.js';
-import { READY } from './texts.js';
+import { READY, ASR } from './texts.js';
 import { DUA, DUAR } from './dua.js';
 import { SURAS } from './suras.js';
 import { pushTask, LOOK } from './push.js';
@@ -48,7 +48,7 @@ export async function sendContent(chat, c) {
   return api[m]({ ...base, [c.k]: c.f, ...(c.x ? { caption: c.x, caption_entities: c.e || [] } : {}) });
 }
 const title = c => c.k === 'dua' ? 'Дуа дня, каждый день новая' : c.k === 'card' ? (c.h || c.x).slice(0, 28) : { voice: 'Голосовое', photo: 'Фото', audio: 'Аудио', video: 'Видео', document: 'Файл', video_note: 'Кружок' }[c.k];
-const whenTxt = b => `${b.d === null ? 'каждый день' : DAYS[b.d].toLowerCase()} в ${b.t}`;
+const whenTxt = b => `${b.d === null ? 'каждый день' : DAYS[b.d].toLowerCase()} в ${b.t}${b.sun ? ', за час до магриба в Симферополе' : ''}`;
 
 /* ---------- отправка ---------- */
 export async function broadcast(c, g, by) { await tasks.enqueue('send', { c, g, by, ok: 0, bad: 0 }); await tasks.enqueue('send', { push: 1, c, g, s: !by }); }
@@ -67,11 +67,19 @@ export async function sendTask(i) {
   if (r.cursor) return tasks.enqueue('send', { ...i, ok, bad, skip: 0, cursor: r.cursor }, { delay: 1 });
   if (i.by) await api.sendMessage({ chat_id: i.by, text: ok ? `✅ Отправлено: ${ok}${bad ? `\nНе дошло: ${bad}` : ''}` : 'Пока некому отправлять: ученики ещё не вошли в бота. Дайте им ссылку из меню «Ссылки для учеников».' });
 }
+// Заход солнца в Симферополе, минуты по Москве. Последний час пятницы начинаем за 60 минут до него.
+export function sunset(date) {
+  const R = Math.PI / 180, d = (Date.parse(date) - Date.UTC(2000, 0, 1, 12)) / 864e5 + .75, g = (357.529 + .98560028 * d) * R, q = 280.459 + .98564736 * d, l = (q + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g)) * R, e = 23.439 * R;
+  const dec = Math.asin(Math.sin(e) * Math.sin(l)), ra = Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)) / R, eq = ((q - ra + 180) % 360 + 360) % 360 - 180, f = 44.95 * R;
+  return Math.round(720 + (45 - 34.1) * 4 - eq * 4 + Math.acos((Math.sin(-.833 * R) - Math.sin(f) * Math.sin(dec)) / (Math.cos(f) * Math.cos(dec))) / R * 4);
+}
+const hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 // Раз в минуту: что пора отправить. Если Telegram опоздал, отправим в течение получаса, но не дважды.
 export async function tick() {
   await grow();
   const n = now(); let own = false;
   for await (const [key, b] of all('b:')) {
+    if (b.sun && n.day === b.d) { const t = hm(sunset(n.date) - b.sun); if (t !== b.t) { const f = await kv.get(key, { consistent: true }); if (f && f.sun) { await kv.set(key, { ...f, t }); b.t = t; } } }
     if (b.on && b.g === 'all' && (b.d === null || b.d === n.day)) own = true;
     if (!b.on || b.last === n.date || b.d !== null && b.d !== n.day) continue;
     const late = n.min - mins(b.t); if (late < 0 || late > 30) continue;
@@ -127,25 +135,21 @@ async function staff(chat, me, edit) {
 // Готовые напоминания сразу включены: утром в 08:00 и вечером. Время, которое сегодня уже прошло, начнётся со следующего раза.
 const passed = b => { const n = now(); return (b.d === null || b.d === n.day) && mins(b.t) <= n.min ? n.date : ''; };
 const seedDua = () => { const b = { c: { k: 'dua' }, g: 'all', d: null, t: '13:00', on: true }; return kv.set('b:dua', { ...b, last: passed(b) }); };
+const seedAsr = () => { const n = now(), t = hm(sunset(n.date) - 60), b = { c: { k: 'card', h: ASR.h, x: ASR.x, img: 'juma' }, g: 'all', d: 5, t, sun: 60, on: true }; return kv.set('b:asr', { ...b, last: passed(b) }); };
 async function seed(from = 0) {
   for (let i = from; i < READY.length; i++) { const r = READY[i]; await kv.set(`b:0${i}`, { c: { k: 'card', h: r.h, x: r.x, img: r.img }, g: r.g, d: r.d, t: r.t, on: true, last: passed(r) }); }
-  await seedDua(); await kv.set('ready', 5);
+  await seedDua(); await seedAsr(); await kv.set('ready', 6);
 }
 // Сунны пятницы для сестёр или братьев: с правками учителя, если они есть.
 async function juma(g) { for await (const [, b] of all('b:')) if (b.d === 5 && b.g === g && b.c.img === 'juma') return b.c; const r = READY.find(x => x.img === 'juma' && x.g === g); return { k: 'card', h: r.h, x: r.x, img: r.img }; }
 // Бот уже запущен, а правила стали новее: добавляем утренние и включаем напоминания, если учитель ещё ничего не включал.
 async function grow() {
-  const v = await kv.get('ready'); if (v === 5) return; const A = await admins(), own = A.find(a => a.own); if (!A.length) return;
-  if (v === 3 || v === 4) {
-    if (v === 3) await seedDua(); await kv.set('ready', 5);
-    // Разово: в пятницу 1 января утреннее напоминание не дошло до чата бота, досылаем его до обеда.
-    const n = now(); if (n.date === '2027-01-01' && n.min < 780) for (const g of ['w', 'm']) await tasks.enqueue('send', { c: await juma(g), g, ok: 0, bad: 0 });
-    return;
-  }
+  const v = await kv.get('ready'); if (v === 6) return; const A = await admins(), own = A.find(a => a.own); if (!A.length) return;
+  if (v >= 3) { if (v === 3) await seedDua(); await seedAsr(); await kv.set('ready', 6); return; }
   const L = []; for await (const e of all('b:')) L.push(e); const none = !L.some(([, b]) => b.on);
   if (v !== 2) { for (const k of ['b:05', 'b:06']) { const b = await kv.get(k); if (b && b.t === '09:00') await kv.set(k, { ...b, t: '08:00' }); } await seed(9); }
   if (none) for (const [k] of L) { const b = await kv.get(k); if (b && !b.on) await kv.set(k, { ...b, on: true, last: passed(b) }); }
-  if (v === 2) await seedDua(); await kv.set('ready', 5);
+  if (v === 2) { await seedDua(); await seedAsr(); } await kv.set('ready', 6);
   if (own && !await kv.get(`u:${own.id}`)) await kv.set(`u:${own.id}`, { g: 'w', n: own.n });
   if (own) { await say(own.id, none ? '<b>Напоминания включены</b> ✅\n\nТеперь они приходят два раза в день: утром в 08:00 и вечером. Вам тоже будут приходить, как сёстрам.' : 'Теперь напоминания приходят и вам, как сёстрам. Часть напоминаний выключена: проверьте список.').catch(() => {}); await menu(own.id).catch(() => {}); }
 }
@@ -343,7 +347,7 @@ async function setTime(chat, me, id, t, edit) {
     const nid = Date.now().toString(36), due = (s.d === null || s.d === n.day) && mins(t) <= n.min; await kv.set(`b:${nid}`, { c: s.c, g: s.g, d: s.d, t, on: true, last: due ? n.date : '' }); return one(chat, nid, edit);
   }
   const k = `b:${id}`, b = await kv.get(k, { consistent: true }), s = await state.get(me); await state.del(me); if (!b) return list(chat, edit);
-  const d = s && 'd' in s ? s.d : b.d; await kv.set(k, { ...b, d, t, last: (d === null || d === n.day) && mins(t) <= n.min ? n.date : '' }); return one(chat, id, edit);
+  const d = s && 'd' in s ? s.d : b.d; await kv.set(k, { ...b, sun: 0, d, t, last: (d === null || d === n.day) && mins(t) <= n.min ? n.date : '' }); return one(chat, id, edit);
 }
 
 /* ---------- кнопки ---------- */

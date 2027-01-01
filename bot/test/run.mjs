@@ -17,7 +17,7 @@ const pg = await (await fetch(W)).text(); ok('страница «Бот рабо
 if (!hook) console.log('✗ отладка', JSON.stringify(OUT), pg.slice(-420));
 ok('чужой запрос отклонён', (await post({}, 'x')).status === 403);
 await msg(1, '/uchitel'); const T = OUT.map(o => o[1].text || '').join('\n'), l = g => new RegExp(`start=(${g}_\\w+)`).exec(T)[1]; ok('хозяйка и ссылки', !!l('w') && !!l('m'));
-ok('напоминания сразу включены, хозяйке тоже', /включено: 16 из 16/.test(OUT.at(-1)[1].text) && /Вам тоже приходит/.test(OUT.at(-1)[1].text)); await press(1, 'me:0');
+ok('напоминания сразу включены, хозяйке тоже', /включено: 17 из 17/.test(OUT.at(-1)[1].text) && /Вам тоже приходит/.test(OUT.at(-1)[1].text)); await press(1, 'me:0');
 await press(1, 'me'); await press(1, 'me:w'); ok('присылать и мне', /Вам тоже приходит: сёстрам/.test(OUT.at(-1)[1].text)); await press(1, 'me:0'); ok('не присылать мне', /не приходят/.test(OUT.at(-1)[1].text)); await press(9, 'me:w');
 await msg(1, '/start'); ok('старт у хозяйки как у всех', OUT.at(-2)[0] === 'sendPhoto' && !/Меню учителя/.test(JSON.stringify(OUT.slice(-2)))); ok('разделы внизу', OUT.at(-1)[1].reply_markup.keyboard.flat().filter(b => b.web_app).length === 6); await msg(1, 'салам'); ok('обычное слово меню не открывает', !/Меню учителя/.test(OUT.at(-1)[1].text)); await msg(1, 'Учитель'); ok('слово «учитель» открывает', /Меню учителя/.test(OUT.at(-1)[1].text));
 await msg(9, '/uchitel'); ok('чужой не учитель', /только для учителя/.test(OUT.at(-1)[1].text));
