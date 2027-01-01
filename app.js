@@ -873,7 +873,7 @@ function announce(id) {
 }
 // Ученик сообщает о сделанном обычным сообщением: сайт сам ничего о нём не отправляет.
 // Бот: ученик по ссылке своей группы сразу получает напоминания. Внутри самого Telegram карточка не нужна.
-const BOT = 'https://t.me/duroos_alquran_bot', inTg = /tgWebApp/.test(location.hash) || !!window.TelegramWebviewProxy;
+const BOT = 'https://t.me/duroos_alquran_bot', inTg = (() => { let t = /tgWebApp/.test(location.hash) || !!window.TelegramWebviewProxy; try { if (t) sessionStorage.tg = 1; else t = !!sessionStorage.tg; } catch {} return t; })();
 const teach = () => (NOTES[0].o[0] || {})[S.g === 'm' ? 'm' : 'w'] || {};
 const waUrl = (tel, t) => `https://wa.me/${(tel || '').replace(/\D/g, '')}?text=${encodeURIComponent(t)}`;
 const MSG = { // готовые письма учителю: название кнопки и текст
@@ -1328,6 +1328,66 @@ function settings() {
 }
 
 /* ---------- запуск ---------- */
+/* ---------- тасбих ---------- */
+const ZK = [
+  ['После намаза', [['سُبْحَانَ اللَّهِ', 'Субханаллах', 'Пречист Аллах', 33], ['الْحَمْدُ لِلَّهِ', 'Альхамдулиллях', 'Хвала Аллаху', 33], ['اللَّهُ أَكْبَرُ', 'Аллаху акбар', 'Аллах велик', 33]]],
+  ['Истигфар', [['أَسْتَغْفِرُ اللَّهَ', 'Астагфируллах', 'Прошу прощения у Аллаха', 100]]],
+  ['Салават', [['اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ', 'Аллахумма салли аля Мухаммад', 'О Аллах, благослови Мухаммада', 100]]],
+  ['Таухид', [['لَا إِلَهَ إِلَّا اللَّهُ', 'Ля иляха илляллах', 'Нет божества, кроме Аллаха', 100]]],
+  ['Хвала', [['سُبْحَانَ اللَّهِ وَبِحَمْدِهِ', 'Субханаллахи ва бихамдих', 'Пречист Аллах, и хвала Ему', 100]]]];
+const dstr = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, 0)}-${String(d.getDate()).padStart(2, 0)}`;
+const jget = (k, d) => { try { return JSON.parse(mem.get(k, '')) || d; } catch { return d; } };
+const page1 = (t, x) => { document.title = `${t} · ${S.title}`; app.innerHTML = `<div class="sura"><header class="top"><div class="in row"><button class="ic" id="back" aria-label="На главную">${IC.back}</button><div><h1>${t}</h1></div><span class="ic"></span></div></header><main class="xp">${x}</main></div>`; $('#back').onclick = () => { location.hash = ''; }; scrollTo(0, 0); };
+function tasbih() {
+  stop(); let z = +mem.get('zk', 0) || 0, i = 0, n = 0; if (!ZK[z]) z = 0;
+  page1('Тасбих', `<div class="zks">${ZK.map((x, k) => `<button data-z="${k}">${x[0]}</button>`).join('')}</div><button class="tsb" id="tsb"><svg viewBox="0 0 320 320" aria-hidden="true"></svg><span><b class="ar" lang="ar"></b><strong></strong><small></small></span></button><p class="zt"><b></b><span></span></p><div class="zb"><button class="btn line" id="zu">Убрать один</button><button class="btn line" id="z0">Сначала</button></div><p class="zd"></p>`);
+  const all = () => { const o = jget('zd', {}); return o.d === dstr() ? o.n : 0; }, R = 33;
+  const show = () => {
+    const [ar, tr, ru, m] = ZK[z][1][i], end = n >= m, lit = end ? R : Math.floor(n / m * R + 1e-6);
+    $('#tsb svg').innerHTML = [...Array(R)].map((_, k) => { const a = (k + .5) / R * Math.PI * 2 - Math.PI / 2; return `<circle cx="${(160 + Math.cos(a) * 140).toFixed(1)}" cy="${(160 + Math.sin(a) * 140).toFixed(1)}" r="${k === lit - 1 ? 12.5 : 11}" class="${k < lit ? 'l' : ''}"/>`; }).join('');
+    $('#tsb b').textContent = ar; $('#tsb strong').textContent = n; $('#tsb small').textContent = `из ${m}`; $('#tsb').classList.toggle('end', end);
+    $('.zt b').textContent = end ? 'Да примет Аллах!' : tr; $('.zt span').textContent = end ? 'Нажмите, чтобы начать снова' : ru;
+    document.querySelectorAll('.zks button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.z === z)); $('.zd').textContent = all() ? `Сегодня: ${all()}` : '';
+  };
+  const buzz = t => { try { navigator.vibrate && navigator.vibrate(t); } catch {} };
+  $('#tsb').onclick = () => {
+    const L = ZK[z][1]; if (n >= L[i][3]) { i = 0; n = 0; return show(); }
+    n++; mem.set('zd', JSON.stringify({ d: dstr(), n: all() + 1 })); buzz(12);
+    if (n >= L[i][3]) { buzz([40, 60, 40]); snd(soft); if (i + 1 < L.length) { i++; n = 0; } } show();
+  };
+  $('.zks').onclick = e => { const b = e.target.closest('[data-z]'); if (b) { z = +b.dataset.z; i = n = 0; mem.set('zk', z); show(); } };
+  $('#zu').onclick = () => { if (!n) return; n--; mem.set('zd', JSON.stringify({ d: dstr(), n: Math.max(0, all() - 1) })); show(); }; $('#z0').onclick = () => { i = n = 0; show(); };
+  show();
+}
+/* ---------- мой Рамадан ---------- */
+// Ожидаемое начало Рамадана 1448 года. Точный день зависит от луны, ученик может сдвинуть его у себя.
+const RAM = '2027-02-08', RD = [['f', 'Пост'], ['n', 'Пять намазов'], ['t', 'Таравих'], ['k', 'Коран'], ['z', 'Дуа и зикр'], ['s', 'Садака']],
+  RPR = ['Намерение встретить Рамадан', 'Восполнить пропущенные посты', 'Выучить дуа на сухур и ифтар', 'Каждый день читать Коран', 'Попросить прощения у близких'];
+const lamp = (k, t) => `<svg viewBox="0 0 40 56" aria-hidden="true"><path d="M20 1v7" stroke="#a77c45" stroke-width="2.4"/><path d="M13 14c0-4 3-6 7-6s7 2 7 6z" fill="#8a5a1f"/><path d="M11 14h18l5 12-5 17H11L6 26z" fill="${k ? '#ffd98a' : '#efe0bb'}" fill-opacity="${k ? .35 + k * .65 : 1}" stroke="#8a5a1f" stroke-width="2"/><path d="M12 43h16l2 6H10z" fill="#8a5a1f"/><text x="20" y="33" text-anchor="middle" font-size="13" font-weight="700" fill="${k ? '#6b3b0c' : '#8a7757'}">${t}</text></svg>`;
+function ramadan() {
+  stop(); const sh = Math.max(-1, Math.min(1, +mem.get('rsh', 0) || 0)), beg = new Date(RAM + 'T00:00'); beg.setDate(beg.getDate() + sh);
+  const today = new Date(dstr() + 'T00:00'), dn = Math.round((today - beg) / 864e5) + 1, when = beg.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }), D = jget('ram', {}), A = new Set(jget('rpr', []));
+  const move = `<div class="rmv"><button class="ic" id="r-" aria-label="На день раньше" ${sh < 0 ? 'disabled' : ''}>‹</button><span>Начало: <b>${when}</b></span><button class="ic" id="r+" aria-label="На день позже" ${sh > 0 ? 'disabled' : ''}>›</button></div>`;
+  const wire = () => { const go = k => { mem.set('rsh', sh + k); ramadan(); }; $('#r-').onclick = () => go(-1); $('#r\\+').onclick = () => go(1); };
+  if (dn < 1) {
+    const left = 1 - dn;
+    page1('Мой Рамадан', `<section class="rhero">${lamp(1, '')}<p>До Рамадана</p><strong>${left}</strong><p>${plural(left, 'день', 'дня', 'дней')}</p></section>${move}<p class="rh">Точный день зависит от новой луны</p><section class="rcard"><h2>Готовлюсь</h2>${RPR.map((x, k) => `<button class="rck" data-p="${k}" aria-pressed="${A.has(k)}"><i></i>${x}</button>`).join('')}</section><button class="btn line rdu" data-bk="d">Дуа на сухур и ифтар</button>`);
+    wire(); $('.rcard').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; const k = +b.dataset.p; A.has(k) ? A.delete(k) : A.add(k); mem.set('rpr', JSON.stringify([...A])); b.setAttribute('aria-pressed', A.has(k)); }; return;
+  }
+  const over = dn > 30; let sel = Math.min(dn, 30); const key = d => (D[d] = D[d] || {});
+  page1('Мой Рамадан', `<section class="rhero s">${over ? '<p>Рамадан завершился</p><p>Пусть Аллах примет ваш пост, намазы и чтение Корана!</p>' : `<p>День</p><strong>${dn}</strong><p>из 30</p>`}</section><div class="rlm"></div><section class="rcard"></section><p class="rh" id="rown"></p><button class="btn line rdu" data-bk="d">Дуа на сухур и ифтар</button>${move}`);
+  wire();
+  const draw1 = () => {
+    const x = D[sel] || {}, owe = Object.values(D).filter(y => y.x).length, val = d => { const y = D[d] || {}; return RD.filter(([k]) => y[k] || k === 'f' && y.x).length / RD.length; };
+    $('.rlm').innerHTML = [...Array(30)].map((_, k) => `<button data-d="${k + 1}" ${k + 1 > dn ? 'disabled' : ''} aria-pressed="${k + 1 === sel}" aria-label="День ${k + 1}">${lamp(val(k + 1), k + 1)}</button>`).join('');
+    $('.rcard').innerHTML = `<h2>${sel === dn ? 'Сегодня' : `День ${sel}`}</h2>${RD.map(([k, t]) => k === 'f' && x.x ? '' : `<button class="rck" data-k="${k}" aria-pressed="${!!x[k]}"><i></i>${t}</button>`).join('')}<button class="rno" data-k="x" aria-pressed="${!!x.x}">${x.x ? 'День без поста, восполню потом. Вернуть' : 'Сегодня без поста'}</button>`;
+    $('#rown').textContent = owe ? `Восполнить после Рамадана: ${owe} ${plural(owe, 'день', 'дня', 'дней')}` : '';
+  };
+  $('.rlm').onclick = e => { const b = e.target.closest('[data-d]'); if (b && !b.disabled) { sel = +b.dataset.d; draw1(); } };
+  $('.rcard').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const y = key(sel), k = b.dataset.k; y[k] = y[k] ? 0 : 1; if (k === 'x' && y.x) y.f = 0; mem.set('ram', JSON.stringify(D)); if (RD.every(([q]) => y[q] || q === 'f' && y.x)) snd(soft); draw1(); };
+  draw1();
+}
+
 function route() {
   if (!S.ready) return keyForm(true);
   if (!S.role) return gate();
@@ -1337,6 +1397,8 @@ function route() {
   if (m && +m[1] >= 1 && +m[1] <= 114) return sura(+m[1]);
   const f = location.hash.match(/^#f-([jzdvfm])$/); if (f) return folder(f[1]);
   if (location.hash === '#u' && editor()) return cabinet();
+  if (location.hash === '#tasbih') return tasbih();
+  if (location.hash === '#ramadan') return ramadan();
   home(); scrollTo(0, 0);
 }
 addEventListener('hashchange', () => { if (!sheet.hidden) { if (busy) return; closeSheet(); } route(); });
@@ -1354,6 +1416,12 @@ async function fresh0() {
     if (!v || +v <= +VER || busy || rec || !sheet.hidden || new URLSearchParams(location.search).get('u') === v || au && !au.paused) return;
     location.replace(location.pathname + '?u=' + v + location.hash);
   } catch {}
+}
+// Кнопки бота открывают сразу свой раздел: ?go=b-read, f-d, p (Коран книгой), wrt (написать учителю).
+const GO = (/^(b-(read|ez|t|p)|f-[jzdvfm]|p|p-\d{1,3}|wrt|tasbih|ramadan)$/.exec(new URLSearchParams(location.search).get('go') || '') || [])[1];
+if (GO) {
+  history.replaceState(null, '', location.pathname + (GO === 'wrt' ? '' : '#' + (GO === 'p' ? 'p-' + (+mem.get('page', 0) || 0) : GO)));
+  if (GO === 'wrt') { const w = () => { const b = $('#wrt'); if (b && NOTES[0]) b.click(); else setTimeout(w, 300); }; w(); }
 }
 fresh0(); document.addEventListener('visibilitychange', () => { if (!document.hidden) fresh0(); });
 (async () => {

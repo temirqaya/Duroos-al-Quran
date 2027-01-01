@@ -28,7 +28,7 @@ export function pretty(h, x) {
   return `${h ? `<b>${esc(h)}</b>\n\n` : ''}${L.join('\n').replace(/<\/blockquote>\n/g, '</blockquote>')}`;
 }
 export async function sendContent(chat, c) {
-  const reply_markup = { inline_keyboard: [[openBtn]] }, base = { chat_id: chat, reply_markup };
+  const reply_markup = { inline_keyboard: [[c.go ? go(...c.go) : openBtn]] }, base = { chat_id: chat, reply_markup };
   if (c.k === 'card') {
     const text = pretty(c.h, c.x);
     if (c.img && (c.h + c.x).length < 950) return api.sendPhoto({ ...base, photo: `${IMG}${c.img}.jpg`, caption: text, parse_mode: 'HTML' });
@@ -83,7 +83,7 @@ async function menu(chat, edit) {
   let pupils = 0; for await (const _ of all('u:')) pupils++; const me = await kv.get(`u:${chat}`);
   const day = near && (x => x === 0 ? 'сегодня' : x === 1 ? 'завтра' : DAYS[(n.day + x) % 7].toLowerCase())(Math.floor((n.min + near[0]) / 1440));
   return say(chat, `<b>Меню учителя</b>\n\n${B.length ? `✅ Напоминаний включено: ${B.length} из ${B.length + off}\nБлижайшее: ${day} в ${near[1].t}, ${WHO[near[1].g]}` : '⏸ <b>Напоминания выключены</b>, ученикам ничего не приходит. Нажмите «Включить напоминания».'}\n👥 Учеников в боте: ${pupils}\n${me ? `🔔 Вам тоже приходит: ${me.g === 'm' ? 'братьям' : 'сёстрам'}` : '🔕 Вам самим напоминания не приходят'}\n\nНапишите рассылку, и она придёт каждому ученику лично.`,
-    [...(off && !B.length ? [[btn('✅ Включить напоминания', 'allon')]] : []), [btn('✍️ Новая рассылка', 'new')], [btn('🗓 Напоминания', 'list')], [btn(me ? '🔕 Не присылать мне' : '🔔 Присылать и мне', me ? 'me:0' : 'me')], [btn('🔗 Ссылки для учеников', 'links')], [btn('👥 Ученики', 'users'), btn('👩‍🏫 Учителя', 'staff')], [homeBtn], [openBtn]], edit);
+    [...(off && !B.length ? [[btn('✅ Включить напоминания', 'allon')]] : []), [btn('✍️ Новая рассылка', 'new')], [btn('🗓 Напоминания', 'list')], [btn(me ? '🔕 Не присылать мне' : '🔔 Присылать и мне', me ? 'me:0' : 'me')], [btn(await kv.get('hatm') ? '🌙 Закрыть хатм до Рамадана' : '🌙 Открыть хатм сейчас', 'hatm')], [btn('🔗 Ссылки для учеников', 'links')], [btn('👥 Ученики', 'users'), btn('👩‍🏫 Учителя', 'staff')], [homeBtn], [openBtn]], edit);
 }
 const state = { get: id => kv.get(`s:${id}`, { consistent: true }), set: (id, v) => kv.set(`s:${id}`, v, { ttl: 86400 }), del: id => kv.delete(`s:${id}`) };
 const askWho = (chat, id, edit) => say(chat, 'Кому отправить?', [[btn('🌸 Сёстрам', `g:${id}:w`), btn('🌿 Братьям', `g:${id}:m`)], [btn('Всем', `g:${id}:all`)], back], edit);
@@ -139,6 +139,48 @@ const HOME = {
 const home = (chat, k) => k ? say(chat, `<b>Ярлык на ${k === 'ios' ? 'iPhone' : 'Android'}</b>\n\n${HOME[k][1].map((x, i) => `${i + 1}. ${x}`).join('\n\n')}\n\n🔗 <code>${SITE}</code>\n\nПотом откройте новый значок и один раз введите свой код. Дальше уроки открываются одним нажатием.`, [[btn(`У меня ${k === 'ios' ? 'Android' : 'iPhone'}`, `home:${k === 'ios' ? 'and' : 'ios'}`)]])
   : say(chat, '<b>Уроки как приложение</b> 📲\n\nНа экране телефона появится значок «Уроки Корана», и открывать бота каждый раз не придётся.\n\nКакой у вас телефон?', [[btn(HOME.ios[0], 'home:ios'), btn(HOME.and[0], 'home:and')]]);
 
+/* ---------- кнопки внизу: разделы уроков ---------- */
+const go = (text, k) => ({ text, web_app: { url: `${SITE}?go=${k}` } }), HOMETXT = '📲 Ярлык на экран', HATM = '📖 Общий хатм';
+const KEYS = { resize_keyboard: true, input_field_placeholder: 'Выберите раздел', keyboard: [
+  [go('📖 Чтение', 'b-read'), go('🧠 Заучивание', 'b-ez')], [go('🕌 Коран книгой', 'p')], [go('💡 Тафсир', 'b-t'), go('🌍 Перевод', 'b-p')],
+  [go('🎙 Таджвид', 'f-j'), go('📝 Задания', 'f-z')], [go('🤲 Дуа', 'f-d'), go('🌟 32 фарза', 'f-f')], [go('📿 Тасбих', 'tasbih'), go('🌙 Мой Рамадан', 'ramadan')], [HATM], [go('❓ Вопросы', 'f-v'), go('💌 Учителю', 'wrt')], [HOMETXT]] };
+const keys = chat => api.sendMessage({ chat_id: chat, text: 'Выберите раздел внизу 👇', reply_markup: KEYS });
+
+/* ---------- общий хатм ---------- */
+// В Рамадан группа вместе читает один Коран: каждый берёт джуз и отмечает, когда прочитал. Братья и сёстры отдельно, имён никто не видит.
+const RAM = ['2027-02-07', '2027-03-10'], HOLD = 3; // первый таравих и конец месяца; через три дня невыполненный джуз снова свободен
+const JUZ = [0, 21, 41, 61, 81, 101, 120, 141, 161, 181, 200, 221, 241, 261, 281, 301, 321, 341, 361, 381, 401, 421, 441, 461, 481, 501, 521, 541, 561, 581], KHATMDUA = 605;
+const dayNo = d => Math.round(Date.parse(d) / 864e5), word = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? b : c;
+const hopen = async () => !!await kv.get('hatm') || now().date >= RAM[0] && now().date <= RAM[1];
+async function hload(g) {
+  const h = await kv.get(`h:${g}`) || { n: 1, j: {} }, t = dayNo(now().date);
+  for (const k in h.j) if (!h.j[k].ok && t - h.j[k].t >= HOLD) delete h.j[k];
+  return h;
+}
+async function hatm(chat, id, edit) {
+  const u = await kv.get(`u:${id}`); if (!u) return say(chat, '<b>Общий хатм</b>\n\nОн открыт для учеников. Войдите в бота по ссылке, которую даёт учитель.', null, edit);
+  const f = u.g !== 'm', who = f ? 'сёстры' : 'братья';
+  if (!await hopen()) { const d = dayNo(RAM[0]) + 1 - dayNo(now().date), past = d < 0;
+    return say(chat, past ? '<b>Общий хатм</b> 🌙\n\nРамадан завершился. Пусть Аллах примет ваше чтение! Следующий общий хатм, ин ша Аллах, в новом Рамадане.' : `<b>Общий хатм в Рамадан</b> 🌙\n\nВсе ${who} вместе прочитают один Коран:\n\n1. Вы берёте один джуз из тридцати.\n2. Читаете и нажимаете «${f ? 'Прочитала' : 'Прочитал'}».\n3. Когда закрыты все тридцать, всем приходит дуа хатма, и начинается новый хатм.\n\nДо Рамадана <b>${d} ${word(d, 'день', 'дня', 'дней')}</b>. Хатм откроется с первым таравихом, ин ша Аллах.`, null, edit); }
+  const h = await hload(u.g), mine = Object.keys(h.j).find(k => h.j[k].id === id && !h.j[k].ok), ok = Object.values(h.j).filter(x => x.ok).length, rows = [];
+  if (mine) rows.push([go(`📖 Читать джуз ${mine}`, `p-${JUZ[mine - 1]}`)], [btn(`✅ ${f ? 'Прочитала' : 'Прочитал'}`, `hd:${mine}`), btn('Вернуть джуз', `hf:${mine}`)]);
+  for (let i = 1; i <= 30; i += 5) rows.push([0, 1, 2, 3, 4].map(k => { const n = i + k, x = h.j[n]; return btn(x ? x.ok ? '✅' : x.id === id ? `🌙 ${n}` : '⏳' : String(n), `h:${n}`); }));
+  const bar = '🟩'.repeat(Math.floor(ok / 3)) + '⬜'.repeat(10 - Math.floor(ok / 3)), won = Object.values(h.j).filter(x => x.ok && x.id === id).length;
+  return say(chat, `<b>Общий хатм №${h.n}</b> 🌙\nЧитают ${who}\n\n${bar}\nПрочитано: <b>${ok} из 30</b>${won ? `\nВаших джузов: ${won}` : ''}\n\n${mine ? `Ваш джуз: <b>${mine}</b>. Прочитайте его за три дня, потом он снова станет свободным.` : 'Нажмите на число, чтобы взять джуз.'}\n\n⏳ уже читают   ✅ прочитан`, rows, edit);
+}
+// Нажатия: h взять, hd прочитано, hf вернуть. Ответ: короткая подсказка.
+async function hact(a, n, id) {
+  const u = await kv.get(`u:${id}`); if (!u || !await hopen() || !(n >= 1 && n <= 30)) return '';
+  const f = u.g !== 'm', h = await hload(u.g), x = h.j[n], mine = Object.keys(h.j).find(k => h.j[k].id === id && !h.j[k].ok);
+  if (a === 'h') { if (x) return x.ok ? 'Этот джуз уже прочитан' : x.id === id ? 'Это ваш джуз' : 'Этот джуз уже читают'; if (mine) return `Сначала дочитайте джуз ${mine}`; h.j[n] = { id, t: dayNo(now().date) }; await kv.set(`h:${u.g}`, h); return `Джуз ${n} ваш. Бисмиллях!`; }
+  if (!x || x.id !== id || x.ok) return '';
+  if (a === 'hf') { delete h.j[n]; await kv.set(`h:${u.g}`, h); return 'Джуз снова свободен'; }
+  x.ok = 1; if (Object.values(h.j).filter(y => y.ok).length < 30) { await kv.set(`h:${u.g}`, h); return 'Да примет Аллах!'; }
+  await kv.set(`h:${u.g}`, { n: h.n + 1, j: {} });
+  await broadcast({ k: 'card', img: 'koran', h: `Хатм №${h.n} завершён!`, x: `Альхамдулиллях! ${f ? 'Сёстры' : 'Братья'} вместе прочитали весь Коран, все тридцать джузов.\n\nСейчас время для дуа. Откройте дуа хатма и попросите за себя, за родителей и за всю умму.\n\nПусть Аллах примет от каждого!`, go: ['🤲 Открыть дуа хатма', `p-${KHATMDUA}`] }, u.g);
+  return 'Хатм завершён! Альхамдулиллях!';
+}
+
 /* ---------- сообщения ---------- */
 const nameOf = u => [u.first_name, u.last_name].filter(Boolean).join(' ') || 'Без имени';
 export async function onMessage(m) {
@@ -155,7 +197,8 @@ export async function onMessage(m) {
     return hello(chat, '', !!await kv.get(`u:${id}`));
   }
   if (text === '/stop') { await kv.delete(`u:${id}`); return say(chat, 'Напоминания больше не придут. Чтобы вернуть их, откройте ещё раз ссылку, которую дал учитель.', [[openBtn]]); }
-  if (text === '/yarlyk') return home(chat);
+  if (text === '/yarlyk' || text === HOMETXT) return home(chat);
+  if (text === HATM || text === '/hatm') return hatm(chat, id);
   if (/^\/?(uchitel|учитель)[.!]?$/i.test(text)) { // и без косой черты
     if (adm) return menu(chat);
     if ((await admins()).length) return say(chat, 'Это меню только для учителя.');
@@ -183,7 +226,7 @@ function content(m) {
   for (const k of ['voice', 'audio', 'video', 'document', 'video_note']) if (m[k]) return { k, f: m[k].file_id, ...(k === 'video_note' ? {} : cap) };
   return null;
 }
-const hello = (chat, extra, member) => api.sendPhoto({ chat_id: chat, photo: `${IMG}urok.jpg`, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[openBtn], [homeBtn]] }, caption: `<b>Ассаляму алейкум ва рахматуллахи ва баракятух!</b> 🌿\n\n${extra ? esc(extra) + '\n\n' : ''}Здесь мы читаем Коран аят за аятом, вслед за голосом учителя.\n\n🌸 Умерова Лиля Руштиевна, для сестёр\n🌿 Умеров Эмир-Асан Сабриевич, для братьев\n\n${member ? 'Каждый день сюда будут приходить напоминания, а в пятницу сунны этого дня. Отключить: /stop\n\n' : ''}🔑 Код для входа даёт учитель.\n\n<i>Да облегчит Аллах ваш путь к Корану!</i>` });
+const hello = async (chat, extra, member) => { await api.sendPhoto({ chat_id: chat, photo: `${IMG}urok.jpg`, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[openBtn], [homeBtn]] }, caption: `<b>Ассаляму алейкум ва рахматуллахи ва баракятух!</b> 🌿\n\n${extra ? esc(extra) + '\n\n' : ''}Здесь мы читаем Коран аят за аятом, вслед за голосом учителя.\n\n🌸 Умерова Лиля Руштиевна, для сестёр\n🌿 Умеров Эмир-Асан Сабриевич, для братьев\n\n${member ? 'Каждый день сюда будут приходить напоминания, а в пятницу сунны этого дня. Отключить: /stop\n\n' : ''}🔑 Код для входа даёт учитель.\n\n<i>Да облегчит Аллах ваш путь к Корану!</i>` }); await keys(chat); };
 
 async function setTime(chat, me, id, t, edit) {
   const n = now();
@@ -200,9 +243,11 @@ export async function onButton(q) {
   const id = q.from.id, chat = q.message && q.message.chat.id, mid = q.message && q.message.message_id, [a, x, ...rest] = (q.data || '').split(':'), y = rest.join(':');
   const done = t => api.answerCallbackQuery({ callback_query_id: q.id, ...(t ? { text: t } : {}) }).catch(() => {});
   if (a === 'home' && chat) { await done(); return home(chat, HOME[x] ? x : ''); }
+  if (chat && (a === 'h' || a === 'hd' || a === 'hf')) { await done(await hact(a, +x, id)); return hatm(chat, id, mid); }
   if (!chat || !await isAdmin(id)) return done('Это меню только для учителя');
   const get = () => kv.get(`b:${x}`, { consistent: true });
   if (a === 'menu') { await state.del(id); await done(); return menu(chat, mid); }
+  if (a === 'hatm') { const on = await kv.get('hatm'); if (on) await kv.delete('hatm'); else await kv.set('hatm', 1); await done(on ? 'Хатм откроется сам в Рамадан' : 'Хатм открыт для учеников'); return menu(chat, mid); }
   if (a === 'me') {
     if (x === '0') { await kv.delete(`u:${id}`); await done('Больше не приходит'); return menu(chat, mid); }
     if (x === 'w' || x === 'm') { await kv.set(`u:${id}`, { g: x, n: nameOf(q.from) }); await done('Готово, будет приходить и вам'); return menu(chat, mid); }
