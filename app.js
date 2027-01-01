@@ -187,7 +187,7 @@ async function logout() { try { await api('logout', {}); } catch {} S.role = '';
 
 /* ---------- сура ---------- */
 let jump = 0, cur = 0, tab = 'read', open = new Set, ezS = 0, ezA = 0, pk = {}; // pk: сколько слов спрятанного аята уже подсмотрели. ezS: сура, где страница заучивания уже открыта, ezA: выбранный аят
-const TABS = { read: 'Чтение', t: 'Тафсир', j: 'Таджвид', ez: 'Заучивание', p: 'Перевод', z: 'Задания', d: 'Дуа', f: '32 фарза', v: 'Вопросы', m: 'Материалы' }, NOTES = {};
+const TABS = { read: 'Чтение', t: 'Тафсир', j: 'Таджвид', ez: 'Заучивание', p: 'Перевод', z: 'Задания', d: 'Дуа', f: '32 фарза', v: 'Вопросы', m: 'Материалы', b: 'Библиотека' }, NOTES = {};
 const EZ = (() => { try { return new Set(JSON.parse(mem.get('ez', '[]'))); } catch { return new Set; } })();
 async function sura(s) {
   if (!text[s]) {
@@ -235,7 +235,8 @@ const FOLD = {
   d: { ar: 'الْأَدْعِيَة', w: ['дуа', 'дуа', 'дуа'], add: 'Добавить дуа', it: 'дуа', h: 'Когда читают', x: 'Перевод и источник', no: 'Дуа скоро появятся, ин ша Аллах.', r: 1 },
   f: { ar: 'الْفَرَائِض', w: ['тема', 'темы', 'тем'], add: 'Добавить тему', it: 'тему', h: 'Название', x: 'Текст', no: 'Темы скоро появятся, ин ша Аллах.' },
   v: { ar: 'سُؤَالٌ وَجَوَاب', w: ['вопрос', 'вопроса', 'вопросов'], add: 'Добавить вопрос', it: 'вопрос', h: 'Вопрос', x: 'Ответ', no: 'Вопросы и ответы скоро появятся, ин ша Аллах.' },
-  m: { ar: 'مَوَادُّ الدَّرْس', w: ['материал', 'материала', 'материалов'], add: 'Добавить материал', it: 'материал', h: 'Название', x: 'Текст', no: 'Материалы скоро появятся, ин ша Аллах.', g: 1 }
+  m: { ar: 'مَوَادُّ الدَّرْس', w: ['материал', 'материала', 'материалов'], add: 'Добавить материал', it: 'материал', h: 'Название', x: 'Текст', no: 'Материалы скоро появятся, ин ша Аллах.', g: 1 },
+  b: { ar: 'الْمَكْتَبَة', w: ['книга', 'книги', 'книг'], add: 'Добавить книгу', it: 'книгу', h: 'Название книги', x: 'Автор и о чём книга', no: 'Книги скоро появятся, ин ша Аллах.', g: 1 }
 };
 const unf = new Set; let fk = '', DR = null;
 const DONE = (() => { try { return new Set(JSON.parse(mem.get('done', '[]'))); } catch { return new Set; } })();
@@ -280,7 +281,7 @@ async function folder(k) {
   if (k === 'z' && !editor()) mem.set('zs', tasks().join(','));
 }
 const OPEN = { v: 'Чаще всего спрашивают', d: 'Чтение Корана', j: 'Основы', f: '32 фарза' }; // открытая тема в каждой папке
-const REST = { m: 'Общее', d: 'Другие дуа', j: 'Другие уроки', f: 'Другие темы', z: 'Другие задания', v: 'Другие вопросы' };
+const REST = { m: 'Общее', d: 'Другие дуа', j: 'Другие уроки', f: 'Другие темы', z: 'Другие задания', v: 'Другие вопросы', b: 'Другие книги' };
 const CATS = { d: ['Чтение Корана', 'Дуа из Корана', 'Салават и зикр', 'Утро и вечер', 'Сон', 'Намаз и мечеть', 'Дом и еда', 'В трудную минуту', 'Защита', 'За родителей', 'За детей', 'Семья и близкие', 'За умерших', 'Прощение', 'Рамадан', 'Хадж и умра', 'Дорога и погода'],
     j: ['Основы', 'Махраджи', 'Сифаты', 'Твёрдые и мягкие', 'Нун с сукуном и танвин', 'Мим и гунна', 'Лям', 'Мадды', 'Хамза и соединение слов', 'Остановка', 'Особые места', 'Практика'],
     f: ['32 фарза', 'Иман', 'Ислам', 'Чистота', 'Намаз', 'Пост, закят, хадж'],
@@ -304,6 +305,7 @@ function drawFolder() {
   let last = '', num = 0;
   const cat = (x, f) => { if (!CAT || (f && !gr) || (x || REST[k]) === last) return ''; last = x || REST[k]; if (f) num = 0; if (!f) return `<h3 class="drh">${esc(last)}</h3>`;
     const o = dcat === last; return `<button class="dct" data-c="${esc(last)}" aria-expanded="${o}"><b>${esc(last)}</b><span>${L.filter(a => (N[a].c || REST[k]) === last).length}</span><i>${o ? '−' : '+'}</i></button>`; };
+  if (k === 'b' && L.length) { $('#list').innerHTML = shelfList(N, L, ed, gr); pics($('#list')); return; }
   const lvh = lvs ? `<div class="chips lv">${[[0, 'Все'], [1, 'Начинающим'], [2, 'Продолжающим']].map(([v, n]) => `<button data-lv="${v}" aria-pressed="${lv === v}">${n}</button>`).join('')}</div>` : '';
   $('#list').innerHTML = lvh + kh + (L.map((a, i) => { const ct = cat(N[a].c, 1); num++; if (gr && last !== dcat) return ct; const o = unf.has(k + a), h = has(0, a, k), dn = k === 'z' && !ed && DONE.has(a); return `${ct}<div class="le" data-a="${a}"><button class="hd2" aria-expanded="${o}"><span class="num ${dn ? 'full' : ''}">${dn ? '✓' : F.neu ? L.length - i : gr ? num : i + 1}</span><b>${esc(N[a].h)}</b><span class="ar2">${o ? '−' : '+'}</span></button>
     ${o ? `<div class="bd">${N[a].r ? `<p class="ar dua" lang="ar">${esc(N[a].r)}</p>${trOf(N[a]) ? `<p class="trn">${trHtml(trOf(N[a]))}</p>` : ''}` : ''}${N[a].x ? `${'jfm'.includes(k) ? less(N[a].x) : `<p class="tx">${esc(N[a].x)}</p>`}` : ''}${att(N[a])}${h ? '<button class="btn ls">Слушать</button>' : ''}${k === 'z' && N[a].s ? `<button class="btn ${dn ? 'line' : ''} opn">Открыть: ${span(N[a])}</button>` : ''}${k === 'z' && !ed && dn ? '<button class="btn line say">Сообщить учителю</button>' : ''}${k === 'z' && !ed ? `<button class="btn ${dn || N[a].s ? '' : 'line'} done" aria-pressed="${dn}">${dn ? 'Сделано ✓' : 'Отметить: сделано'}</button>` : ''}${ed ? `<div class="ed two"><button class="btn line wr">Изменить</button><button class="btn line set">${h ? 'Изменить голос' : 'Голос'}</button>${k !== 'z' && L.length > 1 ? '<button class="btn line mv" data-m="-1" aria-label="Поднять выше">↑</button><button class="btn line mv" data-m="1" aria-label="Опустить ниже">↓</button>' : ''}</div>${N[a].g ? `<p class="hint">Видят только ${N[a].g === 'm' ? 'мужчины' : 'женщины'}</p>` : ''}` : ''}</div>` : ''}</div>`; }).join('')
@@ -316,6 +318,10 @@ function drawFolder() {
   if ('jfm'.includes(k)) paint($('#list'));
   pics($('#list'));
 }
+// Библиотека: обложка, название и кнопка «Читать».
+const shelfList = (N, L, ed, gr) => { let t0 = null; return L.map(a => { const o = N[a], Q = o.q || [], im = Q.find(q => q.t === 'i'), P = Q.filter(q => q.t === 'p'), t = o.c || REST.b, hd = gr && t !== t0 ? `<h3 class="drh">${esc(t)}</h3>` : ''; t0 = t;
+  return `${hd}<div class="le lib" data-a="${a}"><div class="cov c-${'e r d j'.split(' ')[a % 4]}">${im ? `<button type="button" class="ph" data-f="${(P[0] || im).i}" data-cv="${im.i}" aria-label="Открыть книгу"></button>` : `<b>${esc(o.h)}</b>${ROSE}`}</div><div class="lt"><h4>${esc(o.h)}</h4>${o.x ? `<p class="tx">${esc(o.x)}</p>` : ''}${P.map((q, i) => `<button class="btn ${i ? 'line' : ''}" data-f="${q.i}">${P.length > 1 ? esc(q.n) : 'Читать'}</button>`).join('')}${o.u ? `<a class="btn line" href="${esc(o.u)}" target="_blank" rel="noopener">Открыть ссылку</a>` : ''}${P[0] ? `<small>${q1(P)}</small>` : ''}${ed ? '<button class="btn line wr">Изменить</button>' : ''}</div></div>`; }).join(''); };
+const q1 = P => { const n = P.reduce((x, q) => x + (q.p || 0), 0); return `${n} ${plural(n, 'страница', 'страницы', 'страниц')}`; };
 // Урок таджвида: подзаголовки, пункты, примеры почерком Мусхафа и вопросы с ответом.
 let TJ = null; const TK = [];
 // Транскрипция дуа. Готовая находится по арабскому тексту, учитель может вписать свою. Долгая гласная подчёркнута.
@@ -376,14 +382,16 @@ async function pdfIn(file) {
   if (file.size > 20e6) throw Error('PDF слишком большой. Можно до 20 МБ.');
   const m = await pdfjs(); let d;
   try { d = await m.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise; } catch { throw Error('Этот PDF не открылся. Проверьте, что он без пароля.'); }
-  const p = d.numPages; d.loadingTask.destroy(); return { t: 'p', p, n: file.name.replace(/\.pdf$/i, '').slice(0, 80), blob: file };
+  const p = d.numPages; let cv = null;
+  if (fk === 'b') try { const pg = await d.getPage(1), v1 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: 700 / v1.width }), c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise; const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .84)); if (b) cv = { t: 'i', w: c.width, h: c.height, n: 'Обложка', blob: b }; } catch {}
+  d.loadingTask.destroy(); return { t: 'p', p, n: file.name.replace(/\.pdf$/i, '').slice(0, 80), blob: file, cv };
 }
 const FU = {}; // открытые файлы
 const fileOf = i => FU[i] = FU[i] || BACK.file(i).catch(e => { delete FU[i]; throw e; });
 const picUrl = async i => { const k = 'u' + i; return FU[k] = FU[k] || URL.createObjectURL(new Blob([await fileOf(i)], { type: 'image/jpeg' })); };
 const site1 = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 const att = o => `${(o.q || []).map(q => q.t === 'i' ? `<button type="button" class="ph" data-f="${q.i}" style="aspect-ratio:${q.w}/${q.h}" aria-label="Открыть фото"></button>` : `<button type="button" class="pdfb" data-f="${q.i}"><i>PDF</i><span><b>${esc(q.n)}</b><small>${q.p} ${plural(q.p, 'страница', 'страницы', 'страниц')}</small></span></button>`).join('')}${/^https?:\/\//.test(o.u || '') ? `<a class="btn line" href="${esc(o.u)}" target="_blank" rel="noopener noreferrer">${/youtu|rutube|vk(video)?\.|t\.me|instagram/.test(site1(o.u)) ? 'Смотреть видео' : 'Открыть ссылку'}</a>` : ''}`;
-function pics(root) { root.querySelectorAll('.ph').forEach(async b => { try { const u = await picUrl(b.dataset.f); if (b.isConnected) b.innerHTML = `<img src="${u}" alt="">`; } catch (x) { if (b.isConnected) b.textContent = x.message; } }); }
+function pics(root) { root.querySelectorAll('.ph').forEach(async b => { try { const u = await picUrl(b.dataset.cv || b.dataset.f); if (b.isConnected) b.innerHTML = `<img src="${u}" alt="">`; } catch (x) { if (b.isConnected) b.textContent = x.message; } }); }
 // Просмотр фото и PDF на весь экран.
 let shut = null;
 async function view1(o, id) {
@@ -426,7 +434,7 @@ function lesson(a, d) {
   const qs = () => { const el = $('#qs'); if (!el) return; el.innerHTML = Q.map((q, i) => `<div class="qi">${q.t === 'i' ? `<span class="qp" data-i="${i}"></span>` : '<i>PDF</i>'}<b>${q.t === 'i' ? 'Фото' : esc(q.n)}</b><button type="button" class="ic" data-x="${i}" aria-label="Убрать">${IC.close}</button></div>`).join(''); Q.forEach(async (q, i) => { if (q.t !== 'i') return; try { const u = q.url = q.url || (q.blob ? URL.createObjectURL(q.blob) : await picUrl(q.i)), s = $(`.qp[data-i="${i}"]`); if (s && Q[i] === q) s.innerHTML = `<img src="${u}" alt="">`; } catch {} }); };
   qs(); $('#qs').onclick = e => { const b = e.target.closest('[data-x]'); if (!b) return; const q = Q.splice(+b.dataset.x, 1)[0]; if (q.i) gone.push(q.i); qs(); };
   $('#af').onclick = () => $('#ff').click(); $('#ap').onclick = () => $('#fp').click();
-  const take = (fn, one) => async e => { const L = [...e.target.files]; e.target.value = ''; err(''); const b = $(one), t = b.textContent; b.disabled = true; b.textContent = 'Готовлю…'; try { for (const f of L) { if (Q.length >= 20) throw Error('Можно до 20 файлов в одной записи.'); Q.push(await fn(f)); qs(); } } catch (x) { err(x.message); } b.disabled = false; b.textContent = t; };
+  const take = (fn, one) => async e => { const L = [...e.target.files]; e.target.value = ''; err(''); const b = $(one), t = b.textContent; b.disabled = true; b.textContent = 'Готовлю…'; try { for (const f of L) { if (Q.length >= 20) throw Error('Можно до 20 файлов в одной записи.'); const y = await fn(f); if (y.cv && !Q.some(q => q.t === 'i')) Q.unshift(y.cv); delete y.cv; Q.push(y); qs(); } } catch (x) { err(x.message); } b.disabled = false; b.textContent = t; };
   $('#ff').onchange = take(photo, '#af'); $('#fp').onchange = take(pdfIn, '#ap');
   if (C) $('#nc').onchange = e => { $('#nc2').hidden = e.target.value !== '+'; if (e.target.value === '+') $('#nc2').focus(); };
   if (rich) $('.mk').onclick = async e => {
@@ -477,7 +485,7 @@ let from = 0; // сура, из которой ушли в папку
 // У суры четыре вкладки в одну строку, в остальных разделах только голос: туда ведёт полка на главной.
 const tabs = (on, w) => `${w === 2 ? '' : `<div class="tabs t4" role="tablist">${['read', 'ez', 't', 'p'].map(k => `<button role="tab" data-t="${k}" aria-selected="${k === on}">${TABS[k]}</button>`).join('')}</div>`}${editor() ? `<div class="voc" role="group" aria-label="Чей голос"><span>Голос</span>${[['w', 'Женский'], ['m', 'Мужской']].map(([v, n]) => `<button data-vo="${v}" aria-pressed="${S.voice === v}">${n}</button>`).join('')}</div>` : ''}`;
 /* ---------- книжная полка ---------- */
-const BOOKS = ['e', 'read', 'ez', 't', 'p', 'j', 'r', 'z', 'd', 'f', 'v', 'm'];
+const BOOKS = ['e', 'read', 'ez', 't', 'p', 'j', 'r', 'z', 'd', 'f', 'v', 'm', 'b'];
 const ROSE = `<svg viewBox="0 0 30 30" aria-hidden="true">${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<ellipse cx="23.5" cy="15" rx="6" ry="4.7" transform="rotate(${a} 15 15)" fill="#f0d79c"/>`).join('')}<circle cx="15" cy="15" r="5.6" fill="var(--c)"/><circle cx="15" cy="15" r="2.6" fill="#f0d79c"/></svg>`;
 // Книга «Задания» стоит на полке, только когда учитель дал задание, и светится, пока новое не открыли.
 const tasks = () => Object.keys(NOTES[0] && NOTES[0].z || {}).filter(a => { const o = NOTES[0].z[a]; return o && (!o.g || o.g === S.g); });
@@ -487,7 +495,7 @@ function zBook() {
   const L = tasks(), fresh = L.filter(a => !seenZ().includes(a) && !DONE.has(+a)).length;
   b.hidden = !L.length; b.classList.toggle('glow', fresh > 0); b.setAttribute('aria-label', fresh ? 'Задания, есть новое' : 'Задания');
 }
-const shown = k => k === 'z' ? editor() || ((S.kinds || {})[0] || '').includes('z') : k !== 'm' || editor() || ((S.kinds || {})[0] || '').includes('m');
+const shown = k => k === 'z' ? editor() || ((S.kinds || {})[0] || '').includes('z') : !'mb'.includes(k) || editor() || ((S.kinds || {})[0] || '').includes(k);
 const shelf = () => `<div class="shelf">${BOOKS.filter(shown).map(k => `<button data-bk="${k}" class="c-${k}"><span>${({ e: 'Элифбе', r: 'Таблицы' })[k] || TABS[k]}</span>${ROSE}</button>`).join('')}</div>`;
 document.addEventListener('click', e => { const b = e.target.closest('[data-bk]'), k = b && b.dataset.bk; if (k) { from = 0; location.hash = k === 'e' || k === 'r' ? k : (FOLD[k] ? 'f-' : 'b-') + k; } });
 async function goTab(k) {
@@ -499,7 +507,7 @@ async function goTab(k) {
   const s = cur; await notes(s); if (cur === s) drawList();
 }
 document.addEventListener('click', async e => { const v = e.target.closest('[data-vo]'); if (v && v.dataset.vo !== S.voice) { stop(); S = await BACK.voice(v.dataset.vo); const y = scrollY; route(); setTimeout(() => scrollTo(0, y), 60); toast(S.voice === 'm' ? 'Теперь вы ставите мужской голос' : 'Теперь вы ставите женский голос'); return; } const b = e.target.closest('.tabs [data-t]'); if (b && b.getAttribute('aria-selected') !== 'true') goTab(b.dataset.t); });
-const EMPTY = { t: {}, p: {}, j: {}, z: {}, d: {}, f: {}, v: {}, m: {}, o: {}, r: {} };
+const EMPTY = { t: {}, p: {}, j: {}, z: {}, d: {}, f: {}, v: {}, m: {}, o: {}, r: {}, b: {} };
 async function notes(s) {
   if (s && tab !== 't' && tab !== 'p') return;
   if (s) await Promise.all([drafts(), tab === 't' ? muh(s) : trans(s)]);
@@ -809,8 +817,8 @@ const INSTA = { w: 'leyla_umerova_', m: 'emirasan.umerov', e: 'the.fadhakkir' },
 const igl = g => `<a class="iga" href="${insta(g)}" target="_blank" rel="noopener">@${INSTA[g]}</a>`;
 // Вкладка «Кто мы»: каждый говорит о себе сам. Менять здесь.
 const BIO = [
-  ['w', 'Умерова Лейля Руштиевна', 'Магистр теологии и филологии', 'Обучаю чтению Корана за 12 уроков. Готовлю будущих преподавателей Корана.'],
-  ['m', 'Умеров Эмир-Асан Сабриевич', 'Учитель Корана, теолог, психолог', 'Обучаю чтению Корана. Консультирую взрослых, детей и подростков, помогаю семьям.'],
+  ['w', 'Умерова Лейля оджа', 'Магистр теологии и филологии', 'Обучаю чтению Корана за 12 уроков. Готовлю будущих преподавателей Корана.'],
+  ['m', 'Умеров Эмир-Асан оджа', 'Учитель Корана, теолог, психолог', 'Обучаю чтению Корана. Консультирую взрослых, детей и подростков, помогаю семьям.'],
   ['e', 'Эльмаза Темиркалиева', 'Дизайн, сайт и бот', 'Основатель проекта']];
 const bioCard = ([g, n, t, x]) => `<div class="bio"><b>${n}</b><em>${t}</em><p>${x}</p>${g ? igl(g) : ''}</div>`;
 // Учителя на «Кто мы», автор сайта на «О нашей работе».
@@ -904,7 +912,7 @@ function announce(id) {
 // Ученик сообщает о сделанном обычным сообщением: сайт сам ничего о нём не отправляет.
 // Бот: ученик по ссылке своей группы сразу получает напоминания. Внутри самого Telegram карточка не нужна.
 const BOT = 'https://t.me/duroos_alquran_bot', inTg = (() => { let t = /tgWebApp/.test(location.hash) || !!window.TelegramWebviewProxy; try { if (t) sessionStorage.tg = 1; else t = !!sessionStorage.tg; } catch {} return t; })();
-const leyla = t => t && t.n ? { ...t, n: t.n.replace(/^(Умерова )?Лиля/, '$1Лейля') } : t; // все знают её как Лейлю
+const leyla = t => t && t.n ? { ...t, n: t.n.replace(/^(Умерова )?Лиля/, '$1Лейля').replace(/ (Руштиевна|Сабриевич)$/, ' оджа') } : t; // имена, как их знают ученики
 const teach = () => leyla((NOTES[0].o[0] || {})[S.g === 'm' ? 'm' : 'w']) || {};
 const waUrl = (tel, t) => `https://wa.me/${(tel || '').replace(/\D/g, '')}?text=${encodeURIComponent(t)}`;
 const MSG = { // готовые письма учителю: название кнопки и текст
@@ -1531,7 +1539,7 @@ function route() {
   const m = location.hash.match(/^#s-(\d+)$/);
   cur = 0;
   if (m && +m[1] >= 1 && +m[1] <= 114) return sura(+m[1]);
-  const f = location.hash.match(/^#f-([jzdvfm])$/); if (f) return folder(f[1]);
+  const f = location.hash.match(/^#f-([jzdvfmb])$/); if (f) return folder(f[1]);
   if (location.hash === '#u' && editor()) return cabinet();
   const el = /^#e(?:-(\d+))?$/.exec(location.hash); if (el) return el[1] ? elPage(+el[1]) : elBook();
   const rl = /^#r(?:-(\d+))?$/.exec(location.hash); if (rl) return rules(rl[1] ? +rl[1] : 0);
@@ -1557,7 +1565,7 @@ async function fresh0() {
   } catch {}
 }
 // Кнопки бота открывают сразу свой раздел: ?go=b-read, f-d, p (Коран книгой), wrt (написать учителю).
-const GO = (/^(b-(read|ez|t|p)|f-[jzdvfm]|r|e|e-\d{1,2}|p|p-\d{1,3}|wrt|tasbih|ramadan|azan)$/.exec(new URLSearchParams(location.search).get('go') || '') || [])[1];
+const GO = (/^(b-(read|ez|t|p)|f-[jzdvfmb]|r|e|e-\d{1,2}|p|p-\d{1,3}|wrt|tasbih|ramadan|azan)$/.exec(new URLSearchParams(location.search).get('go') || '') || [])[1];
 if (GO) {
   history.replaceState(null, '', location.pathname + (GO === 'wrt' ? '' : '#' + (GO === 'p' ? 'p-' + (+mem.get('page', 0) || 0) : GO)));
   if (GO === 'wrt') { const w = () => { const b = $('#wrt'); if (b && NOTES[0]) b.click(); else setTimeout(w, 300); }; w(); }

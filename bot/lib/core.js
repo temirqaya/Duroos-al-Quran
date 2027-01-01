@@ -338,7 +338,7 @@ function content(m) {
   for (const k of ['voice', 'audio', 'video', 'document', 'video_note']) if (m[k]) return { k, f: m[k].file_id, ...(k === 'video_note' ? {} : cap) };
   return null;
 }
-const hello = async (chat, extra, member) => { await api.sendPhoto({ chat_id: chat, photo: `${IMG}urok.jpg`, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[openBtn], [homeBtn]] }, caption: `<b>Ассаляму алейкум ва рахматуллахи ва баракятух!</b> 🌿\n\n${extra ? esc(extra) + '\n\n' : ''}Здесь мы читаем Коран аят за аятом, вслед за голосом учителя.\n\n🌸 Умерова Лейля Руштиевна, для сестёр\n🌿 Умеров Эмир-Асан Сабриевич, для братьев\n\n${member ? 'Каждый день сюда будут приходить напоминания, а в пятницу сунны этого дня. Отключить: /stop\n\n' : ''}🔑 Код для входа даёт учитель.\n\n<i>Да облегчит Аллах ваш путь к Корану!</i>` }); await keys(chat); };
+const hello = async (chat, extra, member) => { await api.sendPhoto({ chat_id: chat, photo: `${IMG}urok.jpg`, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[openBtn], [homeBtn]] }, caption: `<b>Ассаляму алейкум ва рахматуллахи ва баракятух!</b> 🌿\n\n${extra ? esc(extra) + '\n\n' : ''}Здесь мы читаем Коран аят за аятом, вслед за голосом учителя.\n\n🌸 Умерова Лейля оджа, для сестёр\n🌿 Умеров Эмир-Асан оджа, для братьев\n\n${member ? 'Каждый день сюда будут приходить напоминания, а в пятницу сунны этого дня. Отключить: /stop\n\n' : ''}🔑 Код для входа даёт учитель.\n\n<i>Да облегчит Аллах ваш путь к Корану!</i>` }); await keys(chat); };
 
 async function setTime(chat, me, id, t, edit) {
   const n = now();
