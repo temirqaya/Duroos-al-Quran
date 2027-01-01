@@ -468,21 +468,11 @@ let from = 0; // сура, из которой ушли в папку
 // У суры четыре вкладки в одну строку, в остальных разделах только голос: туда ведёт полка на главной.
 const tabs = (on, w) => `${w === 2 ? '' : `<div class="tabs t4" role="tablist">${['read', 'ez', 't', 'p'].map(k => `<button role="tab" data-t="${k}" aria-selected="${k === on}">${TABS[k]}</button>`).join('')}</div>`}${editor() ? `<div class="voc" role="group" aria-label="Чей голос"><span>Голос</span>${[['w', 'Женский'], ['m', 'Мужской']].map(([v, n]) => `<button data-vo="${v}" aria-pressed="${S.voice === v}">${n}</button>`).join('')}</div>` : ''}`;
 /* ---------- книжная полка ---------- */
-const BOOKS = [['read', 'القراءة'], ['ez', 'الحفظ'], ['t', 'التفسير'], ['p', 'الترجمة'], ['j'], ['z'], ['d'], ['f'], ['v'], ['m']];
+const BOOKS = ['read', 'ez', 't', 'p', 'j', 'z', 'd', 'f', 'v', 'm'];
 const ROSE = `<svg viewBox="0 0 30 30" aria-hidden="true">${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<ellipse cx="23.5" cy="15" rx="6" ry="4.7" transform="rotate(${a} 15 15)" fill="#f0d79c"/>`).join('')}<circle cx="15" cy="15" r="5.6" fill="var(--c)"/><circle cx="15" cy="15" r="2.6" fill="#f0d79c"/></svg>`;
 const shown = k => k !== 'm' || editor() || ((S.kinds || {})[0] || '').includes('m');
-const shelf = () => `<div class="shelf">${BOOKS.filter(([k]) => shown(k)).map(([k]) => `<button data-bk="${k}" class="c-${k}"><span>${TABS[k]}</span>${ROSE}</button>`).join('')}</div>`;
-// Книга снимается с полки, раскрывается и становится своим разделом.
-function openBook(k) {
-  if ($('#bkv')) return; const B = BOOKS.find(x => x[0] === k), ar = B[1] || FOLD[k].ar, v = document.createElement('div'), T = []; v.id = 'bkv'; v.className = 'c-' + k;
-  const tt = `<span class="ar" lang="ar">${ar}</span>${ROSE}<b>${TABS[k]}</b>`;
-  v.innerHTML = `<div class="bk" role="status" aria-label="${TABS[k]}"><div class="lfp"><div class="in2">${tt}</div></div><div class="cv"><div class="f"><i></i>${tt}</div><div class="b"></div></div></div>`;
-  const go = () => { location.hash = FOLD[k] ? 'f-' + k : 'b-' + k; }, end = () => { T.forEach(clearTimeout); if (!v.isConnected) return; go(); v.remove(); };
-  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return go();
-  from = 0; document.body.append(v); v.onclick = end;
-  T.push(setTimeout(() => v.classList.add('op'), 480), setTimeout(go, 1050), setTimeout(() => v.classList.add('gr'), 1300), setTimeout(end, 1720));
-}
-document.addEventListener('click', e => { const b = e.target.closest('[data-bk]'); if (b) openBook(b.dataset.bk); });
+const shelf = () => `<div class="shelf">${BOOKS.filter(shown).map(k => `<button data-bk="${k}" class="c-${k}"><span>${TABS[k]}</span>${ROSE}</button>`).join('')}</div>`;
+document.addEventListener('click', e => { const b = e.target.closest('[data-bk]'), k = b && b.dataset.bk; if (k) { from = 0; location.hash = (FOLD[k] ? 'f-' : 'b-') + k; } });
 async function goTab(k) {
   stop();
   if (FOLD[k]) { if (cur) from = cur; else if (!$('.les')) from = 0; location.hash = 'f-' + k; return; }

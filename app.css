@@ -323,16 +323,6 @@ a.bookc{text-decoration:none;color:inherit;box-sizing:border-box}.bookc+.bookc{m
 .shelf span{writing-mode:vertical-rl;transform:rotate(180deg);font-size:17px;font-weight:600;line-height:1;white-space:nowrap}.shelf svg{width:17px;flex:none}.shelf button:active{transform:translateY(-14px)}
 #lks{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 26px;text-align:center}#lks p{flex:1 1 100%;font-size:16px;color:var(--soft);text-wrap:balance}#lks b{color:var(--ink);font-weight:600}.lnk{display:inline-flex;align-items:center;min-height:44px;font-size:17px;font-weight:600;color:var(--gold);text-decoration:underline;text-decoration-color:#c9a766;text-underline-offset:6px}
 .hm .foot{margin-top:8px}.shelf+.voc{margin:0 0 14px}
-/* Раскрытая книга */
-#bkv{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:20px;background:#2a1c0cb8;animation:bf .3s;perspective:1500px;overflow:hidden}@keyframes bf{from{opacity:0}}
-.bk{position:relative;width:min(100%,340px);height:min(500px,calc(100dvh - 40px));transform-style:preserve-3d;animation:bu .46s cubic-bezier(.2,.8,.3,1);transition:transform .42s ease-in}@keyframes bu{from{transform:translateY(34vh) scale(.28) rotateZ(-5deg)}}
-.lfp{position:absolute;inset:0;background:linear-gradient(90deg,#d9c48f 0,#fffaf0 22px);border-radius:3px 10px 10px 3px;box-shadow:0 0 0 5px var(--c),3px 4px 0 4px #e9d9ae,0 18px 40px #0007;padding:16px 14px 16px 20px}
-.in2{height:100%;border:1.3px solid #c9a766;outline:1.3px solid #c9a766;outline-offset:3px;border-radius:3px}.in2,.cv .f{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}.in2{color:var(--c)}
-.bk .ar{font-size:46px;line-height:1.7}.bk svg{width:64px}.bk b{font-size:25px;font-weight:600}
-.cv{position:absolute;inset:-5px;transform-origin:0 50%;transform-style:preserve-3d;transition:transform .85s cubic-bezier(.45,.05,.25,1)}.op .cv{transform:rotateY(-168deg)}
-.cv .f,.cv .b{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:4px 12px 12px 4px}.cv .b{transform:rotateY(180deg);background:#f4e2b4;box-shadow:inset 0 0 0 5px var(--c)}
-.cv .f{color:#f0d79c;background:linear-gradient(90deg,#0004 0,#0000 9px,#fff2 13px,#0000 18px),var(--c);box-shadow:0 14px 34px #0007}.cv .f i{position:absolute;inset:16px 16px 16px 26px;border:1.5px solid #f0d79c;outline:1px solid #f0d79c;outline-offset:-7px;border-radius:8px}
-#bkv.gr{opacity:0;transition:opacity .4s ease-in}.gr .bk{transform:scale(1.7)}
 @media(max-width:350px){.shelf span{font-size:15.5px}}
 /* Страница книги со списком сур */
 .sura main.lst{padding:16px 20px 90px}.lst #rpt:not(:empty){margin-bottom:14px}.lst h2:first-child{margin-top:0}.lst #find{margin-top:0}
