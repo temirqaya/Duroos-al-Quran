@@ -158,7 +158,7 @@ function home() {
     <p class="sum">Озвучено ${all} из 6236 аятов</p>
     <div class="meter"><i style="width:${all ? Math.max(1, all / 62.36) : 0}%"></i></div></div></header>` : ''}
   <main class="hm">${ed ? '' : '<div class="hi"><span>Ассаляму алейкум!</span><span class="rt">' + bell() + '<button class="link" id="menu">Выйти</button></span></div>'}
-    <div id="today"></div>${ed ? '' : '<div id="rpt"></div>'}<div class="duo${ed ? ' two' : ''}">${ed ? '<button class="bookc" id="kab"><svg viewBox="0 0 60 46" aria-hidden="true"><rect x="8" y="4" width="44" height="38" rx="6" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5"/><path d="M8 15h44M8 24h44M8 33h44M24 4v38M34 15v27M43 15v27" stroke="#816c4c" stroke-width="1.8"/></svg><span><b>Ученики</b><small>Оценки и табель</small></span></button>' : ''}<button class="bookc" id="obook"><svg viewBox="0 0 60 46" aria-hidden="true"><path d="M30 8C22 2 11 2 3 5v33c8-3 19-3 27 3 8-6 19-6 27-3V5C49 2 38 2 30 8z" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5"/><path d="M30 8v33" stroke="#816c4c" stroke-width="2"/><path d="M36 13c5-2 10-2 15-1M36 20c5-2 10-2 15-1M36 27c5-2 10-2 15-1M9 12c5-1 10-1 15 1M9 19c5-1 10-1 15 1M9 26c5-1 10-1 15 1" stroke="#b59c6c" stroke-width="2" fill="none"/></svg><span><b>Коран книгой</b><small>${+mem.get('page', 0) ? `Дальше: ${pageName(+mem.get('page', 0))}` : 'С переводом'}</small></span></button></div>
+    <div id="today"></div>${ed ? '' : '<div id="rpt"></div>'}<div class="duo${ed ? ' two' : ''}">${ed ? '<button class="bookc" id="kab"><svg viewBox="0 0 60 46" aria-hidden="true"><rect x="8" y="4" width="44" height="38" rx="6" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5"/><path d="M8 15h44M8 24h44M8 33h44M24 4v38M34 15v27M43 15v27" stroke="#816c4c" stroke-width="1.8"/></svg><span><b>Ученики</b><small>Оценки и табель</small></span></button>' : ''}<button class="bookc" id="obook"><svg viewBox="0 0 60 46" aria-hidden="true"><path d="M30 8C22 2 11 2 3 5v33c8-3 19-3 27 3 8-6 19-6 27-3V5C49 2 38 2 30 8z" fill="#fef6d8" stroke="#816c4c" stroke-width="2.5"/><path d="M30 8v33" stroke="#816c4c" stroke-width="2"/><path d="M36 13c5-2 10-2 15-1M36 20c5-2 10-2 15-1M36 27c5-2 10-2 15-1M9 12c5-1 10-1 15 1M9 19c5-1 10-1 15 1M9 26c5-1 10-1 15 1" stroke="#b59c6c" stroke-width="2" fill="none"/></svg><span><b>Коран книгой</b><small>${+mem.get('page', 0) ? `Дальше: ${pageName(+mem.get('page', 0))}` : 'С переводом'}</small></span></button></div><div class="duo two z2"><button class="bookc" onclick="location.hash='tasbih'"><svg viewBox="0 0 46 46" aria-hidden="true">${[...Array(12)].map((_, k) => `<circle cx="${(23 + Math.cos(k * .5236 - 1.57) * 15).toFixed(1)}" cy="${(20 + Math.sin(k * .5236 - 1.57) * 15).toFixed(1)}" r="3.6" fill="${k < 5 ? '#a8233a' : '#e6d3a5'}" stroke="#816c4c"/>`).join('')}<path d="M23 38v6" stroke="#816c4c" stroke-width="3" stroke-linecap="round"/></svg><b>Тасбих</b></button><button class="bookc" onclick="location.hash='ramadan'">${lamp(1, '')}<b>Мой Рамадан</b></button></div>
     ${shelf()}${lks()}</main>`;
   if (lst) $('#back').onclick = () => { location.hash = ''; };
   const nt = tab === 't' || tab === 'p', okT = () => true;
@@ -1342,11 +1342,12 @@ const dstr = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).
 const jget = (k, d) => { try { return JSON.parse(mem.get(k, '')) || d; } catch { return d; } };
 const page1 = (t, x) => { document.title = `${t} · ${S.title}`; app.innerHTML = `<div class="sura"><header class="top"><div class="in row"><button class="ic" id="back" aria-label="На главную">${IC.back}</button><div><h1>${t}</h1></div><span class="ic"></span></div></header><main class="xp">${x}</main></div>`; $('#back').onclick = () => { location.hash = ''; }; scrollTo(0, 0); };
 function tasbih() {
-  stop(); let z = +mem.get('zk', 0) || 0, i = 0, n = 0; if (!ZK[z]) z = 0;
-  page1('Тасбих', `<div class="zks">${ZK.map((x, k) => `<button data-z="${k}">${x[0]}</button>`).join('')}</div><button class="tsb" id="tsb"><svg viewBox="0 0 320 320" aria-hidden="true"></svg><span><b class="ar" lang="ar"></b><strong></strong><small></small></span></button><p class="zt"><b></b><span></span></p><div class="zb"><button class="btn line" id="zu">Убрать один</button><button class="btn line" id="z0">Сначала</button></div><p class="zd"></p>`);
+  stop(); let z = +mem.get('zk', 0) || 0, M = +mem.get('zm', 33) === 100 ? 100 : 33, i = 0, n = 0; if (!ZK[z]) z = 0;
+  page1('Тасбих', `<div class="zm" role="group" aria-label="Сколько раз"><button data-m="33">33</button><button data-m="100">100</button></div><div class="zks">${ZK.map((x, k) => `<button data-z="${k}">${x[0]}</button>`).join('')}</div><button class="tsb" id="tsb"><svg viewBox="0 0 320 320" aria-hidden="true"></svg><span><b class="ar" lang="ar"></b><strong></strong><small></small></span></button><p class="zt"><b></b><span></span></p><div class="zb"><button class="btn line" id="zu">Убрать один</button><button class="btn line" id="z0">Сначала</button></div><p class="zd"></p>`);
   const all = () => { const o = jget('zd', {}); return o.d === dstr() ? o.n : 0; }, R = 33;
   const show = () => {
-    const [ar, tr, ru, m] = ZK[z][1][i], end = n >= m, lit = end ? R : Math.floor(n / m * R + 1e-6);
+    const [ar, tr, ru] = ZK[z][1][i], m = M, end = n >= m, lit = end ? R : n ? (n - 1) % R + 1 : 0; // на сотне круг проходит три раза
+    document.querySelectorAll('.zm button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.m === M));
     $('#tsb svg').innerHTML = [...Array(R)].map((_, k) => { const a = (k + .5) / R * Math.PI * 2 - Math.PI / 2; return `<circle cx="${(160 + Math.cos(a) * 140).toFixed(1)}" cy="${(160 + Math.sin(a) * 140).toFixed(1)}" r="${k === lit - 1 ? 12.5 : 11}" class="${k < lit ? 'l' : ''}"/>`; }).join('');
     $('#tsb b').textContent = ar; $('#tsb strong').textContent = n; $('#tsb small').textContent = `из ${m}`; $('#tsb').classList.toggle('end', end);
     $('.zt b').textContent = end ? 'Да примет Аллах!' : tr; $('.zt span').textContent = end ? 'Нажмите, чтобы начать снова' : ru;
@@ -1354,10 +1355,11 @@ function tasbih() {
   };
   const buzz = t => { try { navigator.vibrate && navigator.vibrate(t); } catch {} };
   $('#tsb').onclick = () => {
-    const L = ZK[z][1]; if (n >= L[i][3]) { i = 0; n = 0; return show(); }
+    const L = ZK[z][1]; if (n >= M) { i = 0; n = 0; return show(); }
     n++; mem.set('zd', JSON.stringify({ d: dstr(), n: all() + 1 })); buzz(12);
-    if (n >= L[i][3]) { buzz([40, 60, 40]); snd(soft); if (i + 1 < L.length) { i++; n = 0; } } show();
+    if (n >= M) { buzz([40, 60, 40]); snd(soft); if (i + 1 < L.length) { i++; n = 0; } } show();
   };
+  $('.zm').onclick = e => { const b = e.target.closest('[data-m]'); if (b) { M = +b.dataset.m; i = n = 0; mem.set('zm', M); show(); } };
   $('.zks').onclick = e => { const b = e.target.closest('[data-z]'); if (b) { z = +b.dataset.z; i = n = 0; mem.set('zk', z); show(); } };
   $('#zu').onclick = () => { if (!n) return; n--; mem.set('zd', JSON.stringify({ d: dstr(), n: Math.max(0, all() - 1) })); show(); }; $('#z0').onclick = () => { i = n = 0; show(); };
   show();
