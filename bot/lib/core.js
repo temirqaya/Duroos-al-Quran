@@ -139,7 +139,7 @@ export async function onMessage(m) {
   }
   if (text === '/stop') { await kv.delete(`u:${id}`); return say(chat, 'Напоминания больше не придут. Чтобы вернуть их, откройте ещё раз ссылку, которую дал учитель.', [[openBtn]]); }
   if (text === '/yarlyk') return home(chat);
-  if (text === '/uchitel') {
+  if (/^\/?(uchitel|учитель)[.!]?$/i.test(text)) { // и без косой черты
     if (adm) return menu(chat);
     if ((await admins()).length) return say(chat, 'Это меню только для учителя.');
     await kv.set('admins', [{ id, n: nameOf(m.from), own: true }]); await seed(); await links(chat);
