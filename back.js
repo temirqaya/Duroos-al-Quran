@@ -187,7 +187,7 @@ window.BACK = (() => {
       const t = Date.now();
       await commit(`Пояснение: ${s}-${a === null ? 'все' : a}`, async now => {
         now.n = now.n || {};
-        const old = now.n[s], o = await readNotes(s, old, true);
+        const old = now.n[s], o = await readNotes(s, old, true); o[kind] = o[kind] || {};
         if (a === null) Object.assign(o[kind], text); else if (text) o[kind][a] = text; else delete o[kind][a];
         const f = old ? [{ path: `data/notes/${s}_${old}.bin`, sha: null }] : [];
         now.k = now.k || {}; now.k[s] = Object.keys(o).filter(x => Object.keys(o[x]).length).join('');

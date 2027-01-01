@@ -281,7 +281,7 @@ async function folder(k) {
 const OPEN = { v: 'Чаще всего спрашивают', d: 'Чтение Корана', j: 'Основы', f: '32 фарза' }; // открытая тема в каждой папке
 const REST = { m: 'Общее', d: 'Другие дуа', j: 'Другие уроки', f: 'Другие темы', z: 'Другие задания', v: 'Другие вопросы' };
 const CATS = { d: ['Чтение Корана', 'Дуа из Корана', 'Салават и зикр', 'Утро и вечер', 'Сон', 'Намаз и мечеть', 'Дом и еда', 'В трудную минуту', 'Защита', 'За родителей', 'За детей', 'Семья и близкие', 'За умерших', 'Прощение', 'Рамадан', 'Хадж и умра', 'Дорога и погода'],
-    j: ['Таблицы правил', 'Основы', 'Махраджи', 'Сифаты', 'Твёрдые и мягкие', 'Нун с сукуном и танвин', 'Мим и гунна', 'Лям', 'Мадды', 'Хамза и соединение слов', 'Остановка', 'Особые места', 'Практика'],
+    j: ['Основы', 'Махраджи', 'Сифаты', 'Твёрдые и мягкие', 'Нун с сукуном и танвин', 'Мим и гунна', 'Лям', 'Мадды', 'Хамза и соединение слов', 'Остановка', 'Особые места', 'Практика'],
     f: ['32 фарза', 'Иман', 'Ислам', 'Чистота', 'Намаз', 'Пост, закят, хадж'],
     v: ['Чаще всего спрашивают', 'Омовение и чистота', 'Женские вопросы', 'Чтение и ошибки', 'Намаз', 'Аят саджда', 'Заучивание', 'Хатм', 'Дети', 'Душа и дуа', 'Занятия здесь'] };
 // Темы папки: готовые и те, что добавил учитель.
@@ -473,11 +473,11 @@ let from = 0; // сура, из которой ушли в папку
 // У суры четыре вкладки в одну строку, в остальных разделах только голос: туда ведёт полка на главной.
 const tabs = (on, w) => `${w === 2 ? '' : `<div class="tabs t4" role="tablist">${['read', 'ez', 't', 'p'].map(k => `<button role="tab" data-t="${k}" aria-selected="${k === on}">${TABS[k]}</button>`).join('')}</div>`}${editor() ? `<div class="voc" role="group" aria-label="Чей голос"><span>Голос</span>${[['w', 'Женский'], ['m', 'Мужской']].map(([v, n]) => `<button data-vo="${v}" aria-pressed="${S.voice === v}">${n}</button>`).join('')}</div>` : ''}`;
 /* ---------- книжная полка ---------- */
-const BOOKS = ['e', 'read', 'ez', 't', 'p', 'j', 'z', 'd', 'f', 'v', 'm'];
+const BOOKS = ['e', 'read', 'ez', 't', 'p', 'j', 'r', 'z', 'd', 'f', 'v', 'm'];
 const ROSE = `<svg viewBox="0 0 30 30" aria-hidden="true">${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<ellipse cx="23.5" cy="15" rx="6" ry="4.7" transform="rotate(${a} 15 15)" fill="#f0d79c"/>`).join('')}<circle cx="15" cy="15" r="5.6" fill="var(--c)"/><circle cx="15" cy="15" r="2.6" fill="#f0d79c"/></svg>`;
 const shown = k => k !== 'm' || editor() || ((S.kinds || {})[0] || '').includes('m');
-const shelf = () => `<div class="shelf">${BOOKS.filter(shown).map(k => `<button data-bk="${k}" class="c-${k}"><span>${k === 'e' ? 'Элифбе' : TABS[k]}</span>${ROSE}</button>`).join('')}</div>`;
-document.addEventListener('click', e => { const b = e.target.closest('[data-bk]'), k = b && b.dataset.bk; if (k) { from = 0; location.hash = k === 'e' ? 'e' : (FOLD[k] ? 'f-' : 'b-') + k; } });
+const shelf = () => `<div class="shelf">${BOOKS.filter(shown).map(k => `<button data-bk="${k}" class="c-${k}"><span>${({ e: 'Элифбе', r: 'Таблицы' })[k] || TABS[k]}</span>${ROSE}</button>`).join('')}</div>`;
+document.addEventListener('click', e => { const b = e.target.closest('[data-bk]'), k = b && b.dataset.bk; if (k) { from = 0; location.hash = k === 'e' || k === 'r' ? k : (FOLD[k] ? 'f-' : 'b-') + k; } });
 async function goTab(k) {
   stop();
   if (FOLD[k]) { if (cur) from = cur; else if (!$('.les')) from = 0; location.hash = 'f-' + k; return; }
@@ -487,7 +487,7 @@ async function goTab(k) {
   const s = cur; await notes(s); if (cur === s) drawList();
 }
 document.addEventListener('click', async e => { const v = e.target.closest('[data-vo]'); if (v && v.dataset.vo !== S.voice) { stop(); S = await BACK.voice(v.dataset.vo); const y = scrollY; route(); setTimeout(() => scrollTo(0, y), 60); toast(S.voice === 'm' ? 'Теперь вы ставите мужской голос' : 'Теперь вы ставите женский голос'); return; } const b = e.target.closest('.tabs [data-t]'); if (b && b.getAttribute('aria-selected') !== 'true') goTab(b.dataset.t); });
-const EMPTY = { t: {}, p: {}, j: {}, z: {}, d: {}, f: {}, v: {}, m: {}, o: {} };
+const EMPTY = { t: {}, p: {}, j: {}, z: {}, d: {}, f: {}, v: {}, m: {}, o: {}, r: {} };
 async function notes(s) {
   if (s && tab !== 't' && tab !== 'p') return;
   if (s) await Promise.all([drafts(), tab === 't' ? muh(s) : trans(s)]);
@@ -1402,6 +1402,26 @@ async function elPage(p, keep) {
   if (elHas(pa)) try { const u = await BACK.url(elKey(pa)), my = p; if (EL.p !== my) return; EL.u = u; const s = await elSeg(u, C.length).catch(() => null); if (EL.p !== my || EL.u !== u) return; EL.seg = s; const h = $('#els'); if (h) h.textContent = !s ? `Паузы между словами слишком короткие: страница звучит целиком, по словам не разделилась.` : s.sure ? `Запись разделена на ${C.length} ${plural(C.length, 'слово', 'слова', 'слов')}. Нажмите любое и проверьте.` : 'Запись разделилась, но в некоторых местах паузы короткие. Проверьте, нажимая на слова.'; } catch {}
 }
 
+/* ---------- таблицы правил ---------- */
+// Таблицы лежат в quran/drafts.json, раздел r. Ученики видят первую, её дала учительница, и те, что учитель проверил и открыл.
+let RT = null;
+async function rules(n) {
+  stop(); const h0 = location.hash; if (!RT) page1('Таблицы правил', '<p class="wait">Открываю…</p>');
+  try { if (!RT) RT = (await (await fetch('quran/drafts.json')).json()).r; await Promise.all([notes(0), lessHand()]); } catch { page1('Таблицы правил', '<p class="wait">Не открылось. Проверьте интернет.</p>'); return; } if (location.hash !== h0) return;
+  const ed = editor(), N = NOTES[0].r || {}, idOf = x => Object.keys(N).find(k => N[k].h === x.h), isOn = (x, i) => !i || !!idOf(x), V = RT.map((x, i) => [x, i]).filter(([x, i]) => ed || isOn(x, i));
+  const put1 = async (up, t, del) => { busy = true; try { const q = del ? await BACK.note(0, 'r', del, '') : await BACK.note(0, 'r', null, up); S.notes = q.notes; S.kinds = q.kinds; await notes(0); toast(t); } catch (e) { toast(e.message); } finally { busy = false; } rules(n); }, next = () => Math.max(0, ...Object.keys(N).map(Number)) + 1;
+  if (!n) {
+    const wait = V.filter(([x, i]) => !isOn(x, i));
+    page1('Таблицы правил', `<div class="ell rls">${V.map(([x, i], k) => `<a href="#r-${k + 1}"><i>${k + 1}</i><span>${mix(x.h)}</span>${ed ? `<em class="${isOn(x, i) ? '' : 'w'}">${isOn(x, i) ? 'открыта' : 'проверить'}</em>` : ''}</a>`).join('')}</div>${ed && wait.length ? `<p class="hint">Ученики видят только открытые таблицы.</p><button class="btn line" id="rall">Открыть все: ${wait.length}</button>` : ''}`);
+    if ($('#rall')) $('#rall').onclick = e => { const b = e.target; if (!b.dataset.sure) { b.dataset.sure = 1; b.className = 'btn red'; b.textContent = 'Я проверила все, открыть'; return; } b.disabled = true; let id = next(); const up = {}; wait.forEach(([x]) => { up[id++] = { h: x.h, x: x.x }; }); put1(up, 'Таблицы открыты ученикам'); };
+    return;
+  }
+  const c = V[Math.min(n, V.length) - 1]; if (!c) { location.hash = 'r'; return; } const [x, i] = c, on = isOn(x, i);
+  page1('Таблицы правил', `<div class="rl1">${less(x.x)}</div>${ed && i ? `<button class="btn ${on ? 'line' : ''}" id="rop">${on ? 'Скрыть от учеников' : 'Проверила, открыть ученикам'}</button>` : ''}<div class="eln"><a class="btn line" ${n > 1 ? `href="#r-${n - 1}"` : 'aria-disabled="true"'}>‹ Назад</a><a href="#r" class="elm">${n} из ${V.length}</a><a class="btn line" ${n < V.length ? `href="#r-${n + 1}"` : 'aria-disabled="true"'}>Дальше ›</a></div>`);
+  $('.sura').classList.add('elv'); $('#back').onclick = () => { location.hash = 'r'; }; paint($('.rl1'));
+  if ($('#rop')) $('#rop').onclick = e => { e.target.disabled = true; e.target.textContent = 'Сохраняю…'; put1({ [next()]: { h: x.h, x: x.x } }, on ? 'Таблица скрыта' : 'Таблица открыта ученикам', on && idOf(x)); };
+}
+
 /* ---------- тасбих ---------- */
 const ZK = [
   ['После намаза', [['سُبْحَانَ اللَّهِ', 'Субханаллах', 'Пречист Аллах', 33], ['الْحَمْدُ لِلَّهِ', 'Альхамдулиллях', 'Хвала Аллаху', 33], ['اللَّهُ أَكْبَرُ', 'Аллаху акбар', 'Аллах велик', 33]]],
@@ -1485,6 +1505,7 @@ function route() {
   const f = location.hash.match(/^#f-([jzdvfm])$/); if (f) return folder(f[1]);
   if (location.hash === '#u' && editor()) return cabinet();
   const el = /^#e(?:-(\d+))?$/.exec(location.hash); if (el) return el[1] ? elPage(+el[1]) : elBook();
+  const rl = /^#r(?:-(\d+))?$/.exec(location.hash); if (rl) return rules(rl[1] ? +rl[1] : 0);
   if (location.hash === '#tasbih') return tasbih();
   if (location.hash === '#ramadan') return ramadan();
   home(); scrollTo(0, 0);
@@ -1506,7 +1527,7 @@ async function fresh0() {
   } catch {}
 }
 // Кнопки бота открывают сразу свой раздел: ?go=b-read, f-d, p (Коран книгой), wrt (написать учителю).
-const GO = (/^(b-(read|ez|t|p)|f-[jzdvfm]|e|e-\d{1,2}|p|p-\d{1,3}|wrt|tasbih|ramadan)$/.exec(new URLSearchParams(location.search).get('go') || '') || [])[1];
+const GO = (/^(b-(read|ez|t|p)|f-[jzdvfm]|r|e|e-\d{1,2}|p|p-\d{1,3}|wrt|tasbih|ramadan)$/.exec(new URLSearchParams(location.search).get('go') || '') || [])[1];
 if (GO) {
   history.replaceState(null, '', location.pathname + (GO === 'wrt' ? '' : '#' + (GO === 'p' ? 'p-' + (+mem.get('page', 0) || 0) : GO)));
   if (GO === 'wrt') { const w = () => { const b = $('#wrt'); if (b && NOTES[0]) b.click(); else setTimeout(w, 300); }; w(); }
