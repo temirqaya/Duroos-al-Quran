@@ -310,3 +310,21 @@ a.bookc{text-decoration:none;color:inherit;box-sizing:border-box}.bookc+.bookc{m
 .rph{text-align:center;text-wrap:balance;margin:4px 0 12px;color:var(--soft)}.rpa{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:16px 0 6px}
 .foot{gap:0 16px}
 .tch b i{font-style:normal;white-space:nowrap}.stack+.hint{margin-top:14px;text-wrap:balance}
+
+/* Главная: слева страница, справа закладки, как ленты в Мусхафе */
+.desk{display:grid;grid-template-columns:minmax(0,1fr) 126px;gap:0 12px;align-items:start;margin:-4px -20px 18px 0}.desk>.voc{grid-column:1/-1;margin:16px 20px 0 0}
+.dl{min-width:0;display:flex;flex-direction:column;gap:10px}.dl>*{margin:0!important}.dl>div:empty{display:none}
+.desk .tabs{display:flex;flex-direction:column;gap:5px;background:none;padding:0;margin:0;border-radius:0;align-items:flex-end}
+.desk .tabs button{width:114px;min-height:44px;padding:0 6px 0 20px;text-align:left;font-size:16.5px;color:#fff;border-radius:0;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,11px 50%);--c:#1d4577;background:linear-gradient(#f0d79c,#f0d79c) 0 3px/100% 1px no-repeat,linear-gradient(#f0d79c,#f0d79c) 0 calc(100% - 3px)/100% 1px no-repeat,var(--c)}
+.desk .tabs button:nth-child(4n+2){--c:#a8233a}.desk .tabs button:nth-child(4n+3){--c:#1b6b75}.desk .tabs button:nth-child(4n){--c:#8a5a1f}
+.desk .tabs button[aria-selected=true]{width:126px;font-weight:700;background:linear-gradient(#f0d79c,#f0d79c) 0 3px/100% 1px no-repeat,linear-gradient(#f0d79c,#f0d79c) 0 calc(100% - 3px)/100% 1px no-repeat,var(--c)}
+.desk .bookc{gap:10px;padding:9px 12px;border-width:1.5px;min-height:58px}.desk .bookc svg{width:34px}.desk .bookc b{font-size:17px;line-height:1.2}.desk .bookc small{display:block;font-size:14.5px;line-height:1.25}
+.desk .td{padding:12px 14px 14px;border-width:1.5px;margin:0}.desk .td h2{font-size:21px}.desk .tk b{font-size:18px}.desk .tb{flex-wrap:wrap}.desk .tb .btn{flex:1 1 100%;min-height:46px}
+.desk #today .wide{font-size:16.5px;padding:0 4px;white-space:nowrap;border-width:1.5px}.desk #today{display:flex;flex-direction:column;gap:10px}.desk #today>*{margin:0}.desk .ann p{font-size:17px}
+.desk .tch{flex-wrap:wrap;gap:8px;padding:10px 14px 12px}.desk .tch b{font-size:16.5px}.desk .tch .wab{flex:1 1 100%;min-height:44px}
+@media(max-width:350px){.desk{grid-template-columns:minmax(0,1fr) 112px;gap:0 8px}.desk .tabs button{width:102px;font-size:15px;padding-left:17px}.desk .tabs button[aria-selected=true]{width:112px}}
+/* Тафсир, перевод, заучивание: список обтекает закладки */
+.desk.side{display:block;float:right;margin:-4px -20px 12px 12px;width:126px}.desk.side>.voc{display:flex;flex-direction:column;align-items:stretch;gap:5px;margin:12px 20px 0 0;padding:0}.desk.side .voc button{min-height:40px;font-size:16px}
+.desk.side~h2{margin:0 0 8px;text-wrap:balance}.desk.side~#find{width:calc(100% - 118px);min-width:0}.desk.side~#rpt{display:flow-root}.desk.side~#rpt .td{margin:0 0 10px}
+.desk.side~.suras{margin-top:6px}.desk.side~.suras li{display:flow-root;container-type:inline-size;min-width:190px}.desk.side~.foot{clear:both}
+@container(max-width:270px){.suras button{grid-template-columns:40px 1fr;gap:10px}.suras .ar{display:none}}
