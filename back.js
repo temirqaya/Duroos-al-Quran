@@ -245,7 +245,7 @@ window.BACK = (() => {
       }
       if (a === 'logout') { session(false); ls.set('st', null); clear(); }
       if (a === 'delete') {
-        const k = q.match(/k=([\d-]+[tpjzdvfm]?)/)[1];
+        const k = q.match(/k=([\d-]+[tpjzdvfme]?)/)[1];
         await commit('Удалён звук: ' + k, now => { const m = now.aud[voice], o = m[k]; if (!o) return; delete m[k]; return [{ path: `data/audio/${voice}${k}_${o[0]}.bin`, sha: null }]; });
       }
       if (a === 'settings') {

@@ -468,11 +468,11 @@ let from = 0; // сура, из которой ушли в папку
 // У суры четыре вкладки в одну строку, в остальных разделах только голос: туда ведёт полка на главной.
 const tabs = (on, w) => `${w === 2 ? '' : `<div class="tabs t4" role="tablist">${['read', 'ez', 't', 'p'].map(k => `<button role="tab" data-t="${k}" aria-selected="${k === on}">${TABS[k]}</button>`).join('')}</div>`}${editor() ? `<div class="voc" role="group" aria-label="Чей голос"><span>Голос</span>${[['w', 'Женский'], ['m', 'Мужской']].map(([v, n]) => `<button data-vo="${v}" aria-pressed="${S.voice === v}">${n}</button>`).join('')}</div>` : ''}`;
 /* ---------- книжная полка ---------- */
-const BOOKS = ['read', 'ez', 't', 'p', 'j', 'z', 'd', 'f', 'v', 'm'];
+const BOOKS = ['e', 'read', 'ez', 't', 'p', 'j', 'z', 'd', 'f', 'v', 'm'];
 const ROSE = `<svg viewBox="0 0 30 30" aria-hidden="true">${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<ellipse cx="23.5" cy="15" rx="6" ry="4.7" transform="rotate(${a} 15 15)" fill="#f0d79c"/>`).join('')}<circle cx="15" cy="15" r="5.6" fill="var(--c)"/><circle cx="15" cy="15" r="2.6" fill="#f0d79c"/></svg>`;
 const shown = k => k !== 'm' || editor() || ((S.kinds || {})[0] || '').includes('m');
-const shelf = () => `<div class="shelf">${BOOKS.filter(shown).map(k => `<button data-bk="${k}" class="c-${k}"><span>${TABS[k]}</span>${ROSE}</button>`).join('')}</div>`;
-document.addEventListener('click', e => { const b = e.target.closest('[data-bk]'), k = b && b.dataset.bk; if (k) { from = 0; location.hash = (FOLD[k] ? 'f-' : 'b-') + k; } });
+const shelf = () => `<div class="shelf">${BOOKS.filter(shown).map(k => `<button data-bk="${k}" class="c-${k}"><span>${k === 'e' ? 'Элифбе' : TABS[k]}</span>${ROSE}</button>`).join('')}</div>`;
+document.addEventListener('click', e => { const b = e.target.closest('[data-bk]'), k = b && b.dataset.bk; if (k) { from = 0; location.hash = k === 'e' ? 'e' : (FOLD[k] ? 'f-' : 'b-') + k; } });
 async function goTab(k) {
   stop();
   if (FOLD[k]) { if (cur) from = cur; else if (!$('.les')) from = 0; location.hash = 'f-' + k; return; }
@@ -489,7 +489,10 @@ async function notes(s) {
   const v = (S.notes || {})[s] || 0;
   if (NOTES[s] && NOTES[s].ver === v) return;
   try { NOTES[s] = { ...EMPTY, ver: v, ...await BACK.notes(s) }; } catch (e) { if (!NOTES[s]) NOTES[s] = { ...EMPTY, ver: -1 }; toast(e.message); }
+  // Первый список 32 фарзов заменён текстом из книги учителей «Элифбе». Если учитель написал свой, остаётся его.
+  if (!s) for (const k in NOTES[0].f || {}) { const o = NOTES[0].f[k]; if (o && o.h === 'Все 32 фарза на одной странице' && /^Фарз это то, что Аллах сделал/.test(o.x)) o.x = F32; }
 }
+const F32 = "# Столпы веры: 6\n1. Вера в Аллаха;\n2. Вера в Его ангелов;\n3. Вера в Его Книги;\n4. Вера в Его посланников;\n5. Вера в Судный День;\n6. Вера в Предопределение, в то, что предопределение добра и зла от Аллаха.\n# Столпы Ислама: 5\n1. Шахада: Свидетельство веры;\n2. Намаз: Выполнение пятикратного намаза;\n3. Пост: Ежегодное соблюдение поста в месяц Рамазан;\n4. Зекят: Выплата состоятельным мусульманином части имущества в пользу нуждающихся;\n5. Хадж: Для тех, у кого есть возможность, – хотя бы раз в жизни.\n# Фарзы малого омовения (абдест): 4\n1. Омыть лицо 1 раз;\n2. Омыть руки, включая локти, 1 раз;\n3. Протереть мокрыми руками 1/4 часть головы;\n4. Омыть ноги, включая щиколотки, 1 раз.\n# Фарзы полного омовения (гусуль): 3\n1. Прополоскать рот;\n2. Прополоскать нос;\n3. Омыть всё тело, не оставляя сухого места.\n# Фарзы тееммума (омовения чистой землёй): 2\n1. Совершить намерение;\n2. Коснуться ладонями чистой земли и протереть лицо, повторно коснуться земли и протереть руки, включая локти.\n# 12 фарзов намаза\n6 – шарты (внешние условия), 6 – рукны (составляющие) намаза.\n# Шарты намаза: 6\n1. Очищение от хадеса, путём совершения омовения (абдест, гусуль, тееммум);\n2. Очищение от неджеса – удаление нечистот с тела, одежды и места моления;\n3. Прикрытие постыдных мест (аврета);\n4. Направление на киблу. Совершение намаза, обратившись в сторону Каабы;\n5. Время: Совершение намаза вовремя;\n6. Намерение: знать какой намаз совершается и желать его совершить.\n# Рукны намаза: 6\n1. Текбир ифтитах: Произнести текбир в начале намаза;\n2. Кыям: Стоять некоторое время во время намаза;\n3. Кыраат: Прочитать аяты Корана во время кыяма;\n4. Руку: Поясной поклон;\n5. Седжде: Земной поклон. Коснуться земли одновременно коленями, руками, лбом, носом, пальцами ног;\n6. Каде ахира: Сидеть в конце намаза время, равное времени прочтения дуа «Эттахиййату».\nИз книги «Учусь читать Коран. Элифбе», 9-е издание";
 const SIZE = '<div class="size"><button id="less" aria-label="Мельче текст">А−</button><button id="more" aria-label="Крупнее текст">А+</button></div>';
 function drawList() {
   document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === tab));
@@ -1220,7 +1223,7 @@ function write(s, a, kd) {
 let mic0 = false; const ANDR = /Android/i.test(navigator.userAgent);
 function one(s, a, kd = '') {
   const k = `${s}-${a}${kd}`, has = (x, y) => !!S.audio[`${x}-${y}${kd}`];
-  openSheet(`${headHtml(`${S.voice === 'm' ? 'Мужской голос. ' : ''}${FOLD[kd] ? esc(NOTES[0][kd][a].h) : !a && !kd && s === 1 ? 'Аузу, один раз для всех сур' : `${kd ? TABS[kd] : IDX[s - 1][0]}, ${a ? 'аят ' + a : kd ? 'о суре' : 'Бисмиллях'}`}`)}${(a || !kd) && !FOLD[kd] ? `<div class="t ar" lang="ar">${ayah(s, !a && s === 1 ? -1 : a)}</div>` : ''}<div id="w"></div><input type="file" id="file" accept="${ACC}" hidden>`);
+  openSheet(`${headHtml(`${S.voice === 'm' ? 'Мужской голос. ' : ''}${kd === 'e' ? `Элифбе, ${a % 100 ? 'слово' : 'страница'} ${a % 100 || a / 100}` : FOLD[kd] ? esc(NOTES[0][kd][a].h) : !a && !kd && s === 1 ? 'Аузу, один раз для всех сур' : `${kd ? TABS[kd] : IDX[s - 1][0]}, ${a ? 'аят ' + a : kd ? 'о суре' : 'Бисмиллях'}`}`)}${kd === 'e' ? (a % 100 ? elCrop(a) : '<p class="hint">Читайте по порядку, справа налево и сверху вниз. После каждого слова сделайте паузу: приложение само разделит запись, и каждое слово можно будет нажать.</p>') : (a || !kd) && !FOLD[kd] ? `<div class="t ar" lang="ar">${ayah(s, !a && s === 1 ? -1 : a)}</div>` : ''}<div id="w"></div><input type="file" id="file" accept="${ACC}" hidden>`);
   paint(sheet);
   const w = $('#w');
   const start = msg => {
@@ -1271,7 +1274,7 @@ function one(s, a, kd = '') {
   $('#file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) use(f); };
   start();
 }
-function refresh(s, a) { if (!s) return $('.les') && drawFolder(); if (cur === s && $('#list')) { const y = scrollY; drawList(); scrollTo(0, y); } }
+function refresh(s, a) { if (!s) return $('.elp') ? elPage(EL.p, true) : $('.les') && drawFolder(); if (cur === s && $('#list')) { const y = scrollY; drawList(); scrollTo(0, y); } }
 
 // Несколько файлов сразу. Номер аята берётся из имени (5.mp3, 002005.mp3), иначе по порядку на пустые места.
 function many(s) {
@@ -1336,6 +1339,61 @@ function settings() {
 }
 
 /* ---------- запуск ---------- */
+/* ---------- Элифбе: книга учителей ---------- */
+// Страницы в папке elifbe, разметка слов в book.json: [название, ширина/высота, [[x, y, ширина, высота в %]]]. Звук: страница p*100, слово p*100+n.
+const EL = { B: null, p: 0, seg: null, u: '', on: false, rec: false, t: 0 }, ea = new Audio();
+const EGR = [[1, 'Буквы и огласовки'], [7, 'Соединение букв'], [12, 'Сукун и шедде'], [16, 'Долгие гласные'], [19, 'Тенвин'], [22, 'Правила чтения'], [28, 'Намаз и дуа'], [33, 'Суры'], [40, '32 фарза']];
+const elLoad = async () => EL.B = EL.B || await (await fetch('elifbe/book.json')).json();
+function elStop() { EL.t++; ea.pause(); document.querySelectorAll('.elc.on').forEach(x => x.classList.remove('on')); const b = $('#elpl'); if (b) b.textContent = 'Слушать страницу'; }
+addEventListener('hashchange', elStop);
+const elKey = a => `0-${a}e`, elHas = a => !!(S.audio || {})[elKey(a)];
+function elCrop(a) { const p = a / 100 | 0, [, r, C] = EL.B[p - 1], [x, y, w, h] = C[a % 100 - 1], W = Math.min(260, 110 * (w * r) / h); return `<div class="eli" style="width:${W}px;height:${W * h / (w * r)}px"><img src="elifbe/${p}.svg" alt="" style="width:${W / w * 100}px;left:${-W * x / w}px;top:${-W / w * y / r}px"></div>`; }
+async function elBook() {
+  stop(); page1('Элифбе', '<p class="wait">Открываю…</p>'); try { await elLoad(); } catch { return $('.wait').textContent = 'Не открылось. Проверьте интернет.'; } if (location.hash !== '#e') return;
+  const last = +mem.get('elp', 0) || 0;
+  $('.xp').innerHTML = `<a class="elb" href="#e-${last || 1}"><img src="elifbe/1.svg" alt=""><span><b>Учусь читать Коран</b><small>Для начинающих. 40 страниц</small><em>${last > 1 ? `Продолжить: страница ${last}` : 'Начать'}</em></span></a>${EGR.map(([n, t], i) => `<section class="ell"><h2>${t}</h2>${EL.B.slice(n - 1, (EGR[i + 1] || [41])[0] - 1).map((x, k) => `<a href="#e-${n + k}"><i>${n + k}</i><span>${esc(x[0])}</span>${elHas((n + k) * 100) ? '<em>голос</em>' : ''}</a>`).join('')}</section>`).join('')}`;
+}
+// Делит запись страницы на слова: берёт самые длинные паузы, их на одну меньше, чем слов.
+async function elSeg(u, n) {
+  const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext, buf = await (await fetch(u)).arrayBuffer();
+  const d = await new Promise((ok, no) => { const p = new Off(1, 1, 44100).decodeAudioData(buf, ok, no); if (p) p.then(ok, no); }), x = d.getChannelData(0), f = d.sampleRate * .01 | 0, e = [];
+  for (let i = 0; i + f <= x.length; i += f) { let t = 0; for (let j = 0; j < f; j += 2) t += x[i + j] * x[i + j]; e.push(Math.sqrt(t / f * 2)); }
+  const top = [...e].sort((a, b) => a - b)[e.length * .9 | 0] || 0; if (top < .002) return null;
+  const v = e.map(y => y > top * .08), a = v.indexOf(true), b = v.lastIndexOf(true), G = []; let q = 0;
+  for (let i = a; i <= b; i++) { if (!v[i]) q++; else { if (q >= 12) G.push([i - q, i]); q = 0; } }
+  G.sort((m, k) => (k[1] - k[0]) - (m[1] - m[0])); if (G.length < n - 1) return null;
+  const len = g => g ? g[1] - g[0] : 0, sure = n < 2 || len(G[n - 2]) >= 1.2 * len(G[n - 1]), C = G.slice(0, n - 1).sort((m, k) => m[0] - k[0]), o = []; let s = a;
+  for (const g of C) { o.push([Math.max(0, s * .01 - .06), g[0] * .01 + .1]); s = g[1]; } o.push([Math.max(0, s * .01 - .06), (b + 1) * .01 + .15]); o.sure = sure; return o;
+}
+const elLit = i => document.querySelectorAll('.elc').forEach((x, k) => x.classList.toggle('on', k === i));
+async function elPage(p, keep) {
+  p = Math.max(1, Math.min(40, p)); stop(); elStop(); try { await elLoad(); } catch { page1('Элифбе', '<p class="wait">Не открылось. Проверьте интернет.</p>'); return; } if (location.hash !== '#e-' + p) return;
+  const [t, r, C] = EL.B[p - 1], ed = editor(), y = scrollY, pa = p * 100; EL.p = p; EL.seg = null; EL.u = ''; if (!keep) EL.rec = false; mem.set('elp', p);
+  const any = elHas(pa) || C.some((_, i) => elHas(pa + i + 1));
+  page1(t, `<div class="elp"><div class="elg" style="aspect-ratio:${r}"><img src="elifbe/${p}.svg" alt="Элифбе, страница ${p}: ${esc(t)}">${C.map(([x, q, w, h], i) => `<button class="elc${ed && elHas(pa + i + 1) ? ' has' : ''}" data-i="${i}" style="left:${x}%;top:${q}%;width:${w}%;height:${h}%" aria-label="Слово ${i + 1}"></button>`).join('')}</div></div>
+    ${elHas(pa) ? '<button class="btn" id="elpl">Слушать страницу</button>' : ''}${ed && C.length ? `<div class="elr"><button class="btn ${elHas(pa) ? 'line' : ''}" id="elw">${elHas(pa) ? 'Записать страницу заново' : 'Озвучить страницу'}</button><button class="btn line" id="elo" aria-pressed="${EL.rec}">${EL.rec ? 'Нажмите слово, чтобы записать' : 'Озвучить одно слово'}</button><p class="hint" id="els"></p></div>` : ''}
+    <div class="eln"><a class="btn line" ${p > 1 ? `href="#e-${p - 1}"` : 'aria-disabled="true"'}>‹ Назад</a><a href="#e" class="elm">${p} из 40</a><a class="btn line" ${p < 40 ? `href="#e-${p + 1}"` : 'aria-disabled="true"'}>Дальше ›</a></div>`);
+  $('.sura').classList.add('elv'); $('#back').onclick = () => { location.hash = 'e'; }; if (keep) scrollTo(0, y);
+  const run = async (u, a, b, lit) => {
+    elStop(); const my = EL.t; if (ea.src !== u) ea.src = u; if (lit !== undefined) elLit(lit);
+    const go = () => { if (my !== EL.t) return; if (ea.ended || b && ea.currentTime >= b) return elStop(); if (lit === undefined && EL.seg) { const k = EL.seg.findIndex(s => ea.currentTime >= s[0] && ea.currentTime < s[1]); elLit(k); } requestAnimationFrame(go); };
+    try { if (ea.readyState < 1) await new Promise((ok, no) => { ea.onloadedmetadata = ok; ea.onerror = no; ea.load(); ea.play().catch(() => {}); }); ea.currentTime = a || 0; await ea.play(); go(); } catch (e) { if (my === EL.t && (!e || e.name !== 'AbortError')) { elStop(); toast('Звук не запустился. Нажмите ещё раз.'); } }
+  };
+  $('.elg').onclick = async e => {
+    const b = e.target.closest('.elc'); if (!b) return; const i = +b.dataset.i, a = pa + i + 1;
+    if (ed && EL.rec) { elStop(); return one(0, a, 'e'); }
+    if (elHas(a)) { elLit(i); try { return run(await BACK.url(elKey(a)), 0, 0, i); } catch (x) { return toast(x.message); } }
+    if (EL.seg && EL.u) return run(EL.u, EL.seg[i][0], EL.seg[i][1], i);
+    elStop(); elLit(i); if (!any && !ed) { const my = EL.t; setTimeout(() => my === EL.t && elLit(-1), 900); }
+  };
+  if ($('#elpl')) $('#elpl').onclick = () => { if (!ea.paused) return elStop(); if (!EL.u) return toast('Голос загружается, секунду.'); run(EL.u); $('#elpl').textContent = 'Остановить'; };
+  if ($('#elw')) $('#elw').onclick = () => { elStop(); one(0, pa, 'e'); };
+  if ($('#elo')) $('#elo').onclick = e => { EL.rec = !EL.rec; e.target.setAttribute('aria-pressed', EL.rec); e.target.textContent = EL.rec ? 'Нажмите слово, чтобы записать' : 'Озвучить одно слово'; };
+  let x0 = 0, y0 = 0; const g = $('.elg'); g.ontouchstart = e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }; g.ontouchend = e => { const d = e.changedTouches[0].clientX - x0, v = e.changedTouches[0].clientY - y0; if (Math.abs(d) > 70 && Math.abs(v) < 50 && e.changedTouches.length === 1 && (!window.visualViewport || visualViewport.scale < 1.05)) location.hash = 'e-' + Math.max(1, Math.min(40, p + (d < 0 ? 1 : -1))); };
+  if (p < 40) new Image().src = `elifbe/${p + 1}.svg`;
+  if (elHas(pa)) try { const u = await BACK.url(elKey(pa)), my = p; if (EL.p !== my) return; EL.u = u; const s = await elSeg(u, C.length).catch(() => null); if (EL.p !== my || EL.u !== u) return; EL.seg = s; const h = $('#els'); if (h) h.textContent = !s ? `Паузы между словами слишком короткие: страница звучит целиком, по словам не разделилась.` : s.sure ? `Запись разделена на ${C.length} ${plural(C.length, 'слово', 'слова', 'слов')}. Нажмите любое и проверьте.` : 'Запись разделилась, но в некоторых местах паузы короткие. Проверьте, нажимая на слова.'; } catch {}
+}
+
 /* ---------- тасбих ---------- */
 const ZK = [
   ['После намаза', [['سُبْحَانَ اللَّهِ', 'Субханаллах', 'Пречист Аллах', 33], ['الْحَمْدُ لِلَّهِ', 'Альхамдулиллях', 'Хвала Аллаху', 33], ['اللَّهُ أَكْبَرُ', 'Аллаху акбар', 'Аллах велик', 33]]],
@@ -1418,6 +1476,7 @@ function route() {
   if (m && +m[1] >= 1 && +m[1] <= 114) return sura(+m[1]);
   const f = location.hash.match(/^#f-([jzdvfm])$/); if (f) return folder(f[1]);
   if (location.hash === '#u' && editor()) return cabinet();
+  const el = /^#e(?:-(\d+))?$/.exec(location.hash); if (el) return el[1] ? elPage(+el[1]) : elBook();
   if (location.hash === '#tasbih') return tasbih();
   if (location.hash === '#ramadan') return ramadan();
   home(); scrollTo(0, 0);
@@ -1439,7 +1498,7 @@ async function fresh0() {
   } catch {}
 }
 // Кнопки бота открывают сразу свой раздел: ?go=b-read, f-d, p (Коран книгой), wrt (написать учителю).
-const GO = (/^(b-(read|ez|t|p)|f-[jzdvfm]|p|p-\d{1,3}|wrt|tasbih|ramadan)$/.exec(new URLSearchParams(location.search).get('go') || '') || [])[1];
+const GO = (/^(b-(read|ez|t|p)|f-[jzdvfm]|e|e-\d{1,2}|p|p-\d{1,3}|wrt|tasbih|ramadan)$/.exec(new URLSearchParams(location.search).get('go') || '') || [])[1];
 if (GO) {
   history.replaceState(null, '', location.pathname + (GO === 'wrt' ? '' : '#' + (GO === 'p' ? 'p-' + (+mem.get('page', 0) || 0) : GO)));
   if (GO === 'wrt') { const w = () => { const b = $('#wrt'); if (b && NOTES[0]) b.click(); else setTimeout(w, 300); }; w(); }
