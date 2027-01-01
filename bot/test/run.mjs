@@ -17,6 +17,8 @@ const pg = await (await fetch(W)).text(); ok('страница «Бот рабо
 if (!hook) console.log('✗ отладка', JSON.stringify(OUT), pg.slice(-420));
 ok('чужой запрос отклонён', (await post({}, 'x')).status === 403);
 await msg(1, '/uchitel'); const T = OUT.map(o => o[1].text || '').join('\n'), l = g => new RegExp(`start=(${g}_\\w+)`).exec(T)[1]; ok('хозяйка и ссылки', !!l('w') && !!l('m'));
+ok('меню говорит, что выключено', /Напоминания выключены/.test(OUT.at(-1)[1].text) && JSON.stringify(OUT.at(-1)[1]).includes('allon'));
+await press(1, 'me'); await press(1, 'me:w'); ok('присылать и мне', /Вам тоже приходит: сёстрам/.test(OUT.at(-1)[1].text)); await press(1, 'me:0'); ok('не присылать мне', /не приходят/.test(OUT.at(-1)[1].text)); await press(9, 'me:w');
 await msg(9, '/uchitel'); ok('чужой не учитель', /только для учителя/.test(OUT.at(-1)[1].text));
 await press(9, 'home'); await press(9, 'home:ios'); ok('ярлык видят все', /Safari/.test(OUT.at(-1)[1].text) && OUT.at(-1)[1].chat_id === 9); await msg(9, '/yarlyk'); ok('команда /yarlyk', /Какой у вас телефон/.test(OUT.at(-1)[1].text)); ok('список команд', OUT.some(o => o[0] === 'setMyCommands'));
 for (let i = 100; i < 160; i++) await msg(i, '/start ' + l(i % 2 ? 'w' : 'm'));

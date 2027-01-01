@@ -77,7 +77,14 @@ const say = (chat, text, rows, edit) => {
   return edit ? api.editMessageText({ ...p, message_id: edit }).catch(e => { if (!/not modified/.test(String(e.description))) return api.sendMessage(p); }) : api.sendMessage(p);
 };
 const btn = (text, callback_data) => ({ text, callback_data }), back = [btn('‹ Меню', 'menu')];
-const menu = (chat, edit) => say(chat, '<b>Меню учителя</b>\n\nНапишите рассылку, и она придёт каждому ученику лично.', [[btn('✍️ Новая рассылка', 'new')], [btn('🗓 Напоминания', 'list')], [btn('🔗 Ссылки для учеников', 'links')], [btn('👥 Ученики', 'users'), btn('👩‍🏫 Учителя', 'staff')], [homeBtn], [openBtn]], edit);
+// В меню сразу видно, придёт ли что-нибудь: сколько напоминаний включено, что ближайшее и приходит ли самому учителю.
+async function menu(chat, edit) {
+  const n = now(), B = []; let off = 0, near = null; for await (const [, b] of all('b:')) { if (!b.on) { off++; continue; } B.push(b); const d = b.d === null ? 0 : (b.d - n.day + 7) % 7; let w = d * 1440 + mins(b.t) - n.min; if (w < 0 || w === 0 && b.last === n.date) w += b.d === null ? 1440 : 10080; if (!near || w < near[0]) near = [w, b]; }
+  let pupils = 0; for await (const _ of all('u:')) pupils++; const me = await kv.get(`u:${chat}`);
+  const day = near && (x => x === 0 ? 'сегодня' : x === 1 ? 'завтра' : DAYS[(n.day + x) % 7].toLowerCase())(Math.floor((n.min + near[0]) / 1440));
+  return say(chat, `<b>Меню учителя</b>\n\n${B.length ? `✅ Напоминаний включено: ${B.length} из ${B.length + off}\nБлижайшее: ${day} в ${near[1].t}, ${WHO[near[1].g]}` : '⏸ <b>Напоминания выключены</b>, ученикам ничего не приходит. Нажмите «Включить напоминания».'}\n👥 Учеников в боте: ${pupils}\n${me ? `🔔 Вам тоже приходит: ${me.g === 'm' ? 'братьям' : 'сёстрам'}` : '🔕 Вам самим напоминания не приходят'}\n\nНапишите рассылку, и она придёт каждому ученику лично.`,
+    [...(off && !B.length ? [[btn('✅ Включить напоминания', 'allon')]] : []), [btn('✍️ Новая рассылка', 'new')], [btn('🗓 Напоминания', 'list')], [btn(me ? '🔕 Не присылать мне' : '🔔 Присылать и мне', me ? 'me:0' : 'me')], [btn('🔗 Ссылки для учеников', 'links')], [btn('👥 Ученики', 'users'), btn('👩‍🏫 Учителя', 'staff')], [homeBtn], [openBtn]], edit);
+}
 const state = { get: id => kv.get(`s:${id}`, { consistent: true }), set: (id, v) => kv.set(`s:${id}`, v, { ttl: 86400 }), del: id => kv.delete(`s:${id}`) };
 const askWho = (chat, id, edit) => say(chat, 'Кому отправить?', [[btn('🌸 Сёстрам', `g:${id}:w`), btn('🌿 Братьям', `g:${id}:m`)], [btn('Всем', `g:${id}:all`)], back], edit);
 const askDay = (chat, id, edit) => say(chat, 'Когда отправлять?', [...(id === 'n' ? [[btn('🚀 Сейчас', 'now')]] : []), [btn('Каждый день', `d:${id}:x`)], [1, 2, 3, 4].map(d => btn(SHORT[d], `d:${id}:${d}`)), [5, 6, 0].map(d => btn(SHORT[d], `d:${id}:${d}`)), back], edit);
@@ -190,6 +197,11 @@ export async function onButton(q) {
   if (!chat || !await isAdmin(id)) return done('Это меню только для учителя');
   const get = () => kv.get(`b:${x}`, { consistent: true });
   if (a === 'menu') { await state.del(id); await done(); return menu(chat, mid); }
+  if (a === 'me') {
+    if (x === '0') { await kv.delete(`u:${id}`); await done('Больше не приходит'); return menu(chat, mid); }
+    if (x === 'w' || x === 'm') { await kv.set(`u:${id}`, { g: x, n: nameOf(q.from) }); await done('Готово, будет приходить и вам'); return menu(chat, mid); }
+    await done(); return say(chat, 'Какие напоминания присылать вам?', [[btn('🌸 Как сёстрам', 'me:w'), btn('🌿 Как братьям', 'me:m')], back], mid);
+  }
   if (a === 'list') { await state.del(id); await done(); return list(chat, mid); }
   if (a === 'links') { await done(); return links(chat, mid); }
   if (a === 'relink') { await kv.delete('links'); await done('Старые ссылки больше не работают'); return links(chat, mid); }
