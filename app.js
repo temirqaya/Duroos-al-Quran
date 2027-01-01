@@ -758,16 +758,16 @@ document.addEventListener('click', e => {
 
 /* ---------- авторы и значок на экране ---------- */
 // Instagram учителей: w для женщин, m для мужчин.
-const INSTA = { w: 'leyla_umerova_', m: 'emirasan.umerov' }, insta = g => INSTA[g] ? `https://www.instagram.com/${INSTA[g]}/` : '';
+const INSTA = { w: 'leyla_umerova_', m: 'emirasan.umerov', e: 'the.fadhakkir' }, insta = g => INSTA[g] ? `https://www.instagram.com/${INSTA[g]}/` : '';
 const igl = g => `<a class="iga" href="${insta(g)}" target="_blank" rel="noopener">@${INSTA[g]}</a>`;
 // Вкладка «Кто мы»: каждый говорит о себе сам. Менять здесь.
 const BIO = [
   ['w', 'Умерова Лиля Руштиевна', 'Магистр теологии и филологии', 'Обучаю чтению Корана за 12 уроков. Готовлю будущих преподавателей Корана.'],
   ['m', 'Умеров Эмир-Асан Сабриевич', 'Учитель Корана, теолог, психолог', 'Обучаю чтению Корана. Консультирую взрослых, детей и подростков, помогаю семьям.'],
-  ['', 'Эльмаза Темиркалиева', 'Основатель проекта the.fadhakkir', 'Ученица этих прекрасных учителей. Сделала для них дизайн, сайт и бота.']];
+  ['e', 'Эльмаза Темиркалиева', 'Сделала дизайн, сайт и бота', 'Мой проект:']];
 function whoWe() {
   const card = ([g, n, t, x]) => `<div class="bio"><b>${n}</b><em>${t}</em><p>${x}</p>${g ? igl(g) : ''}</div>`;
-  openSheet(`${headHtml('Кто мы')}<section class="bios"><h3>Идея и задумка</h3>${BIO.slice(0, 2).map(card).join('')}<h3>Дизайн, сайт и бот</h3>${card(BIO[2])}</section><div class="stack"><button class="btn" onclick="closeSheet()">Закрыть</button></div>`);
+  openSheet(`${headHtml('Кто мы')}<section class="bios"><h3>Идея и задумка</h3>${BIO.slice(0, 2).map(card).join('')}<h3>Дизайн и составление</h3>${card(BIO[2])}</section><div class="stack"><button class="btn" onclick="closeSheet()">Закрыть</button></div>`);
 }
 document.addEventListener('click', e => { if (e.target.closest('#who')) whoWe(); });
 // Слова учителей на странице «О приложении». Учитель может заменить их своими: NOTES[0].o[1]
