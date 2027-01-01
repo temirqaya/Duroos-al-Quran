@@ -139,13 +139,6 @@ const HOME = {
 const home = (chat, k) => k ? say(chat, `<b>Ярлык на ${k === 'ios' ? 'iPhone' : 'Android'}</b>\n\n${HOME[k][1].map((x, i) => `${i + 1}. ${x}`).join('\n\n')}\n\n🔗 <code>${SITE}</code>\n\nПотом откройте новый значок и один раз введите свой код. Дальше уроки открываются одним нажатием.`, [[btn(`У меня ${k === 'ios' ? 'Android' : 'iPhone'}`, `home:${k === 'ios' ? 'and' : 'ios'}`)]])
   : say(chat, '<b>Уроки как приложение</b> 📲\n\nНа экране телефона появится значок «Уроки Корана», и открывать бота каждый раз не придётся.\n\nКакой у вас телефон?', [[btn(HOME.ios[0], 'home:ios'), btn(HOME.and[0], 'home:and')]]);
 
-// Сразу после старта приходит последнее напоминание, чтобы не ждать следующего.
-async function fresh(chat, g) {
-  const n = now(); let best = null;
-  for await (const [, b] of all('b:')) { if (!b.on || b.g !== 'all' && b.g !== g) continue; const w = (b.d === null ? 0 : (n.day - b.d + 7) % 7) * 1440 + n.min - mins(b.t), ago = w < 0 ? w + (b.d === null ? 1440 : 10080) : w; if (!best || ago < best[0]) best = [ago, b]; }
-  if (best) await sendContent(chat, best[1].c).catch(e => console.error(String(e)));
-}
-
 /* ---------- сообщения ---------- */
 const nameOf = u => [u.first_name, u.last_name].filter(Boolean).join(' ') || 'Без имени';
 export async function onMessage(m) {
@@ -156,10 +149,10 @@ export async function onMessage(m) {
     if (p.startsWith('t_') && !adm) { const k = `t:${key}`; if (key && await kv.get(k, { consistent: true })) { await kv.delete(k); await kv.set('admins', [...await admins(), { id, n: nameOf(m.from) }]); await hello(chat, 'Вы добавлены как учитель. Чтобы открыть своё меню, напишите слово «учитель».'); return; } }
     if (/^[wm]_/.test(p)) {
       const l = await kv.get('links'), g = p[0];
-      if (l && key && l[g] === key) { await kv.set(`u:${id}`, { g, n: nameOf(m.from) }); await hello(chat, g === 'w' ? 'Рады видеть вас на уроках, сестра!' : 'Рады видеть вас на уроках, брат!', true); return fresh(chat, g); }
+      if (l && key && l[g] === key) { await kv.set(`u:${id}`, { g, n: nameOf(m.from) }); await hello(chat, g === 'w' ? 'Рады видеть вас на уроках, сестра!' : 'Рады видеть вас на уроках, брат!', true); return; }
     }
     if (adm) await state.del(id); // учитель входит как все, его меню открывает только слово «учитель»
-    const u = await kv.get(`u:${id}`); await hello(chat, '', !!u); return fresh(chat, u && u.g);
+    return hello(chat, '', !!await kv.get(`u:${id}`));
   }
   if (text === '/stop') { await kv.delete(`u:${id}`); return say(chat, 'Напоминания больше не придут. Чтобы вернуть их, откройте ещё раз ссылку, которую дал учитель.', [[openBtn]]); }
   if (text === '/yarlyk') return home(chat);
