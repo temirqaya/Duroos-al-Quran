@@ -65,7 +65,7 @@ window.BACK = (() => {
   const unpack = o => setRing(un64(o.c), o.w && un64(o.w), o.m && un64(o.m));
   const path = k => `data/audio/${voice}${k}_${A()[k][0]}.bin`;
   async function view() {
-    const v = { ready: !!site.box, title: site.title || '', src: site.src || '', role };
+    const v = { ready: !!site.box, title: site.title || '', src: site.src || '', role, lg: site.lg || '', lx: site.lx || {} };
     if (role) { v.g = voice; v.audio = {}; for (const k in A()) v.audio[k] = A()[k]; }
     if (role) { v.notes = { ...site.n }; v.kinds = { ...site.k }; }
     if (role === 'editor') { v.voice = voice; v.code = td.decode(await open(keys.w, un64(site.code))); v.codeM = site.codeM ? td.decode(await open(keys.w, un64(site.codeM))) : ''; }
@@ -203,6 +203,14 @@ window.BACK = (() => {
         return f;
       });
       return { notes: { ...site.n }, kinds: { ...site.k } };
+    },
+    // Языки: открыть или закрыть язык ученикам и сохранить исправления учителя. Пустая строка возвращает слово из словаря.
+    async lang(k, o) {
+      await commit('Языки', now => {
+        if ('on' in o) now.lg = ['c', 't'].filter(x => x === k ? o.on : (now.lg || '').includes(x)).join('');
+        if (o.x) { now.lx = now.lx || {}; const m = now.lx[k] = now.lx[k] || {}; for (const r in o.x) o.x[r] ? m[r] = o.x[r].slice(0, 600) : delete m[r]; }
+      });
+      return view();
     },
     async api(a, b, q) {
       if (!crypto.subtle) throw Error('Откройте сайт по адресу, который начинается с https.');

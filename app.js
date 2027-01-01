@@ -17,7 +17,8 @@ let S = {}, IDX = [], text = {}, filter = 'all', find = '';
 const api = (a, body, q = '') => BACK.api(a, body, q);
 let tt;
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3500); }
-const editor = () => S.role === 'editor';
+const PRV = LNG.ses(); // учитель смотрит приложение глазами ученика на другом языке
+const editor = () => S.role === 'editor' && !PRV;
 // Аузу хранится как 1-0 и звучит перед каждой сурой. Бисмиллях без своей записи берётся из Фатихи, 1-1.
 const akey = (s, a, k = '') => k || a > 0 ? `${s}-${a}${k}` : a < 0 ? '1-0' : s === 1 || s === 9 ? '' : S.audio[`${s}-0`] ? `${s}-0` : '1-1';
 // Мужской голос для чтения берётся по ссылке, аят за аятом. Своя запись мужчины, если она поставлена на аят, важнее.
@@ -167,7 +168,7 @@ function home() {
     const q = find.trim().toLowerCase().replace(/ё/g, 'е');
     const rows = IDX.map((x, i) => ({ s: i + 1, x, n: voiced(i + 1) })).filter(r =>
       (nt ? ed || okT(r.s) : tab === 'ez' ? r.n || ed : ed ? filter === 'all' || filter === 'part' && r.n && r.n < r.x[2] || filter === 'full' && r.n === r.x[2] : r.n) &&
-      (!q || String(r.s) === q || r.x[0].toLowerCase().replace(/[- ]/g, '').includes(q.replace(/[- ]/g, ''))));
+      (!q || String(r.s) === q || [r.x[0], LNG.t(r.x[0])].some(w => w.toLowerCase().normalize('NFD').replace(/[- '\u0300-\u036f]/g, '').replace(/ı/g, 'i').includes(q.normalize('NFD').replace(/[- '\u0300-\u036f]/g, '').replace(/ı/g, 'i')))));
     $('.suras').innerHTML = rows.map(({ s, x, n }) => `<li><button data-s="${s}"><span class="num ${n === x[2] ? 'full' : ''}">${s}</span><span><b>${x[0]}</b><small>${sub(s, x, n) || (n === x[2] ? `${ayat(n)}, вся сура` : n || !ed ? `${n} из ${x[2]} ${plural(x[2], 'аята', 'аятов', 'аятов')}` : ayat(x[2]))}</small></span><span class="ar" lang="ar">${x[1]}</span></button></li>`).join('')
       || `<li class="empty">${q ? 'Такой суры в списке нет.' : ed ? 'Здесь пока пусто.' : nt ? `${TABS[tab]} скоро появится, ин ша Аллах.` : 'Первые аяты скоро появятся. Загляните позже, ин ша Аллах.'}</li>`;
   };
@@ -183,7 +184,7 @@ function home() {
     if (b) { jump = b.dataset.a ? +b.dataset.a : 0; if (jump) tab = 'read'; location.hash = 's-' + b.dataset.s; }
   };
 }
-async function logout() { try { await api('logout', {}); } catch {} S.role = ''; mem.set('last', ''); location.hash = ''; route(); }
+async function logout() { if (PRV) { LNG.ses(''); location.hash = 'lang-' + PRV; location.reload(); return; } try { await api('logout', {}); } catch {} S.role = ''; mem.set('last', ''); location.hash = ''; route(); }
 
 /* ---------- сура ---------- */
 let jump = 0, cur = 0, tab = 'read', open = new Set, ezS = 0, ezA = 0, pk = {}; // pk: сколько слов спрятанного аята уже подсмотрели. ezS: сура, где страница заучивания уже открыта, ezA: выбранный аят
@@ -830,7 +831,7 @@ document.addEventListener('click', e => { if (e.target.closest('#who')) whoWe();
 const ABOUT = "Ассаляму алейкум ва рахматуллахи ва баракятух, дорогие ученики!\n# Наша мечта\nЭту мечту мы носили в сердце годами. О ней мы просили Аллаха в дуа, когда ещё не знали, как она сбудется.\nМы мечтали, чтобы Коран зазвучал в каждом доме. Чтобы мама учила аят, пока спит её малыш. Чтобы тот, кто живёт далеко, слышал учителя так, будто сидит рядом. Чтобы никто не говорил: «Мне уже поздно».\nГоды шли, а мечта не уходила. Она ждала своего часа.\nИ Аллах открыл для неё дверь.\nСегодня вы держите нашу мечту в руках. Каждый аят здесь мы открываем для вас. И когда вы повторяете его вслед за нами, она сбывается снова.\nМы не знаем вас всех по имени. Но мы просим за вас в каждом дуа.\nЭтот хизмет, наш труд ради Корана, мы делаем как садака джария. Это доброе дело, награда за которое, ин ша Аллах, продолжается и после смерти человека (хадис у Муслима, 1631).\nЗа каждую прочитанную букву Книги Аллаха даётся награда, и она умножается в десять раз (хадис у ат-Тирмизи, 2910).\nПусть каждая буква, которую вы здесь выучите, станет наградой и для вас, и для всех, кто вложил сюда свой труд.\nرَبَّنَا تَقَبَّلۡ مِنَّآ إِنَّكَ أَنتَ ٱلسَّمِيعُ ٱلۡعَلِيمُ | 2:127 | Господь наш! Прими от нас. Поистине, Ты Слышащий, Знающий.\nО Аллах! Прими этот труд и сделай его искренним, только ради Тебя.\nО Аллах! Сделай Коран светом наших сердец, утешением в печали и спутником на всю жизнь.\nО Аллах! Облегчи чтение тому, кому трудно, и дай терпения тому, кто только начинает.\nО Аллах! Сделай каждую выученную здесь букву садакой джария для наших родителей, наших учителей и всех, кто помогал.\nО Аллах! Сделай Коран нашим заступником в Судный день и собери нас вместе в Раю.\nرَبَّنَا ٱغۡفِرۡ لِي وَلِوَٰلِدَيَّ وَلِلۡمُؤۡمِنِينَ يَوۡمَ يَقُومُ ٱلۡحِسَابُ | 14:41 | Господь наш! Прости меня, моих родителей и верующих в День расчёта.\nАмин.\nНе забывайте нас в своих дуа. А то, что выучили, передайте дальше: лучший из вас тот, кто изучает Коран и обучает ему других (хадис у аль-Бухари, 5027).\nС любовью к вам, ваши учителя";
 // Внизу страницы входа те же круглые кнопки, что и на главной.
 const foot = () => { const c = (a, k, n) => `<button type="button" ${a}><i><svg viewBox="0 0 48 48" aria-hidden="true">${RI[k]}</svg></i>${n}</button>`;
-  return `<div class="rnd gtf">${c('id="who"', 'who', 'Кто мы')}${c('id="abt"', 'abt', 'О работе')}${c('class="rmd"', 'rmd', 'Напомнить')}${alone() || inTg ? '' : c('class="inst"', 'inst', 'На экран')}</div>`; };
+  return `<div class="rnd gtf">${c('id="who"', 'who', 'Кто мы')}${c('id="abt"', 'abt', 'О работе')}${c('class="rmd"', 'rmd', 'Напомнить')}${alone() || inTg ? '' : c('class="inst"', 'inst', 'На экран')}</div>${LNG.pick(S)}`; };
 const srcs = () => { const q = QARI.on && S.g === 'm', R = [...(S.src ? [['Пояснения', esc(S.src)]] : []), ['Тафсир', '«Аль-Мухтасар», Центр тафсира, QuranEnc.com'], ['Перевод', 'Центр переводов «Рувад», QuranEnc.com, версия 1.0.1'], ...(q ? [['Чтение', `${QARI.name}, <a href="${QARI.site}" target="_blank" rel="noopener">${QARI.site.replace(/^https:..(www.)?/, '')}</a>`]] : []), ['Почерк', 'Мусхаф, Süleyman Feyzullahoğlu'], ...(q ? [['Слова', 'Quran Word Timings, CC BY 4.0']] : [])];
   return `<dl class="srcl">${R.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`; };
 async function about() {
@@ -881,7 +882,7 @@ const RI = {
   inst: '<rect x="12" y="4" width="24" height="40" rx="5"/><path d="M24 15v14M17 22h14"/>' };
 function lks() {
   const t = NOTES[0] && !editor() ? teach() : {}, c = (k, n, a = '') => a ? `<a id="${k}" href="${a}" target="_blank" rel="noopener">${ri(k)}${n}</a>` : `<button type="button" ${k === 'inst' ? 'class="inst"' : `id="${k}"`}>${ri(k)}${n}</button>`, ri = k => `<i><svg viewBox="0 0 48 48" aria-hidden="true">${RI[k]}</svg></i>`;
-  return `<div id="lks">${t.n ? `<p>Ваш учитель: <b>${esc(t.n)}</b></p>` : ''}<div class="rnd">${t.tel ? c('wrt', 'Написать') : ''}${inTg ? '' : c('tgb', 'Бот', botUrl())}${c('who', 'Кто мы')}${c('abt', 'О работе')}${alone() || inTg ? '' : c('inst', 'На экран')}</div></div>`;
+  return `<div id="lks">${t.n ? `<p>Ваш учитель: <b>${esc(t.n)}</b></p>` : ''}<div class="rnd">${t.tel ? c('wrt', 'Написать') : ''}${inTg ? '' : c('tgb', 'Бот', botUrl())}${c('who', 'Кто мы')}${c('abt', 'О работе')}${alone() || inTg ? '' : c('inst', 'На экран')}</div>${editor() ? '' : LNG.pick(S)}</div>`;
 }
 document.addEventListener('click', e => { if (e.target.closest('#wrt')) tell(Object.keys(NOTES[0].z).map(Number).sort((a, b) => b - a).find(x => DONE.has(x))); });
 async function today() {
@@ -921,9 +922,10 @@ const MSG = { // готовые письма учителю: название к
   q: ['Есть вопрос', () => 'У меня вопрос по уроку: '],
   n: ['Не смогу прийти', f => `Сегодня я не смогу быть на уроке. Простите, пожалуйста. Подскажите, что мне ${f ? 'выучить самой' : 'выучить самому'}.`]
 };
+const LT = s => s.split('\n').map(l => LNG.t(l.trim()) + (/ $/.test(l) ? ' ' : '')).join('\n');
 function tell(a, kind) {
   const m = NOTES[0].z[a] || {}, { tel, n: tn } = teach(), f = S.g !== 'm'; let k = kind || 'z', own = false;
-  const txt = n => `Ассаляму алейкум, оджам!${n ? `\nЭто ${n}${n.endsWith('.') ? '' : '.'}` : ''}\n${MSG[k][1](f, m)}${k === 'q' ? '' : '\nПусть Аллах будет доволен вами!'}`;
+  const txt = n => LT(`Ассаляму алейкум, оджам!${n ? `\nЭто ${n}${n.endsWith('.') ? '' : '.'}` : ''}\n${MSG[k][1](f, m)}${k === 'q' ? '' : '\nПусть Аллах будет доволен вами!'}`);
   openSheet(`${headHtml('Написать учителю')}${tn ? `<p class="hint">Кому: ${esc(tn)}</p>` : ''}<div class="chips ms">${Object.keys(MSG).map(x => `<button data-k="${x}" aria-pressed="${x === k}">${MSG[x][0]}</button>`).join('')}</div><label for="mn">Ваше имя</label><input id="mn" maxlength="40" autocomplete="off" value="${esc(mem.get('me', ''))}" placeholder="Например: Амина"><label for="mt">Сообщение<small>Можно поправить своими словами.</small></label><textarea id="mt" rows="6"></textarea><div class="stack"><a class="btn" id="wa" target="_blank" rel="noopener">Открыть WhatsApp</a><button class="btn line" id="cpy">Скопировать</button><button class="t2" id="lat">Позже</button></div>`);
   const upd = () => { $('#wa').href = waUrl(tel, $('#mt').value); }, put = () => { $('#mt').value = txt($('#mn').value.trim()); own = false; upd(); }; put();
   $('.ms').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; k = b.dataset.k; $('.ms').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); put(); };
@@ -1353,7 +1355,7 @@ function settings() {
     <label for="t4">Подпись к своему тафсиру<small>Это увидят ученики.</small></label><input id="t4" name="src" maxlength="200" autocomplete="off" value="${esc(S.src || '')}">
     ${[['w', 'женщин'], ['m', 'мужчин']].map(([g, n]) => { const t = leyla((NOTES[0] && NOTES[0].o[0] || {})[g]) || {}; return `<label for="n${g}">Учитель для ${n}<small>Имя, WhatsApp с кодом страны и ссылка на бота для этой группы.</small></label><input id="n${g}" name="n${g}" maxlength="60" autocomplete="off" placeholder="Имя" value="${esc(t.n || '')}"><input name="t${g}" type="tel" maxlength="20" autocomplete="off" aria-label="WhatsApp" placeholder="+7…" value="${esc(t.tel || '')}"><input name="b${g}" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Ссылка на бота" placeholder="Ссылка на бота" value="${t.bot ? `${BOT}?start=${esc(t.bot)}` : ''}">`; }).join('')}
     <label for="t3">Новый пин-код для этого телефона<small>Оставьте пустым, если менять не нужно.</small></label><input id="t3" name="pin" inputmode="numeric" maxlength="12" autocomplete="off">
-    <p class="err" role="alert"></p><div class="stack"><button class="btn">Сохранить</button><button type="button" class="btn line" id="lo">Выйти</button></div></form>`);
+    <p class="err" role="alert"></p><div class="stack"><button class="btn">Сохранить</button><button type="button" class="btn line" id="lgb">Языки приложения</button><button type="button" class="btn line" id="lo">Выйти</button></div></form>`);
   submit($('#sheet form'), async f => {
     const T = {}; for (const g of ['w', 'm']) { const n = f['n' + g].value.trim(), tel = f['t' + g].value.trim(), q = tel.replace(/\D/g, ''); if (tel && (q.length < 10 || q.length > 15)) throw Error('Проверьте номер WhatsApp: нужен полный, с кодом страны.'); const bl = f['b' + g].value.trim(), bk = (/duroos_alquran_bot\?start=([a-z]_\w+)/.exec(bl) || [])[1] || '';
       if (bl && !bk) throw Error('Ссылку на бота скопируйте целиком: в боте «Учитель», «Ссылки для учеников».');
@@ -1363,6 +1365,7 @@ function settings() {
     S = await api('settings', { title: f.title.value, code: f.code.value.trim(), pin: f.pin.value.trim(), src: f.src.value.trim(), codeM: f.codeM.value.trim() });
     await notes(0); if (JSON.stringify(T) !== JSON.stringify(NOTES[0].o[0] || {})) { const r = await BACK.note(0, 'o', 0, T.w || T.m ? T : ''); S.notes = r.notes; S.kinds = r.kinds; }
     closeSheet(); home(); toast('Сохранено'); });
+  $('#lgb').onclick = () => { closeSheet(); location.hash = 'lang-c'; };
   $('#lo').onclick = () => { closeSheet(); logout(); };
 }
 
@@ -1543,6 +1546,7 @@ function route() {
   if (location.hash === '#u' && editor()) return cabinet();
   const el = /^#e(?:-(\d+))?$/.exec(location.hash); if (el) return el[1] ? elPage(+el[1]) : elBook();
   const rl = /^#r(?:-(\d+))?$/.exec(location.hash); if (rl) return rules(rl[1] ? +rl[1] : 0);
+  const lp = /^#lang-([ct])$/.exec(location.hash); if (lp && editor()) return langs(lp[1]);
   if (location.hash === '#azan') return azan();
   if (location.hash === '#tasbih') return tasbih();
   if (location.hash === '#ramadan') return ramadan();
@@ -1573,6 +1577,6 @@ if (GO) {
 fresh0(); document.addEventListener('visibilitychange', () => { if (!document.hidden) fresh0(); });
 (async () => {
   const z = mem.get('size'); if (z) document.documentElement.style.setProperty('--ar', z + 'px');
-  try { const [i, s] = await Promise.all([fetch('quran/index.json').then(r => r.json()), api('state')]); IDX = i; S = s; route(); }
+  try { const [i, s] = await Promise.all([fetch('quran/index.json').then(r => r.json()), api('state')]); IDX = i; S = s; LNG.start(S); route(); }
   catch (x) { app.innerHTML = '<p class="wait"></p>'; $('.wait').textContent = 'Сайт не открылся: ' + x.message; }
 })();
