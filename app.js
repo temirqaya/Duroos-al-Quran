@@ -212,7 +212,7 @@ async function sura(s) {
     if (b.id === 'asb') { fetch('quran/pages.json').then(r => r.json()).then(j => { PGS = j; location.hash = 'p-' + j.s[cur - 1]; }, () => toast('Не открылось. Проверьте интернет.')); return; }
     if (b.id === 'hear') { if (rev) return reveal(true); for (let a = -1; a <= text[s].length; a++) if (has(s, a)) { rev = { s, a }; return play(s, a); } return; }
     if (b.id === 'less') size(-4); if (b.id === 'more') size(4); if (b.id === 'many') many(s);
-    if (b.id === 'hide') { const all = [...document.querySelectorAll('#list .a[data-a]')].map(x => +x.dataset.a); open = open.size ? new Set : new Set(all); refresh(s); }
+    if (b.id === 'hide') { const all = [...document.querySelectorAll('#list .a[data-a]')].map(x => +x.dataset.a); if (open.size) stop(); open = open.size ? new Set : new Set(all); refresh(s); }
   };
   $('#list').onclick = e => {
     const el = e.target.closest('.a[data-a]'); if (!el) return;
@@ -220,7 +220,7 @@ async function sura(s) {
     const k = tab === 't' || tab === 'p' ? tab : '';
     if (e.target.closest('.set')) return a < 0 && !k ? one(1, 0) : one(s, a, k);
     if (e.target.closest('.wr')) return write(s, a, k);
-    if (e.target.closest('.see')) { open.has(a) ? open.delete(a) : open.add(a); return refresh(s); }
+    if (e.target.closest('.see')) { if (open.has(a)) { open.delete(a); stop(); } else open.add(a); return refresh(s); }
     if (e.target.closest('.know')) { const id = `${s}-${a}`; if (EZ.has(id)) EZ.delete(id); else { EZ.add(id); snd(soft); } mem.set('ez', JSON.stringify([...EZ])); learn(s, a, EZ.has(id)); return refresh(s); }
     if (k) { if (e.target.closest('.ls')) play(s, a, true, k); else if (a && has(s, a) && !e.target.closest('.tx,.ed')) play(s, a, true); return; }
     if (tab === 'ez' && !e.target.closest('.ls,.num')) { if (!rvw && !e.target.closest('.ed')) { ezA = ezA === a ? 0 : a; refresh(s); } return; }
@@ -572,7 +572,7 @@ function drawEz() {
   $('#list').innerHTML = (rvw ? '<p class="rph">Прочитайте по памяти, потом откройте и сверьте.</p>' : L.length ? `<div class="meter ez"><i style="width:${k / L.length * 100}%"></i></div><p class="hint ezh">Нажмите на аят, и под ним появятся кнопки.</p>` : '<p class="soon">Аяты для заучивания скоро появятся.</p>') + head + L.map(a => {
     const kn = EZ.has(`${s}-${a}`), op = open.has(a);
     return `<div class="a ${rvw ? '' : 'pgz'} ${kn ? 'kn' : ''} ${!rvw && ezA === a ? 'sel' : ''} ${has(s, a) ? 'has' : ''} ${P.s === s && P.a === a && !P.k ? 'on' : ''}" data-a="${a}">${has(s, a) ? `<button class="num" aria-label="Слушать аят ${a}">${a}</button>` : `<span class="num">${a}</span>`}<div class="t ar" lang="ar">${op ? ayah(s, a) : ayah(s, a).replace('<canvas ', '<canvas data-h="1" ')}</div>
-      <div class="ed two"${rvw || ezA === a ? '' : ' hidden'}>${has(s, a) ? '<button class="btn line ls">Слушать</button>' : ''}<button class="btn line see">${op ? 'Спрятать' : 'Открыть'}</button>${rvw ? '' : `<button class="btn ${kn ? '' : 'line'} know" aria-pressed="${kn}">${kn ? 'Знаю ✓' : 'Знаю'}</button>`}</div></div>`;
+      <div class="ed two"${rvw || ezA === a ? '' : ' hidden'}>${has(s, a) && op ? '<button class="btn line ls">Слушать</button>' : ''}<button class="btn line see">${op ? 'Спрятать' : 'Открыть'}</button>${rvw ? '' : `<button class="btn ${kn ? '' : 'line'} know" aria-pressed="${kn}">${kn ? 'Знаю ✓' : 'Знаю'}</button>`}</div></div>`;
   }).join('') + (rvw ? `<div class="rpa"><button class="btn" id="ry">Помню</button><button class="btn line" id="rn">${S.g === 'm' ? 'Забыл' : 'Забыла'}</button></div>` : '');
   if (rvw) { $('#ry').onclick = () => answer(true); $('#rn').onclick = () => answer(false); }
   paint($('#list'));
@@ -971,7 +971,10 @@ au.onerror = () => {
 };
 const P = { s: 0, a: -9, k: '', left: 0, rep: +mem.get('rep', 1), speed: +mem.get('speed', 1) };
 const REPS = [1, 3, 5, 10, 0], SPEEDS = [1, .85, .7];
+// Заучивание: спрятанный аят не звучит, чтение останавливается перед ним.
+const mute = (s, a) => tab === 'ez' && cur === s && a > 0 && !open.has(a) && !!$('#hide');
 function play(s, a, toggle, k = '') {
+  if (!k && mute(s, a)) { stop(); return toast('Аят спрятан. Сначала откройте его.'); }
   if (toggle && P.s === s && P.a === a && P.k === k && au.src && !au.src.endsWith('silent.mp3')) return au.paused ? au.play().catch(noPlay) : au.pause();
   P.s = s; P.a = a; P.k = k; P.left = k ? 1 : P.rep;
   start(akey(s, a, k), s, a, k);
@@ -1021,7 +1024,7 @@ function mark(scroll) {
   const r = el.getBoundingClientRect();
   if (scroll && (r.top < 80 || r.bottom > innerHeight - 110)) el.scrollIntoView({ block: r.height > innerHeight * .6 ? 'start' : 'center', behavior: 'smooth' });
 }
-function step(d) { if (!P.s) return false; for (let a = P.a + d; a >= (P.k ? 0 : -1) && a <= IDX[P.s - 1][2]; a += d) if (has(P.s, a, P.k)) { play(P.s, a, false, P.k); return true; } return false; }
+function step(d) { if (!P.s) return false; for (let a = P.a + d; a >= (P.k ? 0 : -1) && a <= IDX[P.s - 1][2]; a += d) if (has(P.s, a, P.k)) { if (!P.k && mute(P.s, a)) return false; play(P.s, a, false, P.k); return true; } return false; }
 function drawBar() {
   if (!P.s) return;
   bar.hidden = false; document.body.classList.add('pl');
