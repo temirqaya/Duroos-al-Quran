@@ -1016,10 +1016,10 @@ au.onerror = () => {
 };
 const P = { s: 0, a: -9, k: '', left: 0, rep: +mem.get('rep', 1), speed: +mem.get('speed', 1) };
 const REPS = [1, 3, 5, 10, 0], SPEEDS = [1, 1.5, 2, .7, .85];
-// Заучивание: у спрятанного аята звучит только первое слово, подсказка. Чтение по порядку останавливается перед ним.
+// Заучивание: спрятанный аят не звучит совсем. Чтение по порядку останавливается перед ним.
 const mute = (s, a) => tab === 'ez' && cur === s && a > 0 && !open.has(a) && !!$('#hide');
 function play(s, a, toggle, k = '') {
-  if (!k && mute(s, a)) return word1(s, a);
+  if (!k && mute(s, a)) { stop(); mark(); return toast('Сначала нажмите «Открыть»'); }
   if (toggle && P.s === s && P.a === a && P.k === k && au.src && !au.src.endsWith('silent.mp3')) return au.paused ? au.play().catch(noPlay) : au.pause();
   P.s = s; P.a = a; P.k = k; P.left = k ? 1 : P.rep;
   start(akey(s, a, k), s, a, k);
@@ -1125,17 +1125,6 @@ function follow() {
     if (c && c.L) { let q = 0, ln = 0; for (; ln < c.L.length; ln++) { q += c.L[ln].length; if (i < q) break; } if (ln !== c.ln) { c.ln = ln; const y = c.getBoundingClientRect().top + c.em * (1.25 + ln * 1.85); if (y > innerHeight - 150 || y < 90) scrollBy({ top: y - innerHeight * .4, behavior: 'smooth' }); } }
   }
   loop = requestAnimationFrame(follow);
-}
-// Первое слово спрятанного аята: сначала узнаём, где оно кончается, потом играем ровно до этого места.
-async function word1(s, a) {
-  stop(); const my = turn, k = akey(s, a); P.left = 1;
-  if (!opened) { au.src = 'silent.mp3'; au.play().then(() => { opened = true; }, () => {}); }
-  try {
-    const u = qari(k) || BACK.ready(k) || await BACK.url(k), t = await timing(s, a, k, u).catch(() => null); if (my !== turn) return;
-    let end = 1.1; if (t) { let j = 2; while (j < t.length && t[j] === t[0]) j += 2; end = j < t.length ? t[j + 1] : 1e9; }
-    au.src = u; au.defaultPlaybackRate = au.playbackRate = P.speed; await au.play(); opened = true;
-    const go = () => { if (my !== turn || au.ended) return; if (au.currentTime >= end - .03) return stop(); requestAnimationFrame(go); }; go();
-  } catch (e) { if (my === turn && (!e || e.name !== 'AbortError')) toast('Звук не запустился. Нажмите ещё раз или проверьте интернет.'); }
 }
 async function tune(s, a, k, u, my) { TM = null; lightOff(); now.s = s; now.a = a; try { const t = await timing(s, a, k, u); if (my === turn) { TM = t; follow(); } } catch {} }
 au.addEventListener('playing', () => follow()); au.addEventListener('pause', () => cancelAnimationFrame(loop)); au.addEventListener('seeked', () => follow());
