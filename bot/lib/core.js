@@ -1,5 +1,6 @@
 import { api, kv, tasks, BotApiError } from './sdk.js';
 import { READY } from './texts.js';
+import { DUA, DUAR } from './dua.js';
 import { pushTask, LOOK } from './push.js';
 
 export const SITE = 'https://temirqaya.github.io/Duroos-al-Quran/';
@@ -23,21 +24,29 @@ export const isAdmin = async id => (await admins()).some(a => a.id === id);
 
 /* ---------- оформление ---------- */
 // Первая строка жирная, строка «в кавычках» цитатой, источник курсивом.
-export function pretty(h, x) {
-  const L = String(x || '').split('\n').map(l => /^«.*»?$/.test(l.trim()) ? `<blockquote>${esc(l)}</blockquote>` : /^(Сура |Хадис)/.test(l.trim()) ? `<i>${esc(l)}</i>` : esc(l));
+export function pretty(h, x, src) {
+  const L = String(x || '').split('\n').map((l, i, A) => src && i === A.length - 1 ? `<i>${esc(l)}</i>` : /^[\u0600-\u06ff]/.test(l) ? `<blockquote>${esc(l)}</blockquote>` : /^«.*»?$/.test(l.trim()) ? `<blockquote>${esc(l)}</blockquote>` : /^(Сура |Хадис)/.test(l.trim()) ? `<i>${esc(l)}</i>` : esc(l));
   return `${h ? `<b>${esc(h)}</b>\n\n` : ''}${L.join('\n').replace(/<\/blockquote>\n/g, '</blockquote>')}`;
 }
+// Дуа дня: каждый день следующая. В Рамадан добавляются дуа на ифтар и дуа Ночи Аль-Кадр.
+function duaDay() {
+  const t = dayNo(now().date), d = t - dayNo('2027-02-07'); let z = DUA[t % DUA.length];
+  if (d === 1 || d === 11) z = DUAR.find(x => /ифтар/.test(x.h)) || z; if (d === 20 || d === 26) z = DUAR.find(x => /Кадр/.test(x.h)) || z;
+  const L = z.x.trim().split('\n'), src = L.pop();
+  return { k: 'card', h: `🤲 Дуа дня. ${z.h}`, x: `${z.r.replace(/\n/g, ' ')}\n\n${L.join('\n').trim()}\n\n${src}`, i: 1, go: ['🤲 Все дуа', 'f-d'] };
+}
 export async function sendContent(chat, c) {
+  if (c.k === 'dua') c = duaDay();
   const reply_markup = { inline_keyboard: [[c.go ? go(...c.go) : openBtn]] }, base = { chat_id: chat, reply_markup };
   if (c.k === 'card') {
-    const text = pretty(c.h, c.x);
+    const text = pretty(c.h, c.x, c.i);
     if (c.img && (c.h + c.x).length < 950) return api.sendPhoto({ ...base, photo: `${IMG}${c.img}.jpg`, caption: text, parse_mode: 'HTML' });
     return api.sendMessage({ ...base, text, parse_mode: 'HTML', link_preview_options: c.img ? { url: `${IMG}${c.img}.jpg`, prefer_large_media: true, show_above_text: true } : { is_disabled: true } });
   }
   const m = { voice: 'sendVoice', photo: 'sendPhoto', audio: 'sendAudio', video: 'sendVideo', document: 'sendDocument', video_note: 'sendVideoNote' }[c.k];
   return api[m]({ ...base, [c.k]: c.f, ...(c.x ? { caption: c.x, caption_entities: c.e || [] } : {}) });
 }
-const title = c => c.k === 'card' ? (c.h || c.x).slice(0, 28) : { voice: 'Голосовое', photo: 'Фото', audio: 'Аудио', video: 'Видео', document: 'Файл', video_note: 'Кружок' }[c.k];
+const title = c => c.k === 'dua' ? 'Дуа дня, каждый день новая' : c.k === 'card' ? (c.h || c.x).slice(0, 28) : { voice: 'Голосовое', photo: 'Фото', audio: 'Аудио', video: 'Видео', document: 'Файл', video_note: 'Кружок' }[c.k];
 const whenTxt = b => `${b.d === null ? 'каждый день' : DAYS[b.d].toLowerCase()} в ${b.t}`;
 
 /* ---------- отправка ---------- */
@@ -66,7 +75,7 @@ export async function tick() {
     if (!b.on || b.last === n.date || b.d !== null && b.d !== n.day) continue;
     const late = n.min - mins(b.t); if (late < 0 || late > 30) continue;
     const f = await kv.get(key, { consistent: true }); if (!f || !f.on || f.last === n.date) continue;
-    await kv.set(key, { ...f, last: n.date }); await broadcast(f.c, f.g);
+    await kv.set(key, { ...f, last: n.date }); await broadcast(f.c.k === 'dua' ? duaDay() : f.c, f.g);
   }
   if (!own && n.min >= 1080 && n.min < 1110 && await kv.get('look') !== n.date) { await kv.set('look', n.date); const [t, b] = LOOK[n.day]; await tasks.enqueue('send', { push: 1, m: { t, b }, g: 'all', s: true }); }
 }
@@ -116,17 +125,19 @@ async function staff(chat, me, edit) {
 }
 // Готовые напоминания сразу включены: утром в 08:00 и вечером. Время, которое сегодня уже прошло, начнётся со следующего раза.
 const passed = b => { const n = now(); return (b.d === null || b.d === n.day) && mins(b.t) <= n.min ? n.date : ''; };
+const seedDua = () => { const b = { c: { k: 'dua' }, g: 'all', d: null, t: '13:00', on: true }; return kv.set('b:dua', { ...b, last: passed(b) }); };
 async function seed(from = 0) {
   for (let i = from; i < READY.length; i++) { const r = READY[i]; await kv.set(`b:0${i}`, { c: { k: 'card', h: r.h, x: r.x, img: r.img }, g: r.g, d: r.d, t: r.t, on: true, last: passed(r) }); }
-  await kv.set('ready', 3);
+  await seedDua(); await kv.set('ready', 4);
 }
 // Бот уже запущен, а правила стали новее: добавляем утренние и включаем напоминания, если учитель ещё ничего не включал.
 async function grow() {
-  const v = await kv.get('ready'); if (v === 3) return; const A = await admins(), own = A.find(a => a.own); if (!A.length) return;
+  const v = await kv.get('ready'); if (v === 4) return; const A = await admins(), own = A.find(a => a.own); if (!A.length) return;
+  if (v === 3) { await seedDua(); return kv.set('ready', 4); }
   const L = []; for await (const e of all('b:')) L.push(e); const none = !L.some(([, b]) => b.on);
   if (v !== 2) { for (const k of ['b:05', 'b:06']) { const b = await kv.get(k); if (b && b.t === '09:00') await kv.set(k, { ...b, t: '08:00' }); } await seed(9); }
   if (none) for (const [k] of L) { const b = await kv.get(k); if (b && !b.on) await kv.set(k, { ...b, on: true, last: passed(b) }); }
-  await kv.set('ready', 3);
+  if (v === 2) await seedDua(); await kv.set('ready', 4);
   if (own && !await kv.get(`u:${own.id}`)) await kv.set(`u:${own.id}`, { g: 'w', n: own.n });
   if (own) { await say(own.id, none ? '<b>Напоминания включены</b> ✅\n\nТеперь они приходят два раза в день: утром в 08:00 и вечером. Вам тоже будут приходить, как сёстрам.' : 'Теперь напоминания приходят и вам, как сёстрам. Часть напоминаний выключена: проверьте список.').catch(() => {}); await menu(own.id).catch(() => {}); }
 }
@@ -140,10 +151,10 @@ const home = (chat, k) => k ? say(chat, `<b>Ярлык на ${k === 'ios' ? 'iPh
   : say(chat, '<b>Уроки как приложение</b> 📲\n\nНа экране телефона появится значок «Уроки Корана», и открывать бота каждый раз не придётся.\n\nКакой у вас телефон?', [[btn(HOME.ios[0], 'home:ios'), btn(HOME.and[0], 'home:and')]]);
 
 /* ---------- кнопки внизу: разделы уроков ---------- */
-const go = (text, k) => ({ text, web_app: { url: `${SITE}?go=${k}` } }), HOMETXT = '📲 Ярлык на экран', HATM = '📖 Общий хатм';
+const go = (text, k) => ({ text, web_app: { url: `${SITE}?go=${k}` } }), HOMETXT = '📲 Ярлык на экран', HATM = '📖 Общий хатм', DUATXT = '🌸 Дуа дня';
 const KEYS = { resize_keyboard: true, input_field_placeholder: 'Выберите раздел', keyboard: [
   [go('📖 Чтение', 'b-read'), go('🧠 Заучивание', 'b-ez')], [go('🕌 Коран книгой', 'p')], [go('💡 Тафсир', 'b-t'), go('🌍 Перевод', 'b-p')],
-  [go('🎙 Таджвид', 'f-j'), go('📝 Задания', 'f-z')], [go('🤲 Дуа', 'f-d'), go('🌟 32 фарза', 'f-f')], [go('📿 Тасбих', 'tasbih'), go('🌙 Мой Рамадан', 'ramadan')], [HATM], [go('❓ Вопросы', 'f-v'), go('💌 Учителю', 'wrt')], [HOMETXT]] };
+  [go('🎙 Таджвид', 'f-j'), go('📝 Задания', 'f-z')], [go('🤲 Дуа', 'f-d'), go('🌟 32 фарза', 'f-f')], [go('📿 Тасбих', 'tasbih'), go('🌙 Мой Рамадан', 'ramadan')], [HATM, DUATXT], [go('❓ Вопросы', 'f-v'), go('💌 Учителю', 'wrt')], [HOMETXT]] };
 const keys = chat => api.sendMessage({ chat_id: chat, text: 'Выберите раздел внизу 👇', reply_markup: KEYS });
 
 /* ---------- общий хатм ---------- */
@@ -198,6 +209,7 @@ export async function onMessage(m) {
   }
   if (text === '/stop') { await kv.delete(`u:${id}`); return say(chat, 'Напоминания больше не придут. Чтобы вернуть их, откройте ещё раз ссылку, которую дал учитель.', [[openBtn]]); }
   if (text === '/yarlyk' || text === HOMETXT) return home(chat);
+  if (text === DUATXT) return sendContent(chat, { k: 'dua' });
   if (text === HATM || text === '/hatm') return hatm(chat, id);
   if (/^\/?(uchitel|учитель)[.!]?$/i.test(text)) { // и без косой черты
     if (adm) return menu(chat);
