@@ -1139,7 +1139,19 @@ function drawBar() {
   $('#sp').onclick = () => { P.speed = SPEEDS[(SPEEDS.indexOf(P.speed) + 1) % SPEEDS.length]; au.playbackRate = P.speed; mem.set('speed', P.speed); drawBar(); };
 }
 // Подсветка слова. Время слов у Айюба точное: набор Quran Word Timings.
-// У своего голоса время считается: темп слов как у чтеца, а начало, конец и паузы берутся из самой записи.
+// У своего голоса время считается: длина слова по его буквам (гласные, мадд, ташдид, гъунна, остановка в конце аята),
+// а начало, конец и паузы берутся из самой записи. Веса подобраны по записям учительницы. Записи, размеченные по звуку вручную, лежат в quran/own.json.
+let OWN = null; const ownOf = () => OWN = OWN || fetch('quran/own.json').then(r => r.json()).catch(() => { OWN = null; return {}; });
+const WGT = [0.4, 0.32, 0.36, 0.52, 0.28, 2.5, 0.62];
+function lens(line) {
+  const W = line.split(' ').filter(w => /[ء-يٱ]/.test(w)), n = (w, r) => (w.match(r) || []).length;
+  return W.map((w, i) => {
+    const nx = (W[i + 1] || '').replace(/^ٱل(?=.ّ)|^ٱ/, '')[0] || '', tn = n(w, /[ًࣰٌࣱٍࣲ]/g), last = w.replace(/[ۖۗۚۛۜ]+$/, '');
+    const L = n(w, /ٰ/g) + n(w, /َ[اى](?![ً-ۡ])/g) + n(w, /ُو(?![ً-ۡ])/g) + n(w, /ِي(?![ً-ۡ])/g) + (w.includes('للَّه') ? 1 : 0);
+    let N = n(w, /[نم][َُِ]?ّ|[نم]ّ/g); if (nx && (tn || /ن[ۡ]?$/.test(last)) && 'تثجدذزسشصضطظفقكبمنوي'.includes(nx)) N++; if (nx && /م[ۡ]?$/.test(last) && 'بم'.includes(nx)) N++;
+    return [n(w, /[َُِ]/g) + tn, L, n(w, /ۡ/g) + tn, n(w, /ّ/g), N, n(w, /ٓ/g), W[i + 1] ? 0 : 1].reduce((t, x, j) => t + x * WGT[j], .05);
+  });
+}
 const WT = {}; let TM = null; // TM: [номер слова, секунда, …] для того, что звучит
 const wtOf = s => WT[s] = WT[s] || fetch(`quran/w${s}.json`).then(r => { if (!r.ok) throw 0; return r.json(); }).catch(() => { delete WT[s]; return null; });
 async function pauses(u) { // где в записи голос, а где тишина
@@ -1148,16 +1160,22 @@ async function pauses(u) { // где в записи голос, а где ти�
   for (let i = 0; i + n <= x.length; i += n) { let t = 0; for (let j = 0; j < n; j += 2) t += x[i + j] * x[i + j]; e.push(Math.sqrt(t / n * 2)); }
   const top = [...e].sort((a, b) => a - b)[e.length * .9 | 0] || 0; if (top < .002) return null;
   const v = e.map(y => y > top * .09), a = v.indexOf(true), b = v.lastIndexOf(true), gaps = []; let q = 0;
-  for (let i = a; i <= b; i++) { if (!v[i]) q++; else { if (q >= 11) gaps.push([(i - q) * .02, i * .02]); q = 0; } }
+  const z = e.map(y => y < top * .03); // пауза это настоящая тишина от 0,4 с, а не глухая буква вроде ح или ص
+  for (let i = a; i <= b; i++) { if (z[i]) q++; else { if (q >= 20) gaps.push([(i - q) * .02, i * .02]); q = 0; } }
   return { a: a * .02, b: (b + 1) * .02, gaps, d: d.duration };
 }
+// В почерке короткое слово бывает слито со следующим («لَا» и глагол): складываем такие пары, сверяясь с шириной слов.
+function join(L, W) {
+  if (L.length === W.length) return L; if (L.length < W.length) return null;
+  const a = L.reduce((t, x) => t + x, 0), b = W.reduce((t, x) => t + x, 0); let F = { 0: [0, []] };
+  for (let j = 0; j < W.length; j++) { const G = {}; for (const i in F) for (const m of [1, 2]) { const e = +i + m; if (e > L.length) continue; const v = L.slice(+i, e).reduce((t, x) => t + x, 0), c = F[i][0] + (v / a - W[j] / b) ** 2; if (!G[e] || c < G[e][0]) G[e] = [c, [...F[i][1], v]]; } F = G; }
+  return F[L.length] ? F[L.length][1] : null;
+}
 async function timing(s, a, k, u) {
+  if (!qari(k)) { const q = S.audio[k], o = q && S.g !== 'm' && (await ownOf())[`${k}_${q[0]}`]; if (o) return o; }
   const W = wordsOf(s, a); if (!W || !W.length) return null;
-  const t = a > 0 ? await wtOf(s) : a === 0 ? await wtOf(1) : null, r = t && t[Math.max(0, a - 1)];
-  if (qari(k)) { if (!r) return null; const o = []; for (let i = 0; i < r.length - 1; i += 2) o.push(r[i], r[i + 1] / 100); return o; }
-  // темп: сколько длится каждое слово без повторов
-  let len = W.map(w => w[0]);
-  if (r) { const L = W.map(() => 0); for (let i = 0; i < r.length - 1; i += 2) { const z = (i + 3 < r.length ? r[i + 3] : r[r.length - 1]) - r[i + 1]; if (!L[r[i]]) L[r[i]] = z; } if (L.every(Boolean)) len = L; }
+  if (qari(k)) { const t = await wtOf(s), r = t && t[a - 1]; if (!r) return null; const o = []; for (let i = 0; i < r.length - 1; i += 2) o.push(r[i], r[i + 1] / 100); return o; }
+  let len = join(lens(lineOf(s, a)), W.map(w => w[0])) || W.map(w => w[0]);
   const p = await pauses(u).catch(() => null); if (!p) return null;
   const sum = len.reduce((x, y) => x + y, 0), sil = p.gaps.reduce((x, g) => x + g[1] - g[0], 0), k1 = (p.b - p.a - sil) / sum, at = [0]; len.forEach((z, i) => { at[i + 1] = at[i] + z * k1; }); // время голоса до слова i
   // каждая пауза привязывается к ближайшей границе слов
